@@ -441,7 +441,7 @@ void SubWindow::adjustTitleBar()
 	m_maximizeBtn->hide();
 	m_restoreBtn->hide();
 	m_detachBtn->hide();
-	m_closeBtn->setVisible( !isMaximized() );
+	m_closeBtn->show();
 
 	const int rightSpace = 3;
 	const int buttonGap = 1;
@@ -474,10 +474,9 @@ void SubWindow::adjustTitleBar()
 	}
 
 	// Restore is shown when minimized (kept for projects saved by
-	// older versions with minimized windows). While maximized all
-	// custom buttons are hidden; double-clicking the title row
-	// restores the window instead.
-	if (isMinimized())
+	// older versions with minimized windows) and when maximized
+	// (returns the window to its normal size).
+	if (isMinimized() || isMaximized())
 	{
 		m_restoreBtn->show();
 		buttonPos -= buttonStep;
