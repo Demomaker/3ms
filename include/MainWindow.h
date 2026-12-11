@@ -137,6 +137,9 @@ public:
 	static void saveWidgetState( QWidget * _w, QDomElement & _de );
 	static void restoreWidgetState( QWidget * _w, const QDomElement & _de );
 	void setAllSubWindowsDetached(bool detached);
+	//! @brief Connect QMdiArea's internal tab bar currentChanged to
+	//! explicit subwindow activation (see setTabbedLayout).
+	void connectWorkspaceTabBar();
 	void tileWindows();
 	void cascadeWindows();
 	//! @brief Switch workspace between tabbed (one editor fullscreen

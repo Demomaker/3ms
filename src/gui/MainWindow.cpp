@@ -30,6 +30,7 @@
 #include <QDomElement>
 #include <QFileInfo>
 #include <QMdiArea>
+#include <QTabBar>
 #include <QTimer>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -597,8 +598,61 @@ void MainWindow::cascadeWindows()
 
 
 
+void MainWindow::connectWorkspaceTabBar()
+{
+	auto * tabBar = m_workspace->findChild<QTabBar *>(
+		QStringLiteral( "qt_tabwidget_tabbar" ) );
+	if( !tabBar )
+	{
+		// QMdiArea creates its tab bar lazily; retry after this
+		// event-loop turn (setViewMode may have just been called).
+		QTimer::singleShot( 0, this, [this]() { connectWorkspaceTabBar(); } );
+		return;
+	}
+
+	// QMdiArea's own currentChanged -> activation wiring does not fire
+	// reliably with our custom SubWindow subclass (tab clicks switch
+	// the tab bar's highlight but the page never activates), so drive
+	// activation explicitly: show + maximize the subwindow for the
+	// clicked tab. Safe to call repeatedly; disconnects first.
+	disconnect( tabBar, &QTabBar::currentChanged, this, nullptr );
+	connect( tabBar, &QTabBar::currentChanged, this,
+		[this]( int index ) {
+			if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+			{
+				qWarning() << "TabBar currentChanged ->" << index;
+			}
+			const auto subs = m_workspace->subWindowList();
+			if( index < 0 || index >= subs.size() )
+			{
+				return;
+			}
+			auto * sub = subs.at( index );
+			sub->show();
+			m_workspace->setActiveSubWindow( sub );
+			if( m_workspace->viewMode() == QMdiArea::TabbedView )
+			{
+				sub->showMaximized();
+			}
+		} );
+}
+
+
+
+
 void MainWindow::setTabbedLayout( bool tabbed )
 {
+	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+	{
+		disconnect( m_workspace, &QMdiArea::subWindowActivated, this, nullptr );
+		connect( m_workspace, &QMdiArea::subWindowActivated, this,
+			[]( QMdiSubWindow * active ) {
+				qWarning() << "QMdiArea::subWindowActivated"
+					<< ( active && active->widget()
+						? active->widget()->metaObject()->className() : "null" );
+			} );
+	}
+
 	m_workspace->setViewMode( tabbed
 		? QMdiArea::TabbedView : QMdiArea::SubWindowView );
 	m_workspace->setTabsClosable( tabbed );
@@ -606,6 +660,29 @@ void MainWindow::setTabbedLayout( bool tabbed )
 	// (DontMaximizeSubWindowOnActivation would leave it at its saved
 	// floating size); in sub-window mode keep the original behavior.
 	m_workspace->setOption( QMdiArea::DontMaximizeSubWindowOnActivation, !tabbed );
+
+	if( tabbed )
+	{
+		// Qt disables the tabs of hidden subwindows in tabbed mode, so
+		// editors hidden in sub-window mode (or by saved visibility)
+		// would have dead tabs. Show everything (the area only displays
+		// the active page), then restore the previously active one.
+		auto * previouslyActive = m_workspace->activeSubWindow();
+		for( auto * genericWin : m_workspace->subWindowList() )
+		{
+			if( auto * win = qobject_cast<SubWindow *>( genericWin ) )
+			{
+				if( !win->isDetached() )
+				{
+					win->show();
+				}
+			}
+		}
+		if( previouslyActive )
+		{
+			m_workspace->setActiveSubWindow( previouslyActive );
+		}
+	}
 
 	ConfigManager::inst()->setValue( "ui", "workspacemode",
 		tabbed ? "tabbed" : "subwindow" );
@@ -628,6 +705,8 @@ void MainWindow::setTabbedLayout( bool tabbed )
 			win->update();
 		}
 	}
+
+	connectWorkspaceTabBar();
 }
 
 
@@ -646,16 +725,36 @@ void MainWindow::resetWindowLayout()
 		}
 	}
 
-	// Activate/maximize the Song Editor first: activation can trigger
-	// other editors to re-show themselves (e.g. the Piano Roll opens
-	// for the selected pattern, possibly via queued signals), so hide
-	// everything else one event-loop turn later, after those queued
-	// re-shows have been delivered.
-	if( songEditorWin )
+	if( !songEditorWin )
 	{
+		return;
+	}
+
+	if( m_workspace->viewMode() == QMdiArea::TabbedView )
+	{
+		// Tabbed mode: never hide editors (Qt disables hidden
+		// subwindows' tabs). Show all so every tab is clickable,
+		// then activate the Song Editor; the area displays only it.
+		for( auto * genericWin : m_workspace->subWindowList() )
+		{
+			auto * win = qobject_cast<SubWindow *>( genericWin );
+			if( win && !win->isDetached() )
+			{
+				win->show();
+			}
+		}
 		songEditorWin->showMaximized();
 		m_workspace->setActiveSubWindow( songEditorWin );
+		return;
 	}
+
+	// Sub-window mode: activate/maximize the Song Editor first
+	// (activation can trigger other editors to re-show themselves,
+	// e.g. the Piano Roll opens for the selected pattern, possibly
+	// via queued signals), so hide everything else one event-loop
+	// turn later, after those queued re-shows have been delivered.
+	songEditorWin->showMaximized();
+	m_workspace->setActiveSubWindow( songEditorWin );
 
 	QTimer::singleShot( 0, this, [this, songEditorWin]() {
 		for( auto * genericWin : m_workspace->subWindowList() )
