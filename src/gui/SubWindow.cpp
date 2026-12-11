@@ -109,10 +109,9 @@ SubWindow::SubWindow(QWidget* parent, Qt::WindowFlags windowFlags)
 
 void SubWindow::paintEvent( QPaintEvent * )
 {
-	// Don't paint any of the other stuff if the sub window is maximized
-	// so that only its child content is painted.
-	if (isMaximized()) { return; }
-
+	// The titlebar is painted even when maximized: it forms a slim
+	// app-level title row directly below the main toolbar, with the
+	// editor title and restore/close buttons (see adjustTitleBar).
 	QPainter p( this );
 	p.setRenderHint(QPainter::Antialiasing);
 
@@ -146,7 +145,8 @@ void SubWindow::changeEvent( QEvent *event )
 {
 	QMdiSubWindow::changeEvent( event );
 
-	if( event->type() == QEvent::WindowTitleChange )
+	if( event->type() == QEvent::WindowTitleChange
+		|| event->type() == QEvent::WindowStateChange )
 	{
 		adjustTitleBar();
 	}
@@ -414,20 +414,20 @@ void SubWindow::moveEvent( QMoveEvent * event )
 
 void SubWindow::adjustTitleBar()
 {
-	// Don't show the title or any button if the sub window is maximized. Otherwise they
-	// might show up behind the actual maximized content of the child widget.
-	if (isMaximized())
+	// The titlebar is also shown when maximized: it sits as a slim
+	// app-level title row below the main toolbar, with the title and
+	// restore/close buttons. (Previously everything was hidden when
+	// maximized, which left the subwindow's controls apparently
+	// floating at the main toolbar level.)
+	//
+	// QMdiSubWindow's internal layout drops the titlebar margin when
+	// maximized (the child would cover the band and buttons), so
+	// re-apply our decoration margins unconditionally: the child
+	// stays inset below the title row in both states.
+	if( layout() )
 	{
-		m_closeBtn->hide();
-		m_maximizeBtn->hide();
-		m_restoreBtn->hide();
-		m_windowTitle->hide();
-
-		return;
+		layout()->setContentsMargins( decorationMargins() );
 	}
-
-	// The sub window is not maximized, i.e. the title must be shown
-	// as well as some buttons.
 
 	// Title adjustments
 	m_windowTitle->show();
@@ -468,15 +468,17 @@ void SubWindow::adjustTitleBar()
 		}
 	}
 
-	// we're keeping the restore button around if we open projects
-	// from older versions that have saved minimized windows
-	if (isMinimized())
+	// Restore is shown when minimized (kept for projects saved by
+	// older versions with minimized windows) and when maximized
+	// (returns the window to its normal size).
+	if (isMinimized() || isMaximized())
 	{
 		m_restoreBtn->show();
 		buttonPos -= buttonStep;
 	}
 
-	if (isDetachable())
+	// Detaching a maximized window makes no sense; hide the button.
+	if (isDetachable() && !isMaximized())
 	{
 		m_detachBtn->move(buttonPos);
 		m_detachBtn->show();
