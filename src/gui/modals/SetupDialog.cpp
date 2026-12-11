@@ -105,6 +105,8 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 			"ui", "oneinstrumenttrackwindow").toInt()),
 	m_sideBarOnRight(ConfigManager::inst()->value(
 			"ui", "sidebaronright").toInt()),
+	m_sideBarVisible(ConfigManager::inst()->value(
+			"ui", "sidebarvisible", "1").toInt()),
 	m_letPreviewsFinish(ConfigManager::inst()->value(
 			"ui", "letpreviewsfinish").toInt()),
 	m_soloLegacyBehavior(ConfigManager::inst()->value(
@@ -247,6 +249,8 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 		m_compactTrackButtons, SLOT(toggleCompactTrackButtons(bool)), true);
 	addCheckBox(tr("Enable one instrument-track-window mode"), guiGroupBox, guiGroupLayout,
 		m_oneInstrumentTrackWindow, SLOT(toggleOneInstrumentTrackWindow(bool)), true);
+	addCheckBox(tr("Show sidebar"), guiGroupBox, guiGroupLayout,
+		m_sideBarVisible, SLOT(toggleSideBarVisible(bool)), true);
 	addCheckBox(tr("Show sidebar on the right-hand side"), guiGroupBox, guiGroupLayout,
 		m_sideBarOnRight, SLOT(toggleSideBarOnRight(bool)), true);
 	addCheckBox(tr("Let sample previews continue when mouse is released"), guiGroupBox, guiGroupLayout,
@@ -1001,6 +1005,8 @@ void SetupDialog::accept()
 					QString::number(m_oneInstrumentTrackWindow));
 	ConfigManager::inst()->setValue("ui", "sidebaronright",
 					QString::number(m_sideBarOnRight));
+	ConfigManager::inst()->setValue("ui", "sidebarvisible",
+					QString::number(m_sideBarVisible));
 	ConfigManager::inst()->setValue("ui", "letpreviewsfinish",
 					QString::number(m_letPreviewsFinish));
 	ConfigManager::inst()->setValue("app", "sololegacybehavior",
@@ -1118,6 +1124,12 @@ void SetupDialog::toggleOneInstrumentTrackWindow(bool enabled)
 void SetupDialog::toggleSideBarOnRight(bool enabled)
 {
 	m_sideBarOnRight = enabled;
+}
+
+
+void SetupDialog::toggleSideBarVisible(bool enabled)
+{
+	m_sideBarVisible = enabled;
 }
 
 

@@ -5342,6 +5342,7 @@ PianoRollWindow::PianoRollWindow() :
 	noteToolsButton->addAction(maxLengthAction);
 	noteToolsButton->addAction(reverseAction);
 
+	notesActionsToolBar->addSeparator();
 	notesActionsToolBar->addWidget(noteToolsButton);
 
 	addToolBarBreak();

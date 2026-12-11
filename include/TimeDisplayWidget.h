@@ -27,9 +27,8 @@
 #define LMMS_GUI_TIME_DISPLAY_WIDGET_H
 
 #include <QWidget>
-#include <QHBoxLayout>
 
-#include "LcdWidget.h"
+class QLabel;
 
 namespace lmms::gui
 {
@@ -38,7 +37,7 @@ class TimeDisplayWidget : public QWidget
 {
 	Q_OBJECT
 public:
-	TimeDisplayWidget();
+	explicit TimeDisplayWidget( QWidget * parent = nullptr );
 	~TimeDisplayWidget() override = default;
 
 
@@ -60,10 +59,7 @@ private:
 	void setDisplayMode( DisplayMode displayMode );
 
 	DisplayMode m_displayMode;
-	QHBoxLayout m_spinBoxesLayout;
-	LcdWidget m_majorLCD;
-	LcdWidget m_minorLCD;
-	LcdWidget m_milliSecondsLCD;
+	QLabel * m_readout;
 
 } ;
 

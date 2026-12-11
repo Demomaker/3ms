@@ -28,6 +28,7 @@
 
 #include <QAction>
 #include <QDomElement>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMdiArea>
@@ -131,27 +132,35 @@ SongEditor::SongEditor( Song * song ) :
 		[this]() { m_timeLine->setSnapSize(getSnapSize()); });
 
 
-	// add some essential widgets to global tool-bar
+	// add some essential widgets to global tool-bar as one compact
+	// cluster: tempo (editable), playback position readout and
+	// time signature (editable), side by side in a single column
+	// spanning both toolbar rows
 	QWidget * tb = getGUI()->mainWindow()->toolBar();
 
-	getGUI()->mainWindow()->addSpacingToToolBar( 40 );
+	getGUI()->mainWindow()->addToolBarSeparator();
 
-	m_tempoSpinBox = new LcdSpinBox( 3, tb, tr( "Tempo" ) );
+	auto * transportCluster = new QWidget( tb );
+	transportCluster->setObjectName( QStringLiteral( "transportCluster" ) );
+	auto * tcLayout = new QHBoxLayout( transportCluster );
+	tcLayout->setContentsMargins( 0, 0, 0, 0 );
+	tcLayout->setSpacing( 6 );
+
+	m_tempoSpinBox = new LcdSpinBox( 3, transportCluster, tr( "Tempo" ) );
 	m_tempoSpinBox->setModel( &m_song->m_tempoModel );
 	m_tempoSpinBox->setLabel( tr( "TEMPO" ) );
 	m_tempoSpinBox->setToolTip(tr("Tempo in BPM"));
+	tcLayout->addWidget( m_tempoSpinBox, 0, Qt::AlignVCenter );
 
-	int tempoSpinBoxCol = getGUI()->mainWindow()->addWidgetToToolBar( m_tempoSpinBox, 0 );
+	tcLayout->addWidget( new TimeDisplayWidget( transportCluster ), 0, Qt::AlignVCenter );
 
-	getGUI()->mainWindow()->addWidgetToToolBar( new TimeDisplayWidget, 1, tempoSpinBoxCol );
-
-	getGUI()->mainWindow()->addSpacingToToolBar( 10 );
-
-	m_timeSigDisplay = new MeterDialog( this, true );
+	m_timeSigDisplay = new MeterDialog( transportCluster, true );
 	m_timeSigDisplay->setModel( &m_song->m_timeSigModel );
-	getGUI()->mainWindow()->addWidgetToToolBar( m_timeSigDisplay );
+	tcLayout->addWidget( m_timeSigDisplay, 0, Qt::AlignVCenter );
 
-	getGUI()->mainWindow()->addSpacingToToolBar( 10 );
+	getGUI()->mainWindow()->addWidgetToToolBar( transportCluster, -1 );
+
+	getGUI()->mainWindow()->addToolBarSeparator();
 
 	auto master_vol_lbl = new QLabel(tb);
 	master_vol_lbl->setPixmap( embed::getIconPixmap( "master_volume" ) );
@@ -183,7 +192,7 @@ SongEditor::SongEditor( Song * song ) :
 	getGUI()->mainWindow()->addWidgetToToolBar( m_masterVolumeSlider );
 
 
-	getGUI()->mainWindow()->addSpacingToToolBar( 10 );
+	getGUI()->mainWindow()->addToolBarSeparator();
 
 	auto master_pitch_lbl = new QLabel(tb);
 	master_pitch_lbl->setPixmap( embed::getIconPixmap( "master_pitch" ) );
@@ -213,7 +222,7 @@ SongEditor::SongEditor( Song * song ) :
 	getGUI()->mainWindow()->addWidgetToToolBar( master_pitch_lbl );
 	getGUI()->mainWindow()->addWidgetToToolBar( m_masterPitchSlider );
 
-	getGUI()->mainWindow()->addSpacingToToolBar( 10 );
+	getGUI()->mainWindow()->addToolBarSeparator();
 
 	// create widget for oscilloscope- and cpu-load-widget
 	auto vc_w = new QWidget(tb);

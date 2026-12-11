@@ -34,6 +34,7 @@
 #include <QTimer>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QFrame>
 #include <QShortcut>
 #include <QSplitter>
 
@@ -101,11 +102,14 @@ MainWindow::MainWindow() :
 	auto hbox = new QHBoxLayout(w);
 	hbox->setSpacing( 0 );
 	hbox->setContentsMargins(0, 0, 0, 0);
+	m_workspaceLayout = hbox;
 
 	auto sideBar = new SideBar(Qt::Vertical, w);
+	m_sideBar = sideBar;
 
 	auto splitter = new QSplitter(Qt::Horizontal, w);
 	splitter->setChildrenCollapsible( false );
+	m_workspaceSplitter = splitter;
 
 	ConfigManager* confMgr = ConfigManager::inst();
 	bool sideBarOnRight = confMgr->value("ui", "sidebaronright").toInt();
@@ -197,6 +201,11 @@ MainWindow::MainWindow() :
 	{
 		splitter->insertWidget(0, m_workspace);
 		hbox->insertWidget(0, splitter);
+	}
+
+	if( !confMgr->value( "ui", "sidebarvisible", "1" ).toInt() )
+	{
+		sideBar->hide();
 	}
 
 	// create global-toolbar at the top of our window
@@ -542,6 +551,96 @@ void MainWindow::addSpacingToToolBar( int _size )
 {
 	m_toolBarLayout->setColumnMinimumWidth( m_toolBarLayout->columnCount() +
 								7, _size );
+}
+
+
+
+void MainWindow::addToolBarSeparator()
+{
+	auto * separator = new QFrame( m_toolBar );
+	separator->setObjectName( QStringLiteral( "toolbarSeparator" ) );
+	separator->setFrameShape( QFrame::VLine );
+	// Width matches QToolBar::separator in the theme so the main
+	// toolbar separators look exactly like the editor ones.
+	separator->setFixedWidth( 13 );
+	const int col = m_toolBarLayout->columnCount() + 7;
+	m_toolBarLayout->addWidget( separator, 0, col, 2, 1 );
+}
+
+
+
+void MainWindow::setSideBarVisible( bool visible )
+{
+	if( !m_sideBar )
+	{
+		return;
+	}
+
+	m_sideBar->setVisible( visible );
+	if( !visible )
+	{
+		m_sideBar->hideAllWidgets();
+	}
+
+	ConfigManager::inst()->setValue( "ui", "sidebarvisible",
+		QString::number( visible ) );
+}
+
+
+
+void MainWindow::setSideBarOnRight( bool onRight )
+{
+	if( !m_sideBar || !m_workspaceSplitter || !m_workspaceLayout )
+	{
+		return;
+	}
+
+	m_workspaceLayout->removeWidget( m_sideBar );
+	m_workspaceLayout->removeWidget( m_workspaceSplitter );
+	if( onRight )
+	{
+		m_workspaceLayout->addWidget( m_workspaceSplitter );
+		m_workspaceLayout->addWidget( m_sideBar );
+	}
+	else
+	{
+		m_workspaceLayout->addWidget( m_sideBar );
+		m_workspaceLayout->addWidget( m_workspaceSplitter );
+	}
+
+	// Also move the workspace inside the splitter so open browser
+	// panels sit next to the strip: first when the sidebar is on
+	// the right, last (after the panels) when it is on the left.
+	QList<QWidget *> panels;
+	for( int i = 0; i < m_workspaceSplitter->count(); ++i )
+	{
+		if( auto * w = m_workspaceSplitter->widget( i ) )
+		{
+			if( w != m_workspace )
+			{
+				panels.append( w );
+			}
+		}
+	}
+	if( onRight )
+	{
+		m_workspaceSplitter->insertWidget( 0, m_workspace );
+		for( int i = 0; i < panels.size(); ++i )
+		{
+			m_workspaceSplitter->insertWidget( i + 1, panels.at( i ) );
+		}
+	}
+	else
+	{
+		for( int i = 0; i < panels.size(); ++i )
+		{
+			m_workspaceSplitter->insertWidget( i, panels.at( i ) );
+		}
+		m_workspaceSplitter->insertWidget( panels.size(), m_workspace );
+	}
+
+	ConfigManager::inst()->setValue( "ui", "sidebaronright",
+		QString::number( onRight ) );
 }
 
 
@@ -1474,6 +1573,19 @@ void MainWindow::updateViewMenu()
 				tr( "Fullscreen" ) + "\tF11",
 				this, SLOT(toggleFullscreen())
 		);
+
+	auto * sideBarAction = m_viewMenu->addAction( tr( "Sidebar" ),
+		this, [this]( bool checked ) { setSideBarVisible( checked ); },
+		QKeySequence( Qt::CTRL | Qt::SHIFT | Qt::Key_B ) );
+	sideBarAction->setCheckable( true );
+	sideBarAction->setChecked( m_sideBar && m_sideBar->isVisible() );
+	sideBarAction->setShortcutContext( Qt::ApplicationShortcut );
+
+	auto * sideBarRightAction = m_viewMenu->addAction( tr( "Sidebar on right" ),
+		this, [this]( bool checked ) { setSideBarOnRight( checked ); } );
+	sideBarRightAction->setCheckable( true );
+	sideBarRightAction->setChecked(
+		ConfigManager::inst()->value( "ui", "sidebaronright" ).toInt() );
 
 	m_viewMenu->addSeparator();
 

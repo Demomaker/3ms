@@ -65,6 +65,15 @@ DropToolBar * Editor::addDropToolBar(QWidget * parent, Qt::ToolBarArea whereToAd
 	toolBar->setContextMenuPolicy(Qt::PreventContextMenu);
 	toolBar->setWindowTitle(windowTitle);
 
+	// Separate adjacent top toolbars (transport, edit actions,
+	// zoom, snap, ...) with the same separator tick used inside
+	// toolbars; the first bar gets none.
+	if( m_hasTopToolBar )
+	{
+		toolBar->addSeparator();
+	}
+	m_hasTopToolBar = true;
+
 	return toolBar;
 }
 

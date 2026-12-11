@@ -46,6 +46,10 @@ public:
 
 	void appendTab( SideBarWidget * _sbw );
 
+	//! @brief Close any open panel and uncheck all tab buttons
+	//! (used when the whole sidebar is hidden).
+	void hideAllWidgets();
+
 
 private slots:
 	void toggleButton( QAbstractButton * _btn );

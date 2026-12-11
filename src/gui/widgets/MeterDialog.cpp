@@ -40,6 +40,29 @@ MeterDialog::MeterDialog( QWidget * _parent, bool _simple ) :
 	QWidget( _parent ),
 	ModelView( nullptr, this )
 {
+	if( _simple )
+	{
+		// Compact single-row form for the main toolbar:
+		// "TIME SIG 4 / 4" instead of two stacked LCD rows.
+		auto * hlayout = new QHBoxLayout( this );
+		hlayout->setSpacing( 2 );
+		hlayout->setContentsMargins( 0, 0, 0, 0 );
+
+		hlayout->addWidget( new QLabel( tr( "TIME SIG" ), this ) );
+
+		m_numerator = new LcdSpinBox( 2, this, tr( "Meter Numerator" ) );
+		m_numerator->setToolTip( tr( "Meter numerator" ) );
+		hlayout->addWidget( m_numerator );
+
+		hlayout->addWidget( new QLabel( "/", this ) );
+
+		m_denominator = new LcdSpinBox( 2, this, tr( "Meter Denominator" ) );
+		m_denominator->setToolTip( tr( "Meter denominator" ) );
+		hlayout->addWidget( m_denominator );
+
+		return;
+	}
+
 	auto vlayout = new QVBoxLayout(this);
 	vlayout->setSpacing( 0 );
 	vlayout->setContentsMargins(0, 0, 0, 0);

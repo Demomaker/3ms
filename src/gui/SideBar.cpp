@@ -124,6 +124,21 @@ void SideBar::appendTab( SideBarWidget *widget )
 
 
 
+void SideBar::hideAllWidgets()
+{
+	for( auto it = m_widgets.begin(); it != m_widgets.end(); ++it )
+	{
+		it.key()->setChecked( false );
+		it.key()->setToolButtonStyle( Qt::ToolButtonIconOnly );
+		if( it.value() )
+		{
+			it.value()->hide();
+		}
+	}
+}
+
+
+
 void SideBar::toggleButton( QAbstractButton * button )
 {
 	QToolButton *toolButton = nullptr;

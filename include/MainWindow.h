@@ -40,6 +40,8 @@ class QAction;
 class QDomElement;
 class QMdiSubWindow;
 class QGridLayout;
+class QHBoxLayout;
+class QSplitter;
 
 namespace lmms
 {
@@ -48,6 +50,7 @@ namespace gui
 {
 
 class PluginView;
+class SideBar;
 class SubWindow;
 class ToolButton;
 
@@ -68,6 +71,15 @@ public:
 
 	int addWidgetToToolBar( QWidget * _w, int _row = -1, int _col = -1 );
 	void addSpacingToToolBar( int _size );
+	//! @brief Vertical separator between main-toolbar button groups
+	//! (styled via QFrame#toolbarSeparator in the theme).
+	void addToolBarSeparator();
+	//! @brief Show/hide the browser sidebar (persisted to
+	//! ui/sidebarvisible); hiding also closes any open panel.
+	void setSideBarVisible( bool visible );
+	//! @brief Move the sidebar to the right/left edge of the
+	//! workspace (persisted to ui/sidebaronright, applied live).
+	void setSideBarOnRight( bool onRight );
 
 	// wrap the widget with a window decoration and add it to the workspace
 	LMMS_EXPORT SubWindow* addWindowedWidget(QWidget *w, Qt::WindowFlags windowFlags = QFlag(0));
@@ -251,6 +263,9 @@ private:
 
 	QWidget * m_toolBar;
 	QGridLayout * m_toolBarLayout;
+	SideBar * m_sideBar = nullptr;
+	QSplitter * m_workspaceSplitter = nullptr;
+	QHBoxLayout * m_workspaceLayout = nullptr;
 	QAction * m_tabbedLayoutAction = nullptr;
 	QAction * m_subwindowLayoutAction = nullptr;
 	int m_tabBarConnectRetries = 0;

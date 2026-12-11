@@ -89,6 +89,7 @@ protected:
 
 
 	DropToolBar* m_toolBar;
+	bool m_hasTopToolBar = false;
 
 	QAction* m_playAction;
 	QAction* m_recordAction;

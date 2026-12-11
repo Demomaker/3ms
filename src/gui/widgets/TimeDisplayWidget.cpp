@@ -22,6 +22,9 @@
  *
  */
 
+#include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMouseEvent>
 
 #include "TimeDisplayWidget.h"
@@ -34,25 +37,31 @@
 namespace lmms::gui
 {
 
-TimeDisplayWidget::TimeDisplayWidget() :
-	QWidget(),
+TimeDisplayWidget::TimeDisplayWidget( QWidget * parent ) :
+	QWidget( parent ),
 	m_displayMode( DisplayMode::MinutesSeconds ),
-	m_spinBoxesLayout( this ),
-	m_majorLCD( 4, this ),
-	m_minorLCD( 2, this ),
-	m_milliSecondsLCD( 3, this )
+	m_readout( new QLabel( this ) )
 {
-	m_spinBoxesLayout.setSpacing( 0 );
-	m_spinBoxesLayout.setContentsMargins(0, 0, 0, 0);
-	m_spinBoxesLayout.addWidget( &m_majorLCD );
-	m_spinBoxesLayout.addWidget( &m_minorLCD );
-	m_spinBoxesLayout.addWidget( &m_milliSecondsLCD );
+	// Compact single-line readout (replaces three separate LCD
+	// spinboxes): monospace keeps the width stable while digits
+	// change. Clicking toggles time units (see mousePressEvent).
+	m_readout->setObjectName( QStringLiteral( "timeReadout" ) );
+	m_readout->setAlignment( Qt::AlignCenter );
+
+	auto * layout = new QHBoxLayout( this );
+	layout->setContentsMargins( 0, 0, 0, 0 );
+	layout->setSpacing( 0 );
+	layout->addWidget( m_readout );
+	QFont font = QFontDatabase::systemFont( QFontDatabase::FixedFont );
+	font.setPixelSize( 14 );
+	m_readout->setFont( font );
+	setMinimumWidth( QFontMetrics( font ).horizontalAdvance( "00:00.000" ) + 12 );
 
 	setMaximumHeight( 32 );
 
-	setToolTip(tr("Time units"));
+	setToolTip( tr( "Playback position. Click to switch between "
+		"minutes:seconds and bars:beats:ticks." ) );
 
-	// update labels of LCD spinboxes
 	setDisplayMode( m_displayMode );
 
 	connect( getGUI()->mainWindow(), SIGNAL(periodicUpdate()),
@@ -62,23 +71,7 @@ TimeDisplayWidget::TimeDisplayWidget() :
 void TimeDisplayWidget::setDisplayMode( DisplayMode displayMode )
 {
 	m_displayMode = displayMode;
-
-	switch( m_displayMode )
-	{
-		case DisplayMode::MinutesSeconds:
-			m_majorLCD.setLabel( tr( "MIN" ) );
-			m_minorLCD.setLabel( tr( "SEC" ) );
-			m_milliSecondsLCD.setLabel( tr( "MSEC" ) );
-			break;
-
-		case DisplayMode::BarsTicks:
-			m_majorLCD.setLabel( tr( "BAR" ) );
-			m_minorLCD.setLabel( tr( "BEAT" ) );
-			m_milliSecondsLCD.setLabel( tr( "TICK" ) );
-			break;
-
-		default: break;
-	}
+	updateTime();
 }
 
 
@@ -87,25 +80,31 @@ void TimeDisplayWidget::setDisplayMode( DisplayMode displayMode )
 void TimeDisplayWidget::updateTime()
 {
 	Song* s = Engine::getSong();
+	if( !s )
+	{
+		m_readout->setText( QStringLiteral( "0:00.000" ) );
+		return;
+	}
 
 	switch( m_displayMode )
 	{
 		case DisplayMode::MinutesSeconds:
 		{
-			int msec = s->getMilliseconds();
-			m_majorLCD.setValue(msec / 60000);
-			m_minorLCD.setValue((msec / 1000) % 60);
-			m_milliSecondsLCD.setValue(msec % 1000);
+			const int msec = s->getMilliseconds();
+			m_readout->setText( QStringLiteral( "%1:%2.%3" )
+				.arg( msec / 60000 )
+				.arg( ( msec / 1000 ) % 60, 2, 10, QLatin1Char( '0' ) )
+				.arg( msec % 1000, 3, 10, QLatin1Char( '0' ) ) );
 			break;
 		}
 		case DisplayMode::BarsTicks:
 		{
-			int tick = s->getPlayPos().getTicks();
-			m_majorLCD.setValue((int)(tick / s->ticksPerBar()) + 1);
-			m_minorLCD.setValue((tick % s->ticksPerBar()) /
-						 (s->ticksPerBar() / s->getTimeSigModel().getNumerator() ) +1);
-			m_milliSecondsLCD.setValue((tick % s->ticksPerBar()) %
-							(s->ticksPerBar() / s->getTimeSigModel().getNumerator()));
+			const int tick = s->getPlayPos().getTicks();
+			const int ticksPerBeat = s->ticksPerBar() / s->getTimeSigModel().getNumerator();
+			m_readout->setText( QStringLiteral( "%1.%2.%3" )
+				.arg( tick / s->ticksPerBar() + 1 )
+				.arg( ( tick % s->ticksPerBar() ) / ticksPerBeat + 1 )
+				.arg( ( tick % s->ticksPerBar() ) % ticksPerBeat ) );
 			break;
 		}
 		default:
