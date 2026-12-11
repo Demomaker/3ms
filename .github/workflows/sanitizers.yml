@@ -1,0 +1,132 @@
+---
+# Nightly sanitizer and coverage builds. These complement (not replace) the
+# release builds in build.yml: sanitizer findings are treated as signals to
+# triage, not as merge gates for unrelated changes.
+name: sanitizers
+'on':
+  schedule:
+    # Nightly, 03:17 UTC
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  asan-ubsan:
+    name: asan-ubsan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DWANT_ASAN=ON \
+            -DWANT_UBSAN=ON \
+            -DWANT_VST=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Run tests
+        working-directory: build/tests
+        run: ctest --output-on-failure -j2
+  tsan:
+    name: tsan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DWANT_TSAN=ON \
+            -DWANT_VST=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Run tests
+        working-directory: build/tests
+        run: ctest --output-on-failure -j2
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DWANT_VST=OFF \
+            -DCMAKE_CXX_FLAGS=--coverage \
+            -DCMAKE_C_FLAGS=--coverage \
+            -DCMAKE_EXE_LINKER_FLAGS=--coverage \
+            -DCMAKE_SHARED_LINKER_FLAGS=--coverage
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Run tests
+        working-directory: build/tests
+        run: ctest --output-on-failure -j2
+      - name: Generate coverage report
+        run: |
+          pipx run gcovr \
+            --root . \
+            --object-directory build \
+            --filter 'src/.*' \
+            --filter 'include/.*' \
+            --print-summary \
+            --xml-pretty coverage.xml \
+            | tee coverage-summary.txt
+          {
+            echo '## Coverage (src/ and include/ only)'
+            echo '```'
+            cat coverage-summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: error
