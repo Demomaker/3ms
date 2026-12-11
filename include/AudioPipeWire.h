@@ -109,6 +109,7 @@ public:
 
 	private:
 		QComboBox * m_quantumBox = nullptr;
+		QComboBox * m_inputBox = nullptr;
 	};
 
 	void streamProcessCallback( struct pw_stream * stream );

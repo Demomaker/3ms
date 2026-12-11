@@ -30,6 +30,7 @@
 #include <QThread>
 
 #include <algorithm>
+#include <cstring>
 
 #include <spa/param/audio/format.h>
 #include <spa/param/audio/format-utils.h>
@@ -338,6 +339,29 @@ bool AudioPipeWire::connectCaptureStream()
 		PW_KEY_NODE_LATENCY, latency.constData(),
 		nullptr );
 
+	// Optional user-selected recording device (Settings): target it
+	// by node name; empty means the session manager's default source.
+	// Sink selections carry a "sink:" prefix and additionally need
+	// stream.capture.sink=true, otherwise WirePlumber ignores the
+	// target and links the default source instead (verified).
+	QString targetDevice = ConfigManager::inst()->value(
+		"audioengine", "pipewireinput" );
+	bool captureSink = false;
+	if( targetDevice.startsWith( QStringLiteral( "sink:" ) ) )
+	{
+		captureSink = true;
+		targetDevice = targetDevice.mid( 5 );
+	}
+	const QByteArray targetObject = targetDevice.toUtf8();
+	if( !targetObject.isEmpty() )
+	{
+		pw_properties_set( props, PW_KEY_TARGET_OBJECT, targetObject.constData() );
+		if( captureSink )
+		{
+			pw_properties_set( props, "stream.capture.sink", "true" );
+		}
+	}
+
 	m_captureStream = pw_stream_new( m_core, "3ms-capture", props );
 	if( !m_captureStream )
 	{
@@ -626,6 +650,118 @@ void AudioPipeWire::captureProcessCallback( struct pw_stream * stream )
 
 
 
+namespace
+{
+
+struct InputDeviceInfo
+{
+	QString name;
+	QString label;
+	bool isSink = false;
+};
+
+//! @brief Enumerate PipeWire audio source nodes (microphones,
+//! line inputs) via a short-lived registry connection on the
+//! calling (GUI) thread. Returns empty if the daemon is absent.
+QVector<InputDeviceInfo> queryInputDevices()
+{
+	QVector<InputDeviceInfo> devices;
+
+	pw_init( nullptr, nullptr );
+	auto * loop = pw_main_loop_new( nullptr );
+	if( !loop )
+	{
+		return devices;
+	}
+	auto * context = pw_context_new( pw_main_loop_get_loop( loop ), nullptr, 0 );
+	struct pw_core * core = context
+		? pw_context_connect( context, nullptr, 0 ) : nullptr;
+	if( !core )
+	{
+		if( context )
+		{
+			pw_context_destroy( context );
+		}
+		pw_main_loop_destroy( loop );
+		return devices;
+	}
+
+	struct SyncState
+	{
+		bool done = false;
+		int seq = -1;
+	};
+	SyncState syncState;
+	auto * registry = pw_core_get_registry( core, PW_VERSION_REGISTRY, 0 );
+	struct spa_hook registryListener = {};
+	struct spa_hook coreListener = {};
+	// NOTE: events structs must outlive the listeners (libpipewire
+	// stores pointers to them in the hooks) - keep them at function
+	// scope, not in inner blocks.
+	struct pw_registry_events regEvents = {};
+	regEvents.version = PW_VERSION_REGISTRY_EVENTS;
+	regEvents.global =
+		[]( void * data, uint32_t, uint32_t, const char * type,
+			uint32_t, const struct spa_dict * props )
+	{
+		if( std::strcmp( type, PW_TYPE_INTERFACE_Node ) != 0 || !props )
+		{
+			return;
+		}
+		const char * cls = spa_dict_lookup( props, PW_KEY_MEDIA_CLASS );
+		const char * name = spa_dict_lookup( props, PW_KEY_NODE_NAME );
+		// Sources are recordable directly; sinks are recordable
+		// via their monitor port (WirePlumber links the capture
+		// stream to it when the sink is the target object).
+		const bool isSource = cls && std::strcmp( cls, "Audio/Source" ) == 0;
+		const bool isSink = cls && std::strcmp( cls, "Audio/Sink" ) == 0;
+		if( ( !isSource && !isSink ) || !name )
+		{
+			return;
+		}
+		const char * desc = spa_dict_lookup( props, PW_KEY_NODE_DESCRIPTION );
+		const char * nick = spa_dict_lookup( props, PW_KEY_NODE_NICK );
+		auto * list = static_cast<QVector<InputDeviceInfo> *>( data );
+		QString label = QString::fromUtf8( desc ? desc : ( nick ? nick : name ) );
+		if( isSink )
+		{
+			label += QStringLiteral( " (monitor)" );
+		}
+		list->push_back( { QString::fromUtf8( name ), label, isSink } );
+	};
+	pw_registry_add_listener( registry, &registryListener, &regEvents, &devices );
+
+	struct pw_core_events coreEvents = {};
+	coreEvents.version = PW_VERSION_CORE_EVENTS;
+	coreEvents.done =
+		[]( void * data, uint32_t id, int seq )
+	{
+		auto * state = static_cast<SyncState *>( data );
+		if( id == PW_ID_CORE && seq == state->seq )
+		{
+			state->done = true;
+		}
+	};
+	pw_core_add_listener( core, &coreListener, &coreEvents, &syncState );
+	// Wait specifically for OUR sync to complete: unrelated done
+	// events (proxy creation etc.) arrive earlier and must not end
+	// the wait before the registry globals have been delivered.
+	syncState.seq = pw_core_sync( core, PW_ID_CORE, 0 );
+	for( int i = 0; i < 150 && !syncState.done; ++i )
+	{
+		pw_loop_iterate( pw_main_loop_get_loop( loop ), 10 );
+	}
+	pw_proxy_destroy( reinterpret_cast<struct pw_proxy *>( registry ) );
+	pw_core_disconnect( core );
+	pw_context_destroy( context );
+	pw_main_loop_destroy( loop );
+	return devices;
+}
+
+} // anonymous namespace
+
+
+
 AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 	AudioDeviceSetupWidget( AudioPipeWire::name(), _parent )
 {
@@ -634,10 +770,29 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 	auto * label = new QLabel(
 		tr( "Uses the default PipeWire output device selected by your "
 			"session manager (media role: Music). Recording uses "
-			"the default PipeWire input device (e.g. your "
-			"microphone as selected in your session manager)." ), this );
+			"the input device selected below, or the session "
+			"manager's default source (e.g. your microphone)." ), this );
 	label->setWordWrap( true );
 	form->addRow( label );
+
+	m_inputBox = new QComboBox( this );
+	m_inputBox->addItem( tr( "(System default)" ), QString() );
+	for( const auto & device : queryInputDevices() )
+	{
+		// Sink selections are stored with a "sink:" prefix so the
+		// capture stream knows to set stream.capture.sink (a plain
+		// target.object on a sink is ignored by WirePlumber and
+		// the stream falls back to the default source).
+		m_inputBox->addItem( device.label,
+			device.isSink ? QStringLiteral( "sink:" ) + device.name : device.name );
+	}
+	const int inputIdx = m_inputBox->findData(
+		ConfigManager::inst()->value( "audioengine", "pipewireinput" ) );
+	if( inputIdx >= 0 )
+	{
+		m_inputBox->setCurrentIndex( inputIdx );
+	}
+	form->addRow( tr( "Recording input device (restart required)" ), m_inputBox );
 
 	m_quantumBox = new QComboBox( this );
 	for( int quantum : { 256, 512, 1024, 2048 } )
@@ -654,11 +809,16 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 void AudioPipeWire::setupWidget::saveSettings()
 {
 	// PipeWire routing is handled by the session manager; only the
-	// quantum is ours to save.
+	// quantum and recording input device are ours to save.
 	if( m_quantumBox )
 	{
 		ConfigManager::inst()->setValue( "audioengine",
 			"pipewirequantum", m_quantumBox->currentData().toString() );
+	}
+	if( m_inputBox )
+	{
+		ConfigManager::inst()->setValue( "audioengine",
+			"pipewireinput", m_inputBox->currentData().toString() );
 	}
 }
 
