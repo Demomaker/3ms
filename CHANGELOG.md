@@ -48,5 +48,10 @@ Versions prior to this changelog were documented in the GitHub release notes
   directory): remote/VST plugins that crash are recorded automatically
   and refused on subsequent loads; LV2 plugins can be blocklisted by URI.
   Setting `LMMS_ENABLE_BLOCKED_PLUGINS=1` overrides the blocklist.
+- Linux-only release workflow (`.github/workflows/release.yml`): on a
+  `v*` tag it builds x86_64/arm64 AppImages, attaches the CycloneDX SBOM
+  and `SHA256SUMS` (plus optional GPG signatures when the
+  `GPG_PRIVATE_KEY`/`GPG_PASSPHRASE` secrets are set), and opens a draft
+  GitHub release for review. There are no macOS/Windows release builds.
 
 [Unreleased]: https://github.com/LMMS/lmms/compare/HEAD...main

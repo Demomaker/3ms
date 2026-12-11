@@ -1,0 +1,256 @@
+---
+# Linux-only release workflow.
+#
+# Maintainer decision: release builds are Linux-only (AppImage for
+# x86_64 and arm64). There are intentionally no macOS/Windows release
+# artifacts here; the platform jobs in build.yml remain as CI compile
+# coverage only and do not publish releases.
+#
+# Triggered by pushing a v* tag, or manually via workflow_dispatch.
+# Artifacts are collected into a DRAFT GitHub release (with SHA256SUMS,
+# the CycloneDX SBOM, and release notes generated from commits) for
+# maintainer review before publishing.
+#
+# Optional GPG signing: set the repository secrets GPG_PRIVATE_KEY
+# (exported private key) and, if the key is passphrase-protected,
+# GPG_PASSPHRASE. Without them, artifacts are published unsigned
+# (checksums only) and the signing step is skipped.
+name: release
+'on':
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (defaults to the ref name)'
+        required: false
+        default: ''
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  linux-x86_64:
+    name: linux-x86_64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      CMAKE_OPTS: >-
+        -DUSE_WERROR=ON
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DTARGET_UARCH=official
+        -DWANT_DEBUG_CPACK=ON
+    steps:
+      - name: Configure git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Clone fltk
+        uses: actions/checkout@v7
+        with:
+          repository: fltk/fltk
+          path: fltk
+          ref: 27d991f046bdebb12bfd58f7c05a19f135979c29
+          fetch-depth: 1
+      - name: Configure winehq
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo mkdir -pm755 /etc/apt/keyrings
+          wget -O - https://dl.winehq.org/wine-builds/winehq.key | \
+          sudo gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key -
+          sudo wget -NP /etc/apt/sources.list.d/ \
+          https://dl.winehq.org/wine-builds/ubuntu/dists/$(lsb_release -cs)/winehq-$(lsb_release -cs).sources
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+          sudo apt-get install -y --install-recommends \
+            g++-multilib gcc-multilib winehq-devel wine-devel-dev
+          sudo apt-get install -y --install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Configure fltk
+        run: |
+          cmake -S fltk -B fltk/build -DFLTK_BUILD_SHARED_LIBS=ON \
+            -DFLTK_BACKEND_WAYLAND=ON -DFLTK_USE_LIBDECOR_GTK=OFF \
+            -DFLTK_BUILD_TEST=OFF -DFLTK_BUILD_GL=OFF
+      - name: Install fltk
+        run: |
+          cmake --build fltk/build
+          sudo cmake --install fltk/build --prefix /usr
+      - name: Configure
+        run: |
+          cmake -S . \
+                -B build \
+                $CMAKE_OPTS
+      - name: Build
+        run: cmake --build build
+      - name: Run tests
+        run: |
+          cd build/tests
+          ctest --output-on-failure -j2
+      - name: Package
+        run: |
+          cmake --build build --target package
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: lmms-linux-x86_64
+          archive: false
+          path: build/lmms-*.AppImage
+  linux-arm64:
+    name: linux-arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      CMAKE_OPTS: >-
+        -DUSE_WERROR=ON
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DTARGET_UARCH=official
+        -DWANT_DEBUG_CPACK=ON
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Configure git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Clone fltk
+        uses: actions/checkout@v7
+        with:
+          repository: fltk/fltk
+          path: fltk
+          ref: 27d991f046bdebb12bfd58f7c05a19f135979c29
+          fetch-depth: 1
+      - name: Install system packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+          sudo apt-get install -y --install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Configure fltk
+        run: |
+          cmake -S fltk -B fltk/build -DFLTK_BUILD_SHARED_LIBS=ON \
+            -DFLTK_BACKEND_WAYLAND=ON -DFLTK_USE_LIBDECOR_GTK=OFF \
+            -DFLTK_BUILD_TEST=OFF -DFLTK_BUILD_GL=OFF
+      - name: Install fltk
+        run: |
+          cmake --build fltk/build
+          sudo cmake --install fltk/build --prefix /usr
+      - name: Configure
+        run: |
+          cmake -S . \
+                -B build \
+                $CMAKE_OPTS
+      - name: Build
+        run: cmake --build build
+      - name: Run tests
+        run: |
+          cd build/tests
+          ctest --output-on-failure -j2
+      - name: Package
+        run: |
+          cmake --build build --target package
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: lmms-linux-arm64
+          archive: false
+          path: build/lmms-*.AppImage
+  sbom:
+    name: sbom
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Generate SBOM
+        run: python3 buildtools/generate-sbom.py -o sbom.cdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          if-no-files-found: error
+  release:
+    name: release
+    needs: [linux-x86_64, linux-arm64, sbom]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Download release artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: lmms-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Download SBOM
+        uses: actions/download-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: dist
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum *.AppImage sbom.cdx.json > SHA256SUMS
+          cat SHA256SUMS
+      - name: Sign artifacts (optional, GPG)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "GPG_PRIVATE_KEY secret not set; publishing unsigned artifacts."
+            exit 0
+          fi
+          sudo apt-get update -y
+          sudo apt-get install -y gnupg
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          cd dist
+          for f in *.AppImage sbom.cdx.json SHA256SUMS; do
+            gpg --batch --pinentry-mode loopback \
+              --passphrase "$GPG_PASSPHRASE" \
+              --detach-sign --armor -o "$f.asc" "$f"
+          done
+          ls -l
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cd dist
+          args=()
+          case "$TAG" in
+            *-*) args+=(--prerelease) ;;
+          esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ./* --clobber
+            gh release edit "$TAG" --draft=true
+          else
+            gh release create "$TAG" ./* --draft \
+              --title "LMMS $TAG" --generate-notes "${args[@]}"
+          fi
+          gh release view "$TAG" --json url,isDraft,name \
+            --template 'Draft release: {{.url}} (draft={{.isDraft}})'

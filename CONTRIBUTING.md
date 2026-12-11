@@ -121,6 +121,17 @@ bugs, distinct from parser memory errors. CI runs both targets nightly
   URI to the file manually to blocklist one. Intentional shutdowns are
   never recorded as crashes.
 
+## Releases
+
+Releases are Linux-only. Pushing a `v*` tag (or dispatching the workflow
+manually) runs `.github/workflows/release.yml`, which builds AppImages for
+x86_64 and arm64, runs the tests, attaches `SHA256SUMS` and the SBOM from
+`buildtools/generate-sbom.py`, and creates a **draft** GitHub release for
+maintainer review before publishing. If the `GPG_PRIVATE_KEY` (and
+optionally `GPG_PASSPHRASE`) repository secrets are set, each artifact also
+gets a detached `.asc` signature; without them the release is published
+unsigned with checksums only.
+
 ## Code style
 
 - C++20, formatted per `.clang-format` (tabs, 120-column limit). Run
