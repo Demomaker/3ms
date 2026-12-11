@@ -139,8 +139,8 @@ void AudioJack::restartAfterZombified()
 		m_active = false;
 		startProcessing();
 		QMessageBox::information(gui::getGUI()->mainWindow(), tr("JACK client restarted"),
-			tr(	"LMMS was kicked by JACK for some reason. "
-				"Therefore the JACK backend of LMMS has been "
+			tr(	"3MS was kicked by JACK for some reason. "
+				"Therefore the JACK backend of 3MS has been "
 				"restarted. You will have to make manual "
 				"connections again."));
 	}
@@ -149,9 +149,9 @@ void AudioJack::restartAfterZombified()
 		QMessageBox::information(gui::getGUI()->mainWindow(), tr("JACK server down"),
 			tr(	"The JACK server seems to have been shutdown "
 				"and starting a new instance failed. "
-				"Therefore LMMS is unable to proceed. "
+				"Therefore 3MS is unable to proceed. "
 				"You should save your project and restart "
-				"JACK and LMMS."));
+				"JACK and 3MS."));
 	}
 }
 
@@ -171,7 +171,7 @@ AudioJack* AudioJack::addMidiClient(MidiJack* midiClient)
 bool AudioJack::initJackClient()
 {
 	QString clientName = ConfigManager::inst()->value(audioJackClass, clientNameKey);
-	if (clientName.isEmpty()) { clientName = "lmms"; }
+	if (clientName.isEmpty()) { clientName = "3ms"; }
 
 	// Will attempt to start the JACK server
 	jack_status_t status;
@@ -461,7 +461,7 @@ AudioJack::setupWidget::setupWidget(QWidget* parent)
 	//       the JACK server and an indicator for the JACK server status.
 
 	jack_status_t status;
-	m_client = jack_client_open("LMMS-Setup Dialog", JackNoStartServer, &status);
+	m_client = jack_client_open("3MS-Setup Dialog", JackNoStartServer, &status);
 	if (!m_client)
 	{
 		// Failure is expected when not using the JACK backend
@@ -474,7 +474,7 @@ AudioJack::setupWidget::setupWidget(QWidget* parent)
 
 	const auto cm = ConfigManager::inst();
 	QString cn = cm->value(audioJackClass, clientNameKey);
-	if (cn.isEmpty()) { cn = "lmms"; }
+	if (cn.isEmpty()) { cn = "3ms"; }
 	m_clientName = new QLineEdit(cn, this);
 
 	form->addRow(tr("Client name"), m_clientName);

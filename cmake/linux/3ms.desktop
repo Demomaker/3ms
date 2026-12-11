@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=LMMS
+Name=3MS
 GenericName=Music production suite
 GenericName[ca]=Programari de producció musical
 GenericName[de]=Software zur Musik-Produktion
@@ -9,8 +9,8 @@ Comment=Music sequencer and synthesizer
 Comment[ca]=Producció fàcil de música per a tothom!
 Comment[fr]=Séquenceur et synthétiseur de musique
 Comment[pl]=Prosta produkcja muzyki dla każdego!
-Icon=lmms
-Exec=lmms %f
+Icon=3ms
+Exec=3ms %f
 Terminal=false
 Type=Application
 Categories=Qt;AudioVideo;Audio;Midi;

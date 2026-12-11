@@ -137,7 +137,7 @@ DataFile::DataFile( Type type ) :
 	QDomElement root = createElement( "lmms-project" );
 	root.setAttribute( "version", m_fileVersion );
 	root.setAttribute( "type", typeName( type ) );
-	root.setAttribute( "creator", "LMMS" );
+	root.setAttribute( "creator", "3MS" );
 	root.setAttribute( "creatorversion", LMMS_VERSION );
 	root.setAttribute("creatorplatform", QSysInfo::kernelType());
 	root.setAttribute("creatorplatformtype", QSysInfo::productType());
@@ -2135,7 +2135,7 @@ void DataFile::upgrade()
 	// update document meta data
 	documentElement().setAttribute( "version", m_fileVersion );
 	documentElement().setAttribute( "type", typeName( type() ) );
-	documentElement().setAttribute( "creator", "LMMS" );
+	documentElement().setAttribute( "creator", "3MS" );
 	documentElement().setAttribute( "creatorversion", LMMS_VERSION );
 	documentElement().setAttribute("creatorplatform", QSysInfo::kernelType());
 	documentElement().setAttribute("creatorplatformtype", QSysInfo::productType());

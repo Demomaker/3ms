@@ -69,17 +69,19 @@ void PluginFactory::setupSearchPaths()
 		}
 	};
 
-	// We're either running LMMS installed on an Unixoid or we're running a
+	// We're either running 3MS installed on an Unixoid or we're running a
 	// portable version like we do on Windows.
 	// We want to find our plugins in both cases:
 	//  (a) Installed (Unix):
-	//      e.g. binary at /usr/bin/lmms - plugin dir at /usr/lib/lmms/
+	//      e.g. binary at /usr/bin/3ms - plugin dir at /usr/lib/3ms/
 	//  (b) Portable:
-	//      e.g. binary at "C:/Program Files/LMMS/lmms.exe"
-	//           plugins at "C:/Program Files/LMMS/plugins/"
+	//      e.g. binary at "C:/Program Files/3MS/3ms.exe"
+	//           plugins at "C:/Program Files/3MS/plugins/"
 
 #ifndef LMMS_BUILD_WIN32
-	addRelativeIfExists("../lib/lmms"); // Installed
+	addRelativeIfExists("../lib/3ms"); // Installed
+	// Fallback for mixed installs still using the LMMS-era plugin dir
+	addRelativeIfExists("../lib/lmms");
 #endif
 	addRelativeIfExists("plugins"); // Portable
 #ifdef PLUGIN_DIR // We may also have received a relative directory via a define

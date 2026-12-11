@@ -200,6 +200,7 @@ target_link_libraries(lmmsobjs
 target_static_libraries(lmmsobjs ringbuffer)
 
 set_target_properties(lmms PROPERTIES
+	OUTPUT_NAME 3ms
 	ENABLE_EXPORTS ON
 	WIN32_EXECUTABLE $<NOT:$<CONFIG:DEBUG>>
 )

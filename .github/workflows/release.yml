@@ -105,9 +105,9 @@ jobs:
       - name: Upload AppImage
         uses: actions/upload-artifact@v7
         with:
-          name: lmms-linux-x86_64
+          name: 3ms-linux-x86_64
           archive: false
-          path: build/lmms-*.AppImage
+          path: build/3ms-*.AppImage
   linux-arm64:
     name: linux-arm64
     runs-on: ubuntu-24.04-arm
@@ -172,9 +172,9 @@ jobs:
       - name: Upload AppImage
         uses: actions/upload-artifact@v7
         with:
-          name: lmms-linux-arm64
+          name: 3ms-linux-arm64
           archive: false
-          path: build/lmms-*.AppImage
+          path: build/3ms-*.AppImage
   sbom:
     name: sbom
     runs-on: ubuntu-24.04
@@ -203,7 +203,7 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@v7
         with:
-          pattern: lmms-linux-*
+          pattern: 3ms-linux-*
           path: dist
           merge-multiple: true
       - name: Download SBOM

@@ -12,6 +12,14 @@ Versions prior to this changelog were documented in the GitHub release notes
 
 ### Changed
 
+- Rebranded from LMMS to 3MS: binary, package names, desktop entry,
+  icons, man page, window titles, About dialog, project-file `creator`
+  attribute, config file (`.3msrc.xml`), workspace and install/plugin
+  data directories (`share/3ms`, `lib/3ms`), export metadata tags, and
+  default JACK/PulseAudio client names. LMMS-era config (`~/.lmmsrc.xml`),
+  workspace, and data/plugin directories are still read as fallbacks,
+  and the internal `lmms::` namespace, `LMMS_*` environment variables,
+  and `application/x-lmms-project` MIME type are unchanged.
 - Qt6 is now the default build (`WANT_QT6` defaults to ON); Qt5 is
   deprecated and remains supported only for the MinGW cross build, whose
   Qt packages (tobydox PPA) have no Qt6 MinGW equivalents yet — that CI

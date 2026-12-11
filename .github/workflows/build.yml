@@ -86,7 +86,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build/lmms-*.AppImage
+          path: build/3ms-*.AppImage
       - name: Trim ccache and print statistics
         run: |
           ccache --cleanup
@@ -169,7 +169,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build/lmms-*.AppImage
+          path: build/3ms-*.AppImage
       - name: Trim ccache and print statistics
         run: |
           ccache --cleanup
@@ -265,7 +265,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build/lmms-*.dmg
+          path: build/3ms-*.dmg
       - name: Trim ccache and print statistics
         run: |
           ccache --cleanup
@@ -357,7 +357,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build/lmms-*.exe
+          path: build/3ms-*.exe
       - name: Trim ccache and print statistics
         run: |
           ccache --cleanup
@@ -444,7 +444,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build\lmms-*.exe
+          path: build\3ms-*.exe
       - name: Trim ccache and print statistics
         run: |
           ccache --cleanup
@@ -511,7 +511,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           archive: false
-          path: build\lmms-*.exe
+          path: build\3ms-*.exe
       - name: Trim ccache and print statistics
         run: |
           /clang64/bin/ccache.exe --cleanup

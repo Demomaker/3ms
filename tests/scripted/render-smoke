@@ -10,7 +10,7 @@ LMMS appends the format extension to the ``--output`` argument, so pass an
 extensionless output base path.
 
 Usage:
-    render-smoke --bin ./build/lmms \
+    render-smoke --bin ./build/3ms \
         --project data/projects/shorties/Root84-TrancyLoop.mmpz \
         --outdir render-smoke-out
 """

@@ -95,7 +95,7 @@ bool AudioFileFlac::startEncoding()
 	sf_command(static_cast<SNDFILE*>(m_sf), SFC_SET_COMPRESSION_LEVEL, &compression, sizeof(double));
 	sf_command(static_cast<SNDFILE*>(m_sf), SFC_SET_CLIPPING, nullptr, SF_TRUE);
 
-	sf_set_string(static_cast<SNDFILE*>(m_sf), SF_STR_SOFTWARE, "LMMS");
+	sf_set_string(static_cast<SNDFILE*>(m_sf), SF_STR_SOFTWARE, "3MS");
 
 	return true;
 }

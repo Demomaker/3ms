@@ -87,6 +87,8 @@ ConfigManager::ConfigManager() :
 #ifdef LMMS_BUILD_WIN32
 	QDir::addSearchPath("data", qApp->applicationDirPath() + "/data/");
 #else
+	QDir::addSearchPath("data", qApp->applicationDirPath().section('/', 0, -2) + "/share/3ms/");
+	// Fallback for mixed installs still using the LMMS-era data dir
 	QDir::addSearchPath("data", qApp->applicationDirPath().section('/', 0, -2) + "/share/lmms/");
 #endif
 
@@ -475,6 +477,19 @@ void ConfigManager::loadConfigFile(const QString & configFile)
 	}
 
 	QFile cfg_file(m_lmmsRcFile);
+
+	// One-time migration: if the 3MS config does not exist yet but an
+	// LMMS-era config does, read it (saving writes to the new path).
+	if( !cfg_file.exists() && configFile.isEmpty() )
+	{
+		QString legacyPath = m_lmmsRcFile;
+		legacyPath.replace( ".3msrc.xml", ".lmmsrc.xml" );
+		if( QFileInfo::exists( legacyPath ) )
+		{
+			cfg_file.setFileName( legacyPath );
+		}
+	}
+
 	QDomDocument dom_tree;
 
 	if(cfg_file.open(QIODevice::ReadOnly))
@@ -682,9 +697,9 @@ void ConfigManager::saveConfigFile()
 #endif
 	setValue("paths", "backgroundtheme", m_backgroundPicFile);
 
-	QDomDocument doc("lmms-config-file");
+	QDomDocument doc("3ms-config-file");
 
-	QDomElement lmms_config = doc.createElement("lmms");
+	QDomElement lmms_config = doc.createElement("3ms");
 	lmms_config.setAttribute("version", m_version);
 	lmms_config.setAttribute("configversion", m_configVersion);
 	doc.appendChild(lmms_config);
@@ -752,17 +767,30 @@ void ConfigManager::saveConfigFile()
 void ConfigManager::initPortableWorkingDir()
 {
 	QString applicationPath = qApp->applicationDirPath();
-	m_workingDir = applicationPath + "/lmms-workspace/";
-	m_lmmsRcFile = applicationPath + "/.lmmsrc.xml";
+	m_workingDir = applicationPath + "/3ms-workspace/";
+	m_lmmsRcFile = applicationPath + "/.3msrc.xml";
+	// Keep using an existing LMMS-era portable workspace if present
+	const QString legacyDir = applicationPath + "/lmms-workspace/";
+	if( !QFileInfo( m_workingDir ).exists() && QFileInfo( legacyDir ).exists() )
+	{
+		m_workingDir = legacyDir;
+	}
 }
 
 void ConfigManager::initInstalledWorkingDir()
 {
-	m_workingDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/lmms/";
-	m_lmmsRcFile = QDir::home().absolutePath() +"/.lmmsrc.xml";
+	const QString documentsDir =
+		QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+	m_workingDir = documentsDir + "/3ms/";
+	m_lmmsRcFile = QDir::home().absolutePath() +"/.3msrc.xml";
 	// Detect < 1.2.0 working directory as a courtesy
-	if ( QFileInfo( QDir::home().absolutePath() + "/lmms/projects/" ).exists() )
-		m_workingDir = QDir::home().absolutePath() + "/lmms/";
+	if ( QFileInfo( QDir::home().absolutePath() + "/3ms/projects/" ).exists() )
+		m_workingDir = QDir::home().absolutePath() + "/3ms/";
+	// Migrate an existing LMMS-era Documents working dir if the new one
+	// does not exist yet, so existing projects/settings stay visible.
+	else if( !QFileInfo( m_workingDir ).exists()
+		&& QFileInfo( documentsDir + "/lmms/" ).exists() )
+		m_workingDir = documentsDir + "/lmms/";
 }
 
 void ConfigManager::initDevelopmentWorkingDir()
@@ -779,21 +807,21 @@ void ConfigManager::initDevelopmentWorkingDir()
 		cmakeCache.open(QFile::ReadOnly);
 		QTextStream stream(&cmakeCache);
 
-		// Find the lines containing something like lmms_SOURCE_DIR:static=<dir>
-		// and lmms_BINARY_DIR:static=<dir>
+		// Find the lines containing something like 3ms_SOURCE_DIR:static=<dir>
+		// and 3ms_BINARY_DIR:static=<dir>
 		int done = 0;
 		while(! stream.atEnd())
 		{
 			QString line = stream.readLine();
 
-			if (line.startsWith("lmms_SOURCE_DIR:")) {
+			if (line.startsWith("3ms_SOURCE_DIR:")) {
 				QString srcDir = line.section('=', -1).trimmed();
 				QDir::addSearchPath("data", srcDir + "/data/");
 				done++;
 			}
-			if (line.startsWith("lmms_BINARY_DIR:")) {
+			if (line.startsWith("3ms_BINARY_DIR:")) {
 				m_lmmsRcFile = line.section('=', -1).trimmed() +  QDir::separator() +
-							   ".lmmsrc.xml";
+							   ".3msrc.xml";
 				done++;
 			}
 			if (done == 2)

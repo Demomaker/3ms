@@ -93,7 +93,7 @@ EffectSelectDialog::EffectSelectDialog(QWidget* parent) :
 		else
 		{
 			name = key.desc->displayName;
-			type = "LMMS";
+			type = "3MS";
 		}
 		m_sourceModel.setItem(row, 0, new QStandardItem(name));
 		m_sourceModel.setItem(row, 1, new QStandardItem(type));
@@ -108,8 +108,8 @@ EffectSelectDialog::EffectSelectDialog(QWidget* parent) :
 
 	QVBoxLayout* leftSectionLayout = new QVBoxLayout();
 
-	QStringList buttonLabels = { tr("All"), "LMMS", "LADSPA", "LV2", "VST" };
-	QStringList buttonSearchString = { "", "LMMS", "LADSPA", "LV2", "VST" };
+	QStringList buttonLabels = { tr("All"), "3MS", "LADSPA", "LV2", "VST" };
+	QStringList buttonSearchString = { "", "3MS", "LADSPA", "LV2", "VST" };
 
 	for (int i = 0; i < buttonLabels.size(); ++i)
 	{

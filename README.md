@@ -1,6 +1,6 @@
 <div align="center">
 	<h1>
-	<img src="https://raw.githubusercontent.com/LMMS/artwork/master/Icon%20%26%20Mimetypes/lmms-64x64.svg" alt="LMMS Logo"><br>LMMS
+	<img src="https://raw.githubusercontent.com/LMMS/artwork/master/Icon%20%26%20Mimetypes/lmms-64x64.svg" alt="3MS Logo"><br>3MS
 	</h1>
 	<p>Cross-platform music production software</p>
 	<p>
@@ -31,6 +31,8 @@ What is LMMS?
 --------------
 
 LMMS is an open-source cross-platform digital audio workstation designed for music production. It includes an advanced Piano Roll, Beat Sequencer, Song Editor, and Mixer for composing, arranging, and mixing music. It comes with 15+ synthesizer plugins by default, along with VST2 and SoundFont2 support.
+
+3MS is a renamed fork of LMMS (upstream: <https://lmms.io>, <https://github.com/LMMS/lmms>) with production hardening (CI sanitizers/fuzzing, SBOM, crash blocklists, rotating backups, persistent logging), a native PipeWire audio backend, Qt6 by default, and Linux-only releases. Existing LMMS project files open unchanged in 3MS.
 
 Features
 ---------

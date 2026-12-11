@@ -69,7 +69,7 @@ bundled demo project headlessly and checks the output is not silent. To run
 it locally, build first, then:
 
 ```sh
-python3 tests/scripted/render-smoke --bin ./build/lmms \
+python3 tests/scripted/render-smoke --bin ./build/3ms \
   --project data/projects/shorties/Root84-TrancyLoop.mmpz
 ```
 
@@ -99,9 +99,9 @@ bugs, distinct from parser memory errors. CI runs both targets nightly
 
 ## Logs, diagnostics, and backups
 
-- Qt messages are mirrored to stderr and appended to `lmms.log` in the
-  working directory (by default `~/Documents/lmms/lmms.log`), rotated to
-  `lmms.log.1` at 5 MiB.
+- Qt messages are mirrored to stderr and appended to `3ms.log` in the
+  working directory (by default `~/Documents/3ms/3ms.log`), rotated to
+  `3ms.log.1` at 5 MiB.
 - `lmms --diagnostics diagnostics.txt` writes versions, platform info,
   paths, and a few settings to a text file and exits — attach it to bug
   reports instead of pasting logs by hand. Review it before sharing: it

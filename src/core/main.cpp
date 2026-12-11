@@ -126,13 +126,13 @@ namespace
 //! @brief Path of the persistent log file, inside the working directory.
 QString logFilePath()
 {
-	return ConfigManager::inst()->workingDir() + "lmms.log";
+	return ConfigManager::inst()->workingDir() + "3ms.log";
 }
 
 //! @brief Qt message handler: mirror messages to stderr and the log file.
 //!
 //! Installed on all platforms (previously there was a Windows-only
-//! stderr handler). The log file rotates to ``lmms.log.1`` past 5 MiB.
+//! stderr handler). The log file rotates to ``3ms.log.1`` past 5 MiB.
 //! Messages emitted before a QCoreApplication exists only reach stderr,
 //! because ConfigManager needs qApp to determine the working directory.
 void messageHandler(QtMsgType type, const QMessageLogContext &context,
@@ -231,7 +231,7 @@ inline void loadTranslation( const QString & tname,
 
 void printVersion( char *executableName )
 {
-	printf("LMMS %s\n(%s %s, Qt %s, %s)\n\n"
+	printf("3MS %s\n(%s %s, Qt %s, %s)\n\n"
 		"Build options:\n%s\n\n"
 		"Copyright (c) %s\n\n"
 		"This program is free software; you can redistribute it and/or\n"
@@ -248,11 +248,11 @@ void printVersion( char *executableName )
 
 void printHelp()
 {
-	printf( "LMMS %s\n"
+	printf( "3MS %s\n"
 		"Copyright (c) %s\n\n"
-		"Usage: lmms [global options...] [<action> [action parameters...]]\n\n"
+		"Usage: 3ms [global options...] [<action> [action parameters...]]\n\n"
 		"Actions:\n"
-		"  <no action> [options...] [<project>]  Start LMMS in normal GUI mode\n"
+		"  <no action> [options...] [<project>]  Start 3MS in normal GUI mode\n"
 		"  dump <in>                             Dump XML of compressed file <in>\n"
 		"  compress <in>                         Compress file <in>\n"
 		"  render <project> [options...]         Render given project file\n"
@@ -277,7 +277,7 @@ void printHelp()
 		"          the main window\n"
 		"          geometry is <xsizexysize+xoffset+yoffsety>.\n"
 		"      --import <in> [-e]         Import MIDI or Hydrogen file <in>.\n"
-		"          If -e is specified lmms exits after importing the file.\n"
+		"          If -e is specified 3ms exits after importing the file.\n"
 		"\nOptions for \"render\" and \"rendertracks\":\n"
 		"  -a, --float                    Use 32bit float bit depth\n"
 		"  -b, --bitrate <bitrate>        Specify output bitrate in KBit/s\n"
@@ -325,9 +325,9 @@ bool writeDiagnosticsFile(const QString &path)
 		? QString::number(logInfo.size()) : QStringLiteral("n/a");
 
 	QTextStream out(&file);
-	out << "LMMS diagnostics\n"
+	out << "3MS diagnostics\n"
 		   "================\n\n"
-		<< "LMMS version: " << LMMS_VERSION << "\n"
+		<< "3MS version: " << LMMS_VERSION << "\n"
 		<< "Build platform: " << LMMS_BUILDCONF_PLATFORM
 		<< " (" << LMMS_BUILDCONF_MACHINE << ")\n"
 		<< "Compiler version: " << LMMS_BUILDCONF_COMPILER_VERSION << "\n"
@@ -503,7 +503,7 @@ int main( int argc, char * * argv )
 #if !defined(LMMS_BUILD_WIN32) && !defined(LMMS_BUILD_HAIKU)
 	if ( ( getuid() == 0 || geteuid() == 0 ) && !allowRoot )
 	{
-		printf( "LMMS cannot be run as root.\nUse \"--allowroot\" to override.\n\n" );
+		printf( "3MS cannot be run as root.\nUse \"--allowroot\" to override.\n\n" );
 		return EXIT_FAILURE;
 	}
 #endif
@@ -968,12 +968,12 @@ int main( int argc, char * * argv )
 				"</html>" ).arg(
 				MainWindow::tr( "There is a recovery file present. "
 					"It looks like the last session did not end "
-					"properly or another instance of LMMS is "
+					"properly or another instance of 3MS is "
 					"already running. Do you want to recover the "
 					"project of this session?" ),
 				MainWindow::tr( "Recover" ),
 				MainWindow::tr( "Recover the file. Please don't run "
-					"multiple instances of LMMS when you do this." ),
+					"multiple instances of 3MS when you do this." ),
 				MainWindow::tr( "Discard" ),
 				MainWindow::tr( "Launch a default session and delete "
 					"the restored files. This is not reversible." )
