@@ -569,6 +569,12 @@ SubWindow* MainWindow::addWindowedWidget(QWidget *w, Qt::WindowFlags windowFlags
 	}
 
 	m_workspace->addSubWindow(win);
+
+	if( m_workspace->viewMode() == QMdiArea::TabbedView )
+	{
+		liftSubWindowConstraints( win );
+	}
+
 	return win;
 }
 
@@ -598,29 +604,148 @@ void MainWindow::cascadeWindows()
 
 
 
-void MainWindow::connectWorkspaceTabBar()
+void MainWindow::liftSubWindowConstraints( QMdiSubWindow * sub )
 {
-	auto * tabBar = m_workspace->findChild<QTabBar *>(
-		QStringLiteral( "qt_tabwidget_tabbar" ) );
-	if( !tabBar )
+	if( !sub || !sub->widget() )
 	{
-		// QMdiArea creates its tab bar lazily; retry after this
-		// event-loop turn (setViewMode may have just been called).
-		QTimer::singleShot( 0, this, [this]() { connectWorkspaceTabBar(); } );
 		return;
 	}
+
+	auto * content = sub->widget();
+
+	// Save the original cap/policy once. If a later lift happens
+	// after the widget capped itself in its constructor (it saved
+	// "unlimited" at add time), refresh the saved original so
+	// leaving tabbed mode restores the real cap.
+	if( !m_savedMaxSizes.contains( content )
+		|| ( m_savedMaxSizes[content].width() == QWIDGETSIZE_MAX
+			&& content->maximumSize().width() != QWIDGETSIZE_MAX ) )
+	{
+		m_savedMaxSizes[content] = content->maximumSize();
+		m_savedSizePolicies[content] = content->sizePolicy();
+	}
+
+	content->setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
+	// Some utility views pin themselves Fixed (e.g. TapTempoView's
+	// pad); let them fill the page.
+	content->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
+}
+
+
+
+void MainWindow::scheduleHideOtherSubWindows( QMdiSubWindow * keep )
+{
+	const int generation = ++m_hideOthersGeneration;
+	QTimer::singleShot( 0, this, [this, keep, generation]() {
+		if( generation == m_hideOthersGeneration )
+		{
+			hideOtherSubWindows( keep );
+		}
+	} );
+}
+
+
+
+void MainWindow::hideOtherSubWindows( QMdiSubWindow * keep )
+{
+	for( auto * genericWin : m_workspace->subWindowList() )
+	{
+		auto * win = qobject_cast<SubWindow *>( genericWin );
+		if( win && win != keep && !win->isDetached() )
+		{
+			win->hide();
+		}
+	}
+
+	// An earlier deferred pass (or Qt's tabbed stacking during the
+	// startup currentChanged storm) may have hidden the keep page;
+	// explicitly re-show it so the workspace never ends up blank.
+	if( keep )
+	{
+		keep->show();
+		if( m_workspace->viewMode() == QMdiArea::TabbedView )
+		{
+			keep->showMaximized();
+		}
+	}
+
+	// Qt disables tabs of hidden subwindows; re-enable them all so
+	// every editor stays reachable by clicking its tab (our tab-bar
+	// handler re-shows the clicked page).
+	if( auto * tabBar = m_workspace->findChild<QTabBar *>() )
+	{
+		for( int i = 0; i < tabBar->count(); ++i )
+		{
+			tabBar->setTabEnabled( i, true );
+		}
+	}
+
+	// Force a relayout/repaint of the kept page: on first activation
+	// after startup it can otherwise come up blank/small until the
+	// next tab switch (whichever tab is loaded first).
+	if( keep && keep->widget() )
+	{
+		auto * content = keep->widget();
+		if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+		{
+			auto * dbgTabBar = m_workspace->findChild<QTabBar *>();
+			qWarning() << "hideOthers keep:" << content->metaObject()->className()
+				<< "subGeom=" << keep->geometry() << "subVisible=" << keep->isVisible()
+				<< "widgetGeom=" << content->geometry() << "widgetVisible=" << content->isVisible()
+				<< "workspaceGeom=" << m_workspace->geometry() << "viewMode=" << m_workspace->viewMode()
+				<< "tabCurrent=" << ( dbgTabBar ? dbgTabBar->currentIndex() : -1 )
+				<< "active=" << ( m_workspace->activeSubWindow() && m_workspace->activeSubWindow()->widget()
+					? m_workspace->activeSubWindow()->widget()->metaObject()->className() : "none" );
+		}
+		content->updateGeometry();
+		if( auto * layout = content->layout() )
+		{
+			layout->activate();
+		}
+		content->update();
+		keep->update();
+	}
+}
+
+
+
+
+void MainWindow::connectWorkspaceTabBar()
+{
+	// Find by type, not object name: Qt 6.10's internal tab bar is not
+	// named "qt_tabwidget_tabbar" (looking it up by that name silently
+	// failed, leaving tab clicks unwired - the original bug).
+	auto * tabBar = m_workspace->findChild<QTabBar *>();
+	if( !tabBar )
+	{
+		// QMdiArea creates its tab bar lazily; retry a bounded number
+		// of times after this event-loop turn.
+		if( ++m_tabBarConnectRetries < 50 )
+		{
+			QTimer::singleShot( 0, this, [this]() { connectWorkspaceTabBar(); } );
+		}
+		return;
+	}
+	m_tabBarConnectRetries = 0;
 
 	// QMdiArea's own currentChanged -> activation wiring does not fire
 	// reliably with our custom SubWindow subclass (tab clicks switch
 	// the tab bar's highlight but the page never activates), so drive
 	// activation explicitly: show + maximize the subwindow for the
-	// clicked tab. Safe to call repeatedly; disconnects first.
+	// clicked tab, then hide the others one event-loop turn later
+	// (Qt's deactivation path re-shows the previous page floating via
+	// showNormal after our slot would run synchronously; deferring
+	// guarantees we have the last word). Safe to call repeatedly.
 	disconnect( tabBar, &QTabBar::currentChanged, this, nullptr );
 	connect( tabBar, &QTabBar::currentChanged, this,
 		[this]( int index ) {
 			if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
 			{
-				qWarning() << "TabBar currentChanged ->" << index;
+				const auto subsDbg = m_workspace->subWindowList();
+				qWarning() << "tabHandler index=" << index
+					<< "class=" << ( index >= 0 && index < subsDbg.size() && subsDbg.at( index )->widget()
+						? subsDbg.at( index )->widget()->metaObject()->className() : "none" )
+					<< "subs=" << subsDbg.size();
 			}
 			const auto subs = m_workspace->subWindowList();
 			if( index < 0 || index >= subs.size() )
@@ -628,11 +753,19 @@ void MainWindow::connectWorkspaceTabBar()
 				return;
 			}
 			auto * sub = subs.at( index );
+			if( m_workspace->viewMode() == QMdiArea::TabbedView )
+			{
+				// Lift caps at activation time: this is the first
+				// moment after every constructor has run, and it
+				// covers pages added after startup too.
+				liftSubWindowConstraints( sub );
+			}
 			sub->show();
 			m_workspace->setActiveSubWindow( sub );
 			if( m_workspace->viewMode() == QMdiArea::TabbedView )
 			{
 				sub->showMaximized();
+				scheduleHideOtherSubWindows( sub );
 			}
 		} );
 }
@@ -642,17 +775,6 @@ void MainWindow::connectWorkspaceTabBar()
 
 void MainWindow::setTabbedLayout( bool tabbed )
 {
-	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
-	{
-		disconnect( m_workspace, &QMdiArea::subWindowActivated, this, nullptr );
-		connect( m_workspace, &QMdiArea::subWindowActivated, this,
-			[]( QMdiSubWindow * active ) {
-				qWarning() << "QMdiArea::subWindowActivated"
-					<< ( active && active->widget()
-						? active->widget()->metaObject()->className() : "null" );
-			} );
-	}
-
 	m_workspace->setViewMode( tabbed
 		? QMdiArea::TabbedView : QMdiArea::SubWindowView );
 	m_workspace->setTabsClosable( tabbed );
@@ -667,6 +789,9 @@ void MainWindow::setTabbedLayout( bool tabbed )
 		// editors hidden in sub-window mode (or by saved visibility)
 		// would have dead tabs. Show everything (the area only displays
 		// the active page), then restore the previously active one.
+		// Also lift maximum-size caps (e.g. MicrotunerConfig's
+		// 500x700) so pages can actually fill the workspace; the
+		// originals are restored when leaving tabbed mode.
 		auto * previouslyActive = m_workspace->activeSubWindow();
 		for( auto * genericWin : m_workspace->subWindowList() )
 		{
@@ -674,6 +799,7 @@ void MainWindow::setTabbedLayout( bool tabbed )
 			{
 				if( !win->isDetached() )
 				{
+					liftSubWindowConstraints( win );
 					win->show();
 				}
 			}
@@ -682,6 +808,19 @@ void MainWindow::setTabbedLayout( bool tabbed )
 		{
 			m_workspace->setActiveSubWindow( previouslyActive );
 		}
+	}
+	else
+	{
+		for( auto it = m_savedMaxSizes.begin(); it != m_savedMaxSizes.end(); ++it )
+		{
+			it.key()->setMaximumSize( it.value() );
+		}
+		m_savedMaxSizes.clear();
+		for( auto it = m_savedSizePolicies.begin(); it != m_savedSizePolicies.end(); ++it )
+		{
+			it.key()->setSizePolicy( it.value() );
+		}
+		m_savedSizePolicies.clear();
 	}
 
 	ConfigManager::inst()->setValue( "ui", "workspacemode",
@@ -740,11 +879,16 @@ void MainWindow::resetWindowLayout()
 			auto * win = qobject_cast<SubWindow *>( genericWin );
 			if( win && !win->isDetached() )
 			{
+				liftSubWindowConstraints( win );
 				win->show();
 			}
 		}
 		songEditorWin->showMaximized();
 		m_workspace->setActiveSubWindow( songEditorWin );
+
+		// Hide the rest one turn later (after Qt's own activation
+		// shuffling settles); tabs are re-enabled by the helper.
+		scheduleHideOtherSubWindows( songEditorWin );
 		return;
 	}
 
@@ -767,6 +911,58 @@ void MainWindow::resetWindowLayout()
 		}
 	} );
 }
+
+
+void MainWindow::settleActiveTabbedSubWindow()
+{
+	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+	{
+		qWarning() << "settleActive ENTER viewMode=" << m_workspace->viewMode()
+			<< "active=" << ( m_workspace->activeSubWindow() && m_workspace->activeSubWindow()->widget()
+				? m_workspace->activeSubWindow()->widget()->metaObject()->className() : "none" );
+	}
+	if( m_workspace->viewMode() != QMdiArea::TabbedView )
+	{
+		return;
+	}
+
+	auto * active = m_workspace->activeSubWindow();
+	if( !active )
+	{
+		for( auto * genericWin : m_workspace->subWindowList() )
+		{
+			auto * win = qobject_cast<SubWindow *>( genericWin );
+			if( win && win->widget() == getGUI()->songEditor() )
+			{
+				active = win;
+				break;
+			}
+		}
+	}
+	if( !active )
+	{
+		return;
+	}
+
+	// Same activation sequence as a tab click (see
+	// connectWorkspaceTabBar): session restore alone can leave the
+	// first-shown page blank/capped until the user switches tabs.
+	liftSubWindowConstraints( active );
+	active->show();
+	m_workspace->setActiveSubWindow( active );
+	active->showMaximized();
+
+	scheduleHideOtherSubWindows( active );
+
+	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+	{
+		qWarning() << "settleActive:" << ( active->widget() ? active->widget()->metaObject()->className() : "null" )
+			<< "subGeom=" << active->geometry() << "visible=" << active->isVisible()
+			<< "widgetGeom=" << ( active->widget() ? active->widget()->geometry() : QRect() )
+			<< "widgetVisible=" << ( active->widget() && active->widget()->isVisible() );
+	}
+}
+
 
 
 void MainWindow::resetWindowTitle()

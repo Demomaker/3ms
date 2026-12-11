@@ -1187,6 +1187,13 @@ int main( int argc, char * * argv )
 			ConfigManager::inst()->setValue( "ui", "windowlayoutversion", "2" );
 			gui::getGUI()->mainWindow()->resetWindowLayout();
 		}
+		else
+		{
+			// Tabbed mode: the restored active tab can come up
+			// blank/capped on first show; re-run its activation
+			// sequence (no-op in sub-window mode).
+			gui::getGUI()->mainWindow()->settleActiveTabbedSubWindow();
+		}
 
 		// Finally we start the auto save timer and also trigger the
 		// autosave one time as recover.mmp is a signal to possible other

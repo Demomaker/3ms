@@ -1058,6 +1058,11 @@ void SongEditorWindow::syncEditMode(){
 
 void SongEditorWindow::resizeEvent(QResizeEvent *event)
 {
+	// Needed so QMainWindow lays out the central widget/toolbars;
+	// without it the editor content does not fill the window on
+	// first show (e.g. maximized in the tabbed workspace).
+	QMainWindow::resizeEvent(event);
+
 	emit resized();
 }
 

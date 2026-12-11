@@ -165,14 +165,6 @@ void SubWindow::changeEvent( QEvent *event )
 
 void SubWindow::setVisible(bool visible)
 {
-	if (qEnvironmentVariableIsSet("LMMS_DEBUG_SUBWINDOW"))
-	{
-		qWarning() << "SubWindow::setVisible" << visible
-			<< (widget() ? widget()->metaObject()->className() : "null")
-			<< "detached=" << isDetached() << "maximized=" << isMaximized()
-			<< "viewMode=" << (mdiArea() ? mdiArea()->viewMode() : -1)
-			<< "geom=" << geometry();
-	}
 	if (isDetached() || visible)
 	{
 		// When detached, top-level window is the child widget itself. (This is janky and is best changed at some point.)

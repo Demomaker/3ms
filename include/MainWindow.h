@@ -28,6 +28,9 @@
 #include <QBasicTimer>
 #include <QTimer>
 #include <QList>
+#include <QMap>
+#include <QSize>
+#include <QSizePolicy>
 #include <QMainWindow>
 #include <QMdiArea>
 
@@ -35,6 +38,7 @@
 
 class QAction;
 class QDomElement;
+class QMdiSubWindow;
 class QGridLayout;
 
 namespace lmms
@@ -140,6 +144,18 @@ public:
 	//! @brief Connect QMdiArea's internal tab bar currentChanged to
 	//! explicit subwindow activation (see setTabbedLayout).
 	void connectWorkspaceTabBar();
+	//! @brief Hide every attached subwindow except @p keep and
+	//! re-enable all workspace tabs (Qt disables hidden tabs).
+	void hideOtherSubWindows( QMdiSubWindow * keep );
+	//! @brief Schedule hideOtherSubWindows(keep) for the next event
+	//! loop turn, coalescing bursts (e.g. the tab-bar currentChanged
+	//! storm during startup restore): only the latest request runs,
+	//! so an earlier timer cannot hide a later keep page.
+	void scheduleHideOtherSubWindows( QMdiSubWindow * keep );
+	//! @brief In tabbed mode, lift a subwindow content's maximum-size
+	//! cap and Fixed size policy (originals saved for restore on
+	//! leaving tabbed mode) so the page can fill the workspace.
+	void liftSubWindowConstraints( QMdiSubWindow * sub );
 	void tileWindows();
 	void cascadeWindows();
 	//! @brief Switch workspace between tabbed (one editor fullscreen
@@ -149,6 +165,12 @@ public:
 	//! active, all other editor subwindows hidden (reopen via the
 	//! toolbar toggle buttons / Ctrl+1..5 shortcuts).
 	void resetWindowLayout();
+	//! @brief In tabbed mode, re-run the activation sequence for the
+	//! restored active subwindow (lift caps, show, activate,
+	//! maximize, deferred hide-others). Without this the first tab
+	//! shown after startup can come up blank until switched away
+	//! and back. No-op in sub-window mode.
+	void settleActiveTabbedSubWindow();
 
 	bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -231,6 +253,12 @@ private:
 	QGridLayout * m_toolBarLayout;
 	QAction * m_tabbedLayoutAction = nullptr;
 	QAction * m_subwindowLayoutAction = nullptr;
+	int m_tabBarConnectRetries = 0;
+	int m_hideOthersGeneration = 0;
+	// Original maximum sizes/sizes policies of subwindow contents,
+	// saved while tabbed mode lifts them so pages can fill the workspace
+	QMap<QWidget *, QSize> m_savedMaxSizes;
+	QMap<QWidget *, QSizePolicy> m_savedSizePolicies;
 
 	struct keyModifiers
 	{
