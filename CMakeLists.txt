@@ -117,7 +117,7 @@ option(WANT_DEBUG_GPROF	"Enable gprof profiler" OFF)
 OPTION(BUNDLE_QT_TRANSLATIONS	"Install Qt translation files for LMMS" OFF)
 option(WANT_DEBUG_CPACK "Show detailed logs for packaging commands" OFF)
 option(WANT_CPACK_TARBALL "Request CPack to create a tarball instead of an installer" OFF)
-option(WANT_QT6 "Build with experimental Qt6 support" OFF)
+option(WANT_QT6 "Build with Qt6 (Qt5 deprecated; kept only for MinGW cross build)" ON)
 
 
 # Set the target microarchitecture
@@ -942,7 +942,7 @@ MESSAGE(
 "* Sanitize using UBSanitizer        : ${STATUS_UBSAN}\n"
 "* Sanitize using RealtimeSanitizer  : ${STATUS_RTSAN}\n"
 "* Debug assertions                  : ${STATUS_ASSERTIONS}\n"
-"* Experimental Qt6 support          : ${STATUS_QT6}\n"
+"* Qt6 support                       : ${STATUS_QT6}\n"
 )
 
 MESSAGE(

@@ -48,12 +48,14 @@ is strongly recommended if developing a patch or a feature.  For root
 installations, <prefix> can be /usr, /usr/local, /opt, etc. For most systems,
 the default is /usr/local.
 
-If your Qt5 installation does not reside in standard installation paths,
+If your Qt6 installation does not reside in standard installation paths,
 additionally pass:
 
    -DCMAKE_PREFIX_PATH=<prefix>
 
-Where <prefix> is the location to Qt5 installation, usually /opt/qt5/, etc.
+Where <prefix> is the location to the Qt6 installation, usually
+/opt/Qt/6.x/gcc_64/, /opt/qt6/, etc. (Qt5 is deprecated and only still
+supported for the MinGW cross build; pass -DWANT_QT6=OFF for that.)
 
 Important wiki sections:
 

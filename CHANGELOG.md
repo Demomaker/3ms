@@ -10,6 +10,14 @@ Versions prior to this changelog were documented in the GitHub release notes
 
 ## [Unreleased]
 
+### Changed
+
+- Qt6 is now the default build (`WANT_QT6` defaults to ON); Qt5 is
+  deprecated and remains supported only for the MinGW cross build, whose
+  Qt packages (tobydox PPA) have no Qt6 MinGW equivalents yet — that CI
+  job pins `-DWANT_QT6=OFF` explicitly. Linux CI dependencies moved from
+  Qt5 to Qt6 packages.
+
 ### Added
 
 - `SECURITY.md` with a private vulnerability reporting process and supported

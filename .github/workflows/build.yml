@@ -70,7 +70,6 @@ jobs:
       - name: Configure
         run: |
           ccache --zero-stats
-          source /opt/qt5*/bin/qt5*-env.sh || true
           cmake -S . \
                 -B build \
                 $CMAKE_OPTS
@@ -288,12 +287,19 @@ jobs:
   mingw:
     name: mingw64
     runs-on: ubuntu-24.04
+    # Qt6 is the default build everywhere else; this job stays on Qt5
+    # because the MinGW Qt packages come from the tobydox PPA (see
+    # setup-mingw-packages.sh), which has no Qt6 MinGW packages. Remove
+    # the Qt6=OFF pin once Qt6 MinGW packages are available (e.g. via
+    # vcpkg), together with the qt5base/qt5svg entries in
+    # deps-ubuntu-24.04-mingw.txt.
     env:
       CMAKE_OPTS: >-
         -Werror=dev
         -DUSE_WERROR=ON
         -DCMAKE_BUILD_TYPE=RelWithDebInfo
         -DTARGET_UARCH=official
+        -DWANT_QT6=OFF
         -DUSE_COMPILE_CACHE=ON
       CCACHE_MAXSIZE: 0
       CCACHE_NOCOMPRESS: 1
