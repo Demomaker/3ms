@@ -135,7 +135,19 @@ ClipView::~ClipView()
 	// op-buttons of our track-widgets could become focus and when the user
 	// presses space for playing song, just one of these buttons is pressed
 	// which results in unwanted effects
-	m_trackView->trackContainerView()->setFocus();
+	//
+	// Defer the refocus: when clips are deleted as part of clearing
+	// a project (loadProject), a synchronous setFocus here activates
+	// the editor subwindow mid-teardown, and the resulting layout
+	// pass touches views that are already half-destroyed (crash in
+	// QWidget::ensurePolished). Queued, it runs after deletion done.
+	if( m_trackView )
+	{
+		if( auto * container = m_trackView->trackContainerView() )
+		{
+			QMetaObject::invokeMethod( container, "setFocus", Qt::QueuedConnection );
+		}
+	}
 }
 
 
