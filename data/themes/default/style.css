@@ -505,26 +505,26 @@ QPushButton#btn-stepper-right:hover,
 QPushButton#btn-mute:hover,
 QPushButton#btn-solo:hover,
 lmms--gui--TrackOperationsWidget QPushButton:hover {
-	background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 255, 255, 25%), stop:0.1 rgba(255, 255, 255, 7%), stop:0.9 transparent, stop:1 rgba(0, 0, 0, 35%));
+	background: #343845;
 }
 
 QPushButton#btn-stepper-down:pressed,
 QPushButton#btn-stepper-left:pressed,
 QPushButton#btn-stepper-right:pressed,
 lmms--gui--TrackOperationsWidget QPushButton:pressed {
-	background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(0, 0, 0, 25%), stop:0.1 transparent, stop:0.8 rgba(0, 0, 0, 15%), stop:1 rgba(0, 0, 0, 35%));
+	background: #1a1c22;
 }
 
 QPushButton#btn-mute-inv,
 QPushButton#btn-mute:checked {
 	image: url("resources:speaker_slash.svg");
-	border: 1 solid #890120;
-	background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e2515b, stop:0.1 #d40237, stop:0.9 #d40237, stop:1 #900122);
+	border: 1px solid #d13a47;
+	background: #b3232f;
 }
 
 QPushButton#btn-solo:checked {
-	border: 1 solid #055f89;
-	background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5aa8d9, stop:0.1 #2696d1, stop:0.9 #2696d1, stop:1 #16638c);
+	border: 1px solid #2f8fd0;
+	background: #1d6fb8;
 }
 
 QPushButton#btn-close {
@@ -1231,4 +1231,98 @@ lmms--gui--LmmsPalette {
 	qproperty-brightText: #e6e8ee;
 	qproperty-highlight: #1d7a4a;
 	qproperty-highlightedText: #ffffff;
+}
+
+/* ---- flat modern generic controls ---- */
+/* Generic push/tool buttons (toolbars, dialogs) were previously
+   unstyled and fell back to the native widget style's raised
+   gradients. ID/class-specific rules above still win over these. */
+
+QPushButton {
+	background-color: #2b2e36;
+	border: 1px solid #454a56;
+	border-radius: 6px;
+	padding: 3px 8px;
+	color: #e6e8ee;
+}
+
+QPushButton:hover {
+	background-color: #343845;
+}
+
+QPushButton:pressed {
+	background-color: #1a1c22;
+}
+
+QPushButton:checked {
+	background-color: #1d7a4a;
+	border-color: #2fbf71;
+	color: #ffffff;
+}
+
+QPushButton:disabled {
+	background-color: #24262d;
+	border-color: #33363f;
+	color: #6b7280;
+}
+
+QToolButton {
+	background: transparent;
+	border: none;
+	border-radius: 6px;
+	padding: 3px;
+	color: #e6e8ee;
+}
+
+QToolButton:hover {
+	background: rgba(255, 255, 255, 20);
+}
+
+QToolButton:pressed {
+	background: rgba(0, 0, 0, 70);
+}
+
+QToolButton:checked {
+	background: #1d7a4a;
+}
+
+QSpinBox::up-button, QSpinBox::down-button,
+QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
+	background: transparent;
+	border: none;
+	width: 16px;
+}
+
+QSpinBox::up-button:hover, QSpinBox::down-button:hover,
+QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {
+	background: rgba(255, 255, 255, 20);
+}
+
+/* subwindow title-bar buttons: flat glyphs, tinted on hover */
+QPushButton#btn-close,
+QPushButton#btn-maximize,
+QPushButton#btn-restore,
+QPushButton#btn-detach {
+	background: transparent;
+	border: none;
+	border-radius: 4px;
+	padding: 2px;
+}
+
+QPushButton#btn-close:hover,
+QPushButton#btn-maximize:hover,
+QPushButton#btn-restore:hover,
+QPushButton#btn-detach:hover {
+	background: rgba(255, 255, 255, 24);
+}
+
+QPushButton#btn-close:pressed,
+QPushButton#btn-maximize:pressed,
+QPushButton#btn-restore:pressed,
+QPushButton#btn-detach:pressed {
+	background: rgba(0, 0, 0, 70);
+}
+
+QPushButton#btn-close:hover {
+	background: #c42b1c;
 }
