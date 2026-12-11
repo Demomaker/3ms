@@ -82,6 +82,11 @@ public:
 		return m_scrollArea;
 	}
 
+	QVBoxLayout * trackLayout() const
+	{
+		return m_scrollLayout;
+	}
+
 	inline const TimePos & currentPosition() const
 	{
 		return m_currentPosition;

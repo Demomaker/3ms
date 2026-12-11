@@ -644,6 +644,12 @@ QWidget#transportCluster {
 	background: transparent;
 }
 
+/* "+ Add track" row under the Song-Editor track list */
+QPushButton#addTrackButton {
+	text-align: left;
+	padding: 4px 10px;
+}
+
 QLabel#timeReadout {
 	color: #8be89b;
 	font-family: "Gotham Bold", "Gotham", "Inter", "Noto Sans", "DejaVu Sans", sans-serif;

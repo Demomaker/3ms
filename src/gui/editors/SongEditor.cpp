@@ -31,9 +31,12 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMdiArea>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSlider>
+#include <QTimer>
 #include <QTimeLine>
 
 #include <algorithm>
@@ -49,7 +52,9 @@
 #include "DeprecationHelper.h"
 #include "embed.h"
 #include "GuiApplication.h"
+#include "InstrumentTrack.h"
 #include "LcdSpinBox.h"
+#include "PluginFactory.h"
 #include "MainWindow.h"
 #include "MeterDialog.h"
 #include "Oscilloscope.h"
@@ -61,6 +66,7 @@
 #include "TextFloat.h"
 #include "TimeDisplayWidget.h"
 #include "TimeLineWidget.h"
+#include "Track.h"
 #include "TrackView.h"
 
 namespace lmms::gui
@@ -988,6 +994,148 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	trackActionsToolBar->addAction( m_addPatternTrackAction );
 	trackActionsToolBar->addAction( m_addSampleTrackAction );
 	trackActionsToolBar->addAction( m_addAutomationTrackAction );
+
+	// "+" button glued underneath the last track (inside the
+	// scroll layout, sized to the track-head column like the
+	// existing tracks): pick a type, get a new track of that
+	// type appended below. Reuses the toolbar actions above;
+	// instrument tracks get a plugin submenu (no toolbar button
+	// exists for them, and the default preset is rarely wanted).
+	auto * addTrackButton = new QPushButton(embed::getIconPixmap("add"),
+		tr("Add track"), m_editor->contentWidget()->widget());
+	addTrackButton->setObjectName( QStringLiteral( "addTrackButton" ) );
+	addTrackButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
+	addTrackButton->setFixedWidth( m_editor->trackHeadWidth() );
+
+	// Keep the new track in view after adding
+	auto scrollToNewTrack = [this]() {
+		QTimer::singleShot( 0, this, [this]() {
+			auto * vScroll = m_editor->contentWidget()->verticalScrollBar();
+			vScroll->setValue( vScroll->maximum() );
+		} );
+	};
+
+	auto * addTrackMenu = new QMenu( addTrackButton );
+	auto * instrumentMenu = addTrackMenu->addMenu(
+		embed::getIconPixmap("instrument_track"), tr("Add instrument-track") );
+	{
+		// Group by provider: bundled LMMS instruments first
+		// (alphabetical), then hosted formats. Hosts with
+		// subplugins (LV2) are expanded into their individual
+		// plugins - loading the bare LV2 host crashes its
+		// constructor, which dereferences the subplugin key.
+		struct InstrumentEntry
+		{
+			QString label;
+			QString pluginName;
+			Plugin::Descriptor::SubPluginFeatures::Key key;
+			bool hasKey = false;
+			const PixmapLoader * logo = nullptr;
+		};
+
+		const auto categoryOf = []( const Plugin::Descriptor * desc ) {
+			const QString pluginName = QString::fromUtf8( desc->name ).toLower();
+			if( pluginName == QStringLiteral( "lv2instrument" ) )
+			{
+				return QStringLiteral( "LV2" );
+			}
+			if( pluginName == QStringLiteral( "vestige" ) )
+			{
+				return QStringLiteral( "VST" );
+			}
+			if( pluginName == QStringLiteral( "carla" ) )
+			{
+				return QStringLiteral( "Carla" );
+			}
+			return QStringLiteral( "LMMS" );
+		};
+
+		QMap<QString, QList<InstrumentEntry>> groups;
+		for( const auto * desc : getPluginFactory()->descriptors( Plugin::Type::Instrument ) )
+		{
+			auto & group = groups[categoryOf( desc )];
+			if( desc->subPluginFeatures )
+			{
+				auto keys = Plugin::Descriptor::SubPluginFeatures::KeyList{};
+				desc->subPluginFeatures->listSubPluginKeys( desc, keys );
+				for( const auto & key : keys )
+				{
+					group.append( { key.displayName(),
+						QString::fromUtf8( desc->name ), key, true, key.logo() } );
+				}
+				// No subplugins found: skip the bare host entry
+				// entirely (it cannot be loaded without a key).
+			}
+			else
+			{
+				group.append( { QString::fromUtf8( desc->displayName ),
+					QString::fromUtf8( desc->name ),
+					Plugin::Descriptor::SubPluginFeatures::Key{}, false, desc->logo } );
+			}
+		}
+
+		QStringList groupOrder{ QStringLiteral( "LMMS" ), QStringLiteral( "LV2" ),
+			QStringLiteral( "VST" ), QStringLiteral( "Carla" ) };
+		for( auto it = groups.begin(); it != groups.end(); ++it )
+		{
+			if( !groupOrder.contains( it.key() ) )
+			{
+				groupOrder.append( it.key() );
+			}
+		}
+
+		for( auto & groupName : groupOrder )
+		{
+			auto it = groups.find( groupName );
+			if( it == groups.end() || it.value().isEmpty() )
+			{
+				continue;
+			}
+			auto & entries = it.value();
+			std::sort( entries.begin(), entries.end(),
+				[]( const InstrumentEntry & a, const InstrumentEntry & b ) {
+					return a.label.toLower() < b.label.toLower();
+				} );
+
+			if( groups.size() > 1 )
+			{
+				instrumentMenu->addSection( groupName );
+			}
+			for( const auto & entry : entries )
+			{
+				const QPixmap icon = entry.logo ? entry.logo->pixmap() : QPixmap();
+				auto * action = instrumentMenu->addAction( icon, entry.label );
+				connect( action, &QAction::triggered, this,
+					[this, entry]() {
+						if( auto * track = dynamic_cast<InstrumentTrack *>(
+								Track::create( Track::Type::Instrument, m_editor->m_song ) ) )
+						{
+							track->loadInstrument( entry.pluginName,
+								entry.hasKey ? &entry.key : nullptr );
+						}
+					} );
+				connect( action, &QAction::triggered, this, scrollToNewTrack );
+			}
+		}
+	}
+	addTrackMenu->addAction( m_addPatternTrackAction );
+	addTrackMenu->addAction( m_addSampleTrackAction );
+	addTrackMenu->addAction( m_addAutomationTrackAction );
+	addTrackButton->setMenu( addTrackMenu );
+
+	m_editor->trackLayout()->addWidget( addTrackButton );
+	connect( m_editor, &TrackContainerView::tracksRealigned, this,
+		[this, addTrackButton]() {
+			m_editor->trackLayout()->removeWidget( addTrackButton );
+			m_editor->trackLayout()->addWidget( addTrackButton );
+			addTrackButton->setFixedWidth( m_editor->trackHeadWidth() );
+		} );
+	connect( m_editor, &TrackContainerView::trackHeadWidthChanged, this,
+		[addTrackButton]( int width ) { addTrackButton->setFixedWidth( width ); } );
+
+	connect( m_addPatternTrackAction, &QAction::triggered, this, scrollToNewTrack );
+	connect( m_addSampleTrackAction, &QAction::triggered, this, scrollToNewTrack );
+	connect( m_addAutomationTrackAction, &QAction::triggered, this, scrollToNewTrack );
 
 
 	// Edit actions
