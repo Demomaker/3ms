@@ -185,8 +185,7 @@ MainWindow::MainWindow() :
 	// sub-windows remain available via View > Sub-window layout.
 	if( ConfigManager::inst()->value("ui", "workspacemode", "tabbed") != "subwindow" )
 	{
-		m_workspace->setViewMode( QMdiArea::TabbedView );
-		m_workspace->setTabsClosable( true );
+		setTabbedLayout( true );
 	}
 
 	hbox->addWidget(sideBar);
@@ -603,6 +602,10 @@ void MainWindow::setTabbedLayout( bool tabbed )
 	m_workspace->setViewMode( tabbed
 		? QMdiArea::TabbedView : QMdiArea::SubWindowView );
 	m_workspace->setTabsClosable( tabbed );
+	// In tabbed mode the active subwindow must fill the workspace
+	// (DontMaximizeSubWindowOnActivation would leave it at its saved
+	// floating size); in sub-window mode keep the original behavior.
+	m_workspace->setOption( QMdiArea::DontMaximizeSubWindowOnActivation, !tabbed );
 
 	ConfigManager::inst()->setValue( "ui", "workspacemode",
 		tabbed ? "tabbed" : "subwindow" );
