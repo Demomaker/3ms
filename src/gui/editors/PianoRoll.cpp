@@ -5452,6 +5452,18 @@ PianoRollWindow::PianoRollWindow() :
 	zoomAndNotesToolBar->addSeparator();
 	zoomAndNotesToolBar->addWidget(quantize_widget);
 
+	// Snap mode sits directly after quantize (rather than at the end
+	// of the toolbar) so it stays visible at narrow Piano Roll widths
+	// instead of falling into the toolbar's overflow menu.
+	auto snapWidget = new QWidget();
+	auto snapHbox = new QHBoxLayout();
+	snapHbox->setContentsMargins(0, 0, 0, 0);
+	snapHbox->addWidget(snapLbl);
+	snapHbox->addWidget(m_snapComboBox);
+	snapWidget->setLayout(snapHbox);
+	zoomAndNotesToolBar->addSeparator();
+	zoomAndNotesToolBar->addWidget(snapWidget);
+
 	auto note_widget = new QWidget();
 	auto note_hbox = new QHBoxLayout();
 	note_hbox->setContentsMargins(0, 0, 0, 0);
@@ -5483,15 +5495,6 @@ PianoRollWindow::PianoRollWindow() :
 
 	zoomAndNotesToolBar->addSeparator();
 	zoomAndNotesToolBar->addWidget( m_clearGhostButton );
-
-	auto snapWidget = new QWidget();
-	auto snapHbox = new QHBoxLayout();
-	snapHbox->setContentsMargins(0, 0, 0, 0);
-	snapHbox->addWidget(snapLbl);
-	snapHbox->addWidget(m_snapComboBox);
-	snapWidget->setLayout(snapHbox);
-	zoomAndNotesToolBar->addSeparator();
-	zoomAndNotesToolBar->addWidget(snapWidget);
 
 	// setup our actual window
 	setFocusPolicy( Qt::StrongFocus );
