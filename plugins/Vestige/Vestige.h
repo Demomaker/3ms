@@ -29,6 +29,8 @@
 
 #include <QMutex>
 
+#include <vector>
+
 #include "Instrument.h"
 #include "InstrumentView.h"
 #include "SubWindow.h"
@@ -85,6 +87,10 @@ private:
 
 	VstPlugin * m_plugin;
 	QMutex m_pluginMutex;
+
+	// Sample offsets of note-ons received since the last play() call,
+	// used for declick micro-fades. Guarded by m_pluginMutex.
+	std::vector<f_cnt_t> m_pendingNoteOnOffsets;
 
 	QString m_pluginDLL;
 	gui::SubWindow* m_subWindow;

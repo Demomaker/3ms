@@ -25,8 +25,10 @@
 #ifndef LV2_INSTRUMENT_H
 #define LV2_INSTRUMENT_H
 
+#include <QMutex>
 #include <QString>
 #include <array>
+#include <vector>
 
 #include "Instrument.h"
 #include "InstrumentView.h"
@@ -95,6 +97,10 @@ private:
 
 #ifdef LV2_INSTRUMENT_USE_MIDI
 	std::array<int, NumKeys> m_runningNotes = {};
+	// Sample offsets of note-ons since the last play() call, for
+	// declick micro-fades; handleMidiEvent may run on the GUI thread.
+	std::vector<f_cnt_t> m_pendingNoteOnOffsets;
+	QMutex m_pendingNoteOnMutex;
 #endif
 	void clearRunningNotes();
 

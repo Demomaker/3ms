@@ -24,6 +24,8 @@
 
 #include "Lv2Instrument.h"
 
+#include <cmath>
+
 #include <QDebug>
 #include <QDragEnterEvent>
 #include <QPushButton>
@@ -168,6 +170,11 @@ bool Lv2Instrument::handleMidiEvent(
 	// this function can be called from GUI threads while the plugin is running
 	// handleMidiInputEvent will use a thread-safe ringbuffer
 	handleMidiInputEvent(event, time, offset);
+	if( event.type() == MidiNoteOn && event.velocity() > 0 )
+	{
+		const std::lock_guard<QMutex> lock( m_pendingNoteOnMutex );
+		m_pendingNoteOnOffsets.push_back( offset );
+	}
 	return true;
 }
 #endif
@@ -185,6 +192,40 @@ void Lv2Instrument::playNote(NotePlayHandle *nph, SampleFrame*)
 
 
 
+namespace
+{
+
+// Declick micro fade-in for single-streamed (mixed) instrument output:
+// when a plugin voice starts at an arbitrary oscillator phase, the
+// mixed signal steps abruptly and clicks. A short raised-cosine ramp
+// on the mix starting at each note-on's sample offset smooths that
+// step (the same idea as Instrument::applyFadeIn, which multi-streamed
+// instruments apply per voice before mixing). Sustained notes already
+// sounding only dip inaudibly for ~1.5 ms. (Same helper as Vestige's.)
+void applyNoteOnMicroFade( SampleFrame * buf, f_cnt_t frames,
+	const std::vector<f_cnt_t> & offsets )
+{
+	static constexpr f_cnt_t FADE_LEN = 64;
+	for( const f_cnt_t offset : offsets )
+	{
+		if( offset < 0 || offset >= frames )
+		{
+			continue;
+		}
+		const f_cnt_t len = std::min( FADE_LEN, frames - offset );
+		for( f_cnt_t i = 0; i < len; ++i )
+		{
+			const float gain = 0.5f - 0.5f * std::cos(
+				std::numbers::pi_v<float> * static_cast<float>( i )
+				/ static_cast<float>( len ) );
+			buf[offset + i][0] *= gain;
+			buf[offset + i][1] *= gain;
+		}
+	}
+}
+
+} // namespace
+
 void Lv2Instrument::play(SampleFrame* buf)
 {
 	copyModelsFromLmms();
@@ -195,6 +236,15 @@ void Lv2Instrument::play(SampleFrame* buf)
 
 	copyModelsToLmms();
 	copyBuffersToLmms(buf, fpp);
+
+#ifdef LV2_INSTRUMENT_USE_MIDI
+	std::vector<f_cnt_t> offsets;
+	{
+		const std::lock_guard<QMutex> lock( m_pendingNoteOnMutex );
+		offsets.swap( m_pendingNoteOnOffsets );
+	}
+	applyNoteOnMicroFade( buf, fpp, offsets );
+#endif
 }
 
 

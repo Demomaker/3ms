@@ -33,6 +33,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QtGlobal>
+#include <cmath>
 #include <memory>
 
 #include "AudioEngine.h"
@@ -393,6 +394,40 @@ void VestigeInstrument::loadFile( const QString & _file )
 
 
 
+namespace
+{
+
+// Declick micro fade-in for single-streamed (mixed) instrument output:
+// when a VST voice starts at an arbitrary oscillator phase, the mixed
+// signal steps abruptly and clicks. A short raised-cosine ramp on the
+// mix starting at each note-on's sample offset smooths that step
+// (the same idea as Instrument::applyFadeIn, which multi-streamed
+// instruments apply per voice before mixing). Sustained notes already
+// sounding only dip inaudibly for ~1.5 ms.
+void applyNoteOnMicroFade( SampleFrame * buf, f_cnt_t frames,
+	const std::vector<f_cnt_t> & offsets )
+{
+	static constexpr f_cnt_t FADE_LEN = 64;
+	for( const f_cnt_t offset : offsets )
+	{
+		if( offset < 0 || offset >= frames )
+		{
+			continue;
+		}
+		const f_cnt_t len = std::min( FADE_LEN, frames - offset );
+		for( f_cnt_t i = 0; i < len; ++i )
+		{
+			const float gain = 0.5f - 0.5f * std::cos(
+				std::numbers::pi_v<float> * static_cast<float>( i )
+				/ static_cast<float>( len ) );
+			buf[offset + i][0] *= gain;
+			buf[offset + i][1] *= gain;
+		}
+	}
+}
+
+} // namespace
+
 void VestigeInstrument::play( SampleFrame* _buf )
 {
 	if (!m_pluginMutex.tryLock(Engine::getSong()->isExporting() ? -1 : 0)) {return;}
@@ -404,6 +439,10 @@ void VestigeInstrument::play( SampleFrame* _buf )
 	}
 
 	m_plugin->process( nullptr, _buf );
+
+	applyNoteOnMicroFade( _buf, Engine::audioEngine()->framesPerPeriod(),
+		m_pendingNoteOnOffsets );
+	m_pendingNoteOnOffsets.clear();
 
 	m_pluginMutex.unlock();
 }
@@ -417,6 +456,10 @@ bool VestigeInstrument::handleMidiEvent( const MidiEvent& event, const TimePos& 
 	if( m_plugin != nullptr )
 	{
 		m_plugin->processMidiEvent( event, offset );
+	}
+	if( event.type() == MidiNoteOn && event.velocity() > 0 )
+	{
+		m_pendingNoteOnOffsets.push_back( offset );
 	}
 	m_pluginMutex.unlock();
 

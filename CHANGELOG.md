@@ -56,6 +56,11 @@ Versions prior to this changelog were documented in the GitHub release notes
   directory): remote/VST plugins that crash are recorded automatically
   and refused on subsequent loads; LV2 plugins can be blocklisted by URI.
   Setting `LMMS_ENABLE_BLOCKED_PLUGINS=1` overrides the blocklist.
+- Declick micro fades for VST (Vestige) and LV2 instruments: a 64-sample
+  raised-cosine ramp is applied to the mixed output at each note-on's
+  sample offset, smoothing voice-start discontinuities (clicks) from
+  plugins whose oscillators start at arbitrary phase. Multi-streamed
+  native instruments already declick per voice via applyFadeIn.
 - Piano Roll "Free" grid mode: notes can be placed, moved, and
   stretched to arbitrary tick positions/lengths without grid snapping
   (previously only possible by holding Alt in Nudge mode). Grid lines
