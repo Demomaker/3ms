@@ -289,6 +289,15 @@ PianoRoll::PianoRoll() :
 		m_currentPosition, this
 	);
 	connect(m_timeLine->timeline(), &Timeline::positionChanged, this, &PianoRoll::updatePosition);
+	// Poll latest position on the GUI tick for smooth playhead
+	// motion (see SongEditor::updatePositionLine polling)
+	connect( getGUI()->mainWindow(), &MainWindow::periodicUpdate, this, [this]() {
+		if( Engine::getSong()->isPlaying()
+			&& Engine::getSong()->playMode() == Song::PlayMode::MidiClip )
+		{
+			updatePositionLinePos();
+		}
+	} );
 
 	// white position line follows timeline marker
 	m_positionLine = new PositionLine(this, Song::PlayMode::MidiClip);

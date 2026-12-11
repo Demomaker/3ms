@@ -104,6 +104,19 @@ SongEditor::SongEditor( Song * song ) :
 	);
 	connect(this, &TrackContainerView::positionChanged, m_timeLine, qOverload<>(&QWidget::update));
 	connect(m_timeLine->timeline(), &Timeline::positionChanged, this, &SongEditor::updatePosition);
+	// Refresh the playhead line on the GUI tick from the latest
+	// timeline position. The positionChanged connection above is
+	// direct (Timeline lives on the GUI thread), so its slot runs
+	// on the audio thread during rendering; the resulting widget
+	// moves only reach the screen in bursts. Polling the latest
+	// position at vsync rate keeps motion uniform (intermediate
+	// ticks between polls are simply skipped - latest wins).
+	connect( getGUI()->mainWindow(), &MainWindow::periodicUpdate, this, [this]() {
+		if( m_song->isPlaying() && m_song->playMode() == Song::PlayMode::Song )
+		{
+			updatePositionLine();
+		}
+	} );
 	connect( m_timeLine, SIGNAL(regionSelectedFromPixels(int,int)),
 			this, SLOT(selectRegionFromPixels(int,int)));
 	connect( m_timeLine, SIGNAL(selectionFinished()),
