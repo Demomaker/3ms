@@ -443,6 +443,7 @@ void SubWindow::adjustTitleBar()
 		{
 			layout()->setContentsMargins(
 				frameWidth(), 0, frameWidth(), frameWidth() );
+			layout()->setSizeConstraint( QLayout::SetDefaultConstraint );
 		}
 		m_closeBtn->hide();
 		m_maximizeBtn->hide();
@@ -613,11 +614,20 @@ bool SubWindow::eventFilter(QObject* obj, QEvent* event)
 			return QMdiSubWindow::eventFilter(obj, event);
 			
 		case QEvent::Hide:
-			layout()->setSizeConstraint(QLayout::SetNoConstraint);
+			// In tabbed mode QMdiArea manages subwindow sizes itself;
+			// a MinAndMax constraint would keep the activated page at
+			// its floating size instead of filling the workspace.
+			layout()->setSizeConstraint(
+				(mdiArea() && mdiArea()->viewMode() == QMdiArea::TabbedView && !isDetached())
+					? QLayout::SetDefaultConstraint
+					: QLayout::SetNoConstraint);
 			return QMdiSubWindow::eventFilter(obj, event);
 
 		case QEvent::Show:
-			layout()->setSizeConstraint(QLayout::SetMinAndMaxSize);
+			layout()->setSizeConstraint(
+				(mdiArea() && mdiArea()->viewMode() == QMdiArea::TabbedView && !isDetached())
+					? QLayout::SetDefaultConstraint
+					: QLayout::SetMinAndMaxSize);
 			return QMdiSubWindow::eventFilter(obj, event);
 
 		default:
