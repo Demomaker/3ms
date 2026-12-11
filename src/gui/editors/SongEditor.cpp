@@ -281,6 +281,8 @@ SongEditor::SongEditor( Song * song ) :
 			m_snappingModel->addItem(QString("1/%1 Bar").arg(1 / bars));
 		}
 	}
+	// Free mode last so saved snap indices stay valid
+	m_snappingModel->addItem( tr( "Free" ) );
 	m_snappingModel->setInitValue(ConfigManager::inst()->value("ui", "songeditorsnap", QString::number(m_snappingModel->findText( "1/4 Bar" ))).toInt());
 
 	setFocusPolicy( Qt::StrongFocus );
@@ -311,6 +313,14 @@ void SongEditor::loadSettings( const QDomElement& element )
 
 float SongEditor::getSnapSize() const
 {
+	// Free mode (last combo entry): snap to a single tick so
+	// clips can be placed/stretched anywhere, like Piano Roll.
+	// Overrides proportional snap.
+	if( m_snappingModel->value() >= static_cast<int>( SNAP_SIZES.size() ) )
+	{
+		return 1.0f / static_cast<float>( TimePos::ticksPerBar() );
+	}
+
 	float snapSize = SNAP_SIZES[m_snappingModel->value()];
 
 	// If proportional snap is on, we snap to finer values when zoomed in
@@ -327,6 +337,11 @@ float SongEditor::getSnapSize() const
 
 QString SongEditor::getSnapSizeString() const
 {
+	if( m_snappingModel->value() >= static_cast<int>( SNAP_SIZES.size() ) )
+	{
+		return tr( "Free" );
+	}
+
 	float bars = getSnapSize();
 
 	if (bars < 1)
@@ -1017,7 +1032,7 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	m_snappingComboBox = new ComboBox( m_toolBar );
 	m_snappingComboBox->setFixedSize( 80, ComboBox::DEFAULT_HEIGHT );
 	m_snappingComboBox->setModel(m_editor->m_snappingModel);
-	m_snappingComboBox->setToolTip(tr("Clip snapping size"));
+	m_snappingComboBox->setToolTip(tr("Clip snapping size (Free: clips can be placed and stretched anywhere)"));
 	connect(m_editor->snappingModel(), SIGNAL(dataChanged()), this, SLOT(updateSnapLabel()));
 
 	m_setProportionalSnapAction = new QAction(embed::getIconPixmap("proportional_snap"),
@@ -1052,7 +1067,7 @@ void SongEditorWindow::updateSnapLabel(){
 	}
 	else
 	{
-		m_snappingComboBox->setToolTip(tr("Clip snapping size"));
+		m_snappingComboBox->setToolTip(tr("Clip snapping size (Free: clips can be placed and stretched anywhere)"));
 		m_snapSizeLabel->clear();
 	}
 }
