@@ -25,6 +25,7 @@
 #ifndef LMMS_GUI_LCD_WIDGET_H
 #define LMMS_GUI_LCD_WIDGET_H
 
+#include <QFont>
 #include <QMap>
 #include <QWidget>
 
@@ -85,6 +86,13 @@ protected:
 	void paintEvent( QPaintEvent * pe ) override;
 
 	virtual void updateSize();
+
+	//! @brief Editable fields (LcdSpinBox) render their value as
+	//! modern text with the application font instead of the
+	//! 8-bit digit pixmap; display-only widgets keep the pixmap.
+	virtual bool useModernText() const { return false; }
+	QFont modernValueFont() const;
+	QFont modernLabelFont() const;
 
 
 private:

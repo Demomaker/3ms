@@ -25,6 +25,7 @@
 
 
 
+#include <QFontDatabase>
 #include <QStyleOptionFrame>
 #include <QPainter>
 
@@ -134,8 +135,87 @@ void LcdWidget::setTextShadowColor( const QColor & c )
 
 
 
+QFont LcdWidget::modernValueFont() const
+{
+	QFont font = this->font();
+
+	// Prefer Gotham when the user has it installed locally. The
+	// font is NOT bundled with or redistributed by 3MS (it is a
+	// commercial Hoefler&Co typeface); systems without it use
+	// the application font, matching the rest of the UI.
+	const QStringList families = QFontDatabase::families();
+	if( families.contains( QStringLiteral( "Gotham Bold" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham Bold" ) );
+		font.setBold( false );
+	}
+	else if( families.contains( QStringLiteral( "Gotham" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham" ) );
+		font.setBold( true );
+	}
+	else
+	{
+		font.setBold( true );
+	}
+	font.setPixelSize( 15 );
+	return font;
+}
+
+
+
+QFont LcdWidget::modernLabelFont() const
+{
+	QFont font = this->font();
+
+	// Labels use the light weight when available (see
+	// modernValueFont regarding Gotham licensing)
+	const QStringList families = QFontDatabase::families();
+	if( families.contains( QStringLiteral( "Gotham Light" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham Light" ) );
+	}
+	else if( families.contains( QStringLiteral( "Gotham" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham" ) );
+	}
+	font.setBold( false );
+	font.setPixelSize( 9 );
+	return font;
+}
+
+
+
 void LcdWidget::paintEvent( QPaintEvent* )
 {
+	if( useModernText() )
+	{
+		QPainter p( this );
+
+		// Recessed field background
+		p.setPen( QColor( 0, 0, 0, 120 ) );
+		p.setBrush( QColor( "#14171c" ) );
+		p.drawRoundedRect( rect().adjusted( 0, 0, -1, -1 ), 3, 3 );
+
+		const int labelHeight = m_label.isEmpty()
+			? 0 : QFontMetrics( modernLabelFont() ).height() + 2;
+
+		QRect valueRect = rect();
+		valueRect.setHeight( height() - labelHeight - 2 );
+		p.setFont( modernValueFont() );
+		p.setPen( isEnabled() ? QColor( "#8be89b" ) : QColor( "#5c665f" ) );
+		p.drawText( valueRect, Qt::AlignCenter, m_display );
+
+		if( !m_label.isEmpty() )
+		{
+			p.setFont( modernLabelFont() );
+			p.setPen( QColor( "#9aa3b2" ) );
+			p.drawText( QRect( 0, height() - labelHeight, width(), labelHeight ),
+				Qt::AlignCenter, m_label );
+		}
+		return;
+	}
+
 	QPainter p( this );
 
 	QSize cellSize( m_cellWidth, m_cellHeight );
@@ -246,6 +326,28 @@ void LcdWidget::setMarginWidth( int width )
 
 void LcdWidget::updateSize()
 {
+	if( useModernText() )
+	{
+		const QFontMetrics valueFm( modernValueFont() );
+		const int valueHeight = valueFm.height() + 4;
+		// Keeps LcdSpinBox's drag hit-area (cellHeight) correct
+		m_cellHeight = valueHeight;
+
+		int w = valueFm.horizontalAdvance( QString( m_numDigits, QLatin1Char( '8' ) ) ) + 14;
+		int h = valueHeight + 4;
+
+		if( !m_label.isEmpty() )
+		{
+			const QFontMetrics labelFm( modernLabelFont() );
+			w = qMax( w, labelFm.horizontalAdvance( m_label ) + 8 );
+			h += labelFm.height() + 2;
+		}
+
+		setFixedSize( w, h );
+		update();
+		return;
+	}
+
 	const int marginX1 = m_seamlessLeft ? 0 : 1 + m_marginWidth;
 	const int marginX2 = m_seamlessRight ? 0 : 1 + m_marginWidth;
 	const int marginY = 1;

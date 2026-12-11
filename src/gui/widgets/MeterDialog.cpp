@@ -42,23 +42,40 @@ MeterDialog::MeterDialog( QWidget * _parent, bool _simple ) :
 {
 	if( _simple )
 	{
-		// Compact single-row form for the main toolbar:
-		// "TIME SIG 4 / 4" instead of two stacked LCD rows.
-		auto * hlayout = new QHBoxLayout( this );
+		// Compact grouped field for the main toolbar: numerator
+		// and denominator in one field labeled below, like the
+		// tempo spinbox (TEMPO label under its value).
+		auto * field = new QWidget( this );
+		field->setObjectName( QStringLiteral( "meterField" ) );
+		auto * vlayout = new QVBoxLayout( field );
+		vlayout->setContentsMargins( 2, 2, 2, 2 );
+		vlayout->setSpacing( 0 );
+
+		auto * hlayout = new QHBoxLayout();
 		hlayout->setSpacing( 2 );
 		hlayout->setContentsMargins( 0, 0, 0, 0 );
 
-		hlayout->addWidget( new QLabel( tr( "TIME SIG" ), this ) );
-
-		m_numerator = new LcdSpinBox( 2, this, tr( "Meter Numerator" ) );
+		m_numerator = new LcdSpinBox( 2, field, tr( "Meter Numerator" ) );
 		m_numerator->setToolTip( tr( "Meter numerator" ) );
 		hlayout->addWidget( m_numerator );
 
-		hlayout->addWidget( new QLabel( "/", this ) );
+		hlayout->addWidget( new QLabel( "/", field ) );
 
-		m_denominator = new LcdSpinBox( 2, this, tr( "Meter Denominator" ) );
+		m_denominator = new LcdSpinBox( 2, field, tr( "Meter Denominator" ) );
 		m_denominator->setToolTip( tr( "Meter denominator" ) );
 		hlayout->addWidget( m_denominator );
+
+		vlayout->addLayout( hlayout );
+
+		auto * label = new QLabel( tr( "TIME SIG" ), field );
+		label->setObjectName( QStringLiteral( "meterLabel" ) );
+		label->setAlignment( Qt::AlignCenter );
+		vlayout->addWidget( label );
+
+		auto * outer = new QHBoxLayout( this );
+		outer->setSpacing( 0 );
+		outer->setContentsMargins( 0, 0, 0, 0 );
+		outer->addWidget( field );
 
 		return;
 	}

@@ -43,8 +43,7 @@ TimeDisplayWidget::TimeDisplayWidget( QWidget * parent ) :
 	m_readout( new QLabel( this ) )
 {
 	// Compact single-line readout (replaces three separate LCD
-	// spinboxes): monospace keeps the width stable while digits
-	// change. Clicking toggles time units (see mousePressEvent).
+	// spinboxes). Clicking toggles time units (see mousePressEvent).
 	m_readout->setObjectName( QStringLiteral( "timeReadout" ) );
 	m_readout->setAlignment( Qt::AlignCenter );
 
@@ -52,8 +51,26 @@ TimeDisplayWidget::TimeDisplayWidget( QWidget * parent ) :
 	layout->setContentsMargins( 0, 0, 0, 0 );
 	layout->setSpacing( 0 );
 	layout->addWidget( m_readout );
-	QFont font = QFontDatabase::systemFont( QFontDatabase::FixedFont );
-	font.setPixelSize( 14 );
+	// Value font like the editable fields: Gotham Bold when the
+	// user has it installed locally (not bundled with 3MS),
+	// otherwise the application font in bold.
+	QFont font = this->font();
+	const QStringList families = QFontDatabase::families();
+	if( families.contains( QStringLiteral( "Gotham Bold" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham Bold" ) );
+		font.setBold( false );
+	}
+	else if( families.contains( QStringLiteral( "Gotham" ) ) )
+	{
+		font.setFamily( QStringLiteral( "Gotham" ) );
+		font.setBold( true );
+	}
+	else
+	{
+		font.setBold( true );
+	}
+	font.setPixelSize( 15 );
 	m_readout->setFont( font );
 	setMinimumWidth( QFontMetrics( font ).horizontalAdvance( "00:00.000" ) + 12 );
 

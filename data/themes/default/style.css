@@ -3,7 +3,10 @@
  ********************/
 
 QWidget {
-	font-family: "Inter", "Noto Sans", "DejaVu Sans", sans-serif;
+	/* Gotham is a commercial typeface and is NOT bundled with
+	   3MS; it is only used when the user has it installed
+	   locally. Other systems fall back to Inter/Noto Sans. */
+	font-family: "Gotham Light", "Gotham", "Inter", "Noto Sans", "DejaVu Sans", sans-serif;
 }
 
 /* most foreground text items */
@@ -643,8 +646,23 @@ QWidget#transportCluster {
 
 QLabel#timeReadout {
 	color: #8be89b;
-	font-size: 14px;
+	font-family: "Gotham Bold", "Gotham", "Inter", "Noto Sans", "DejaVu Sans", sans-serif;
+	font-weight: bold;
+	font-size: 15px;
 	padding: 0px 4px;
+}
+
+/* grouped time-signature field (numerator / denominator) */
+QWidget#meterField {
+	background: #14171c;
+	border: 1px solid rgba(0,0,0,0.5);
+	border-radius: 3px;
+}
+
+QLabel#meterLabel {
+	color: #9aa3b2;
+	font-size: 9px;
+	background: transparent;
 }
 
 /* smaller toolbars */

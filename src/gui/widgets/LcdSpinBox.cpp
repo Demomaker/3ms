@@ -24,6 +24,7 @@
  */
 
 #include <cmath>
+#include <QFontMetrics>
 #include <QMouseEvent>
 #include <QInputDialog>
 
@@ -64,6 +65,28 @@ void LcdSpinBox::update()
 	setValue( model()->value() + m_displayOffset );
 
 	QWidget::update();
+}
+
+
+
+void LcdSpinBox::updateSize()
+{
+	LcdWidget::updateSize();
+
+	// Text rendering: widen past the digit-count width if the
+	// model range displays wider (e.g. "-12" in a 2-digit field)
+	if( auto * m = model() )
+	{
+		const QFontMetrics fm( modernValueFont() );
+		const QString lo = QString::number( m->minValue() + m_displayOffset );
+		const QString hi = QString::number( m->maxValue() + m_displayOffset );
+		const int needed = fm.horizontalAdvance(
+			fm.horizontalAdvance( lo ) > fm.horizontalAdvance( hi ) ? lo : hi ) + 14;
+		if( needed > width() )
+		{
+			setFixedWidth( needed );
+		}
+	}
 }
 
 

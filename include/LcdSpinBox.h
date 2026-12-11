@@ -66,6 +66,9 @@ public slots:
 
 
 protected:
+	// Editable spinboxes use modern text rendering (see LcdWidget)
+	bool useModernText() const override { return true; }
+	void updateSize() override;
 	void contextMenuEvent( QContextMenuEvent * _me ) override;
 	void mousePressEvent( QMouseEvent * _me ) override;
 	void mouseMoveEvent( QMouseEvent * _me ) override;
