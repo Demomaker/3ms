@@ -24,7 +24,9 @@
 
 #include "Lv2Instrument.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include <QDebug>
 #include <QDragEnterEvent>
@@ -201,18 +203,42 @@ namespace
 // on the mix starting at each note-on's sample offset smooths that
 // step (the same idea as Instrument::applyFadeIn, which multi-streamed
 // instruments apply per voice before mixing). Sustained notes already
-// sounding only dip inaudibly for ~1.5 ms. (Same helper as Vestige's.)
+// sounding only dip inaudibly for a few ms. (Same helper as Vestige's.)
 void applyNoteOnMicroFade( SampleFrame * buf, f_cnt_t frames,
 	const std::vector<f_cnt_t> & offsets )
 {
-	static constexpr f_cnt_t FADE_LEN = 64;
 	for( const f_cnt_t offset : offsets )
 	{
 		if( offset < 0 || offset >= frames )
 		{
 			continue;
 		}
-		const f_cnt_t len = std::min( FADE_LEN, frames - offset );
+
+		// Adaptive length like Instrument::applyFadeIn: low-frequency
+		// content (few zero crossings in the rest of the block) gets
+		// a longer fade (up to 256 samples, ~6 ms) because its start
+		// discontinuity is largest; dense content gets a short fade.
+		int crossingsL = 0, crossingsR = 0;
+		for( f_cnt_t i = offset + 1; i < frames; ++i )
+		{
+			if( ( buf[i - 1][0] <= 0.0f && buf[i][0] > 0.0f )
+				|| ( buf[i - 1][0] >= 0.0f && buf[i][0] < 0.0f ) )
+			{
+				++crossingsL;
+			}
+			if( ( buf[i - 1][1] <= 0.0f && buf[i][1] > 0.0f )
+				|| ( buf[i - 1][1] >= 0.0f && buf[i][1] < 0.0f ) )
+			{
+				++crossingsR;
+			}
+		}
+		const int maxCrossings = std::max( crossingsL, crossingsR );
+		const float density = static_cast<float>( maxCrossings )
+			/ std::max( 1.0f, static_cast<float>( frames - offset ) / 128.0f );
+		const f_cnt_t len = std::min(
+			std::clamp( static_cast<f_cnt_t>( 256.0f / ( density + 1.0f ) ),
+				f_cnt_t{32}, f_cnt_t{256} ), frames - offset );
+
 		for( f_cnt_t i = 0; i < len; ++i )
 		{
 			const float gain = 0.5f - 0.5f * std::cos(
