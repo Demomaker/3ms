@@ -25,12 +25,16 @@
 #include "TrackOperationsWidget.h"
 
 #include <QCheckBox>
+#include <QDateTime>
+#include <QDir>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QProgressDialog>
 #include <QPushButton>
+#include <QRegularExpression>
 
 #include "AutomatableButton.h"
 #include "AutomationClip.h"
@@ -39,9 +43,14 @@
 #include "ConfigManager.h"
 #include "embed.h"
 #include "Engine.h"
+#include "GuiApplication.h"
 #include "InstrumentTrackView.h"
+#include "MainWindow.h"
 #include "lmms_math.h"
 #include "KeyboardShortcuts.h"
+#include "RenderManager.h"
+#include "SampleClip.h"
+#include "SampleTrack.h"
 #include "Song.h"
 #include "StringPairDrag.h"
 #include "Track.h"
@@ -265,6 +274,15 @@ void TrackOperationsWidget::updateMenu()
 		toMenu->addSeparator();
 		toMenu->addMenu(trackView->midiMenu());
 	}
+
+	// Freeze is song-editor only: in the beat/bassline editor the track
+	// plays patterns rather than a timeline, so a song-length render
+	// would not line up with the pattern clips.
+	if (dynamic_cast<InstrumentTrackView*>(m_trackView)
+		&& m_trackView->trackContainerView()->model() == Engine::getSong())
+	{
+		toMenu->addAction(tr("Freeze to audio track"), this, SLOT(freezeTrack()));
+	}
 	if( dynamic_cast<AutomationTrackView *>( m_trackView ) )
 	{
 		toMenu->addAction( tr( "Turn all recording on" ), this, SLOT(recordingOn()));
@@ -307,6 +325,151 @@ void TrackOperationsWidget::recordingOn()
 void TrackOperationsWidget::recordingOff()
 {
 	toggleRecording( false );
+}
+
+
+
+
+void TrackOperationsWidget::freezeTrack()
+{
+	auto * track = m_trackView->getTrack();
+	if( !track || m_freezeRenderer
+		|| track->type() != Track::Type::Instrument )
+	{
+		return;
+	}
+
+	// Render only this track: mute every other audible song track and
+	// remember their states. Automation tracks are left untouched so
+	// automation is baked into the frozen audio.
+	m_freezeSavedMutes.clear();
+	for( auto * t : Engine::getSong()->tracks() )
+	{
+		m_freezeSavedMutes[t] = t->isMuted();
+		if( t->type() == Track::Type::Instrument
+			|| t->type() == Track::Type::Sample
+			|| t->type() == Track::Type::Pattern )
+		{
+			t->setMuted( t != track );
+		}
+	}
+	track->setMuted( false );
+	m_freezeSourceTrack = track;
+
+	const QString frozenDir =
+		QDir( ConfigManager::inst()->workingDir() ).filePath( "frozen" );
+	QDir().mkpath( frozenDir );
+
+	QString baseName = track->name();
+	baseName.replace( QRegularExpression( "[^A-Za-z0-9_-]+" ), "_" );
+	if( baseName.isEmpty() )
+	{
+		baseName = "track";
+	}
+	const QString stamp =
+		QDateTime::currentDateTime().toString( "yyyyMMdd-HHmmss" );
+	m_freezePath = QDir( frozenDir ).filePath(
+		QString( "%1-frozen-%2.wav" ).arg( baseName, stamp ) );
+
+	Engine::getSong()->setExportLoop( false );
+	const auto sampleRate =
+		static_cast<sample_rate_t>( Engine::audioEngine()->outputSampleRate() );
+	m_freezeRenderer = new RenderManager(
+		OutputSettings{sampleRate, 160,
+			OutputSettings::BitDepth::Depth16Bit,
+			OutputSettings::StereoMode::JointStereo},
+		ProjectRenderer::ExportFileFormat::Wave, m_freezePath );
+
+	m_freezeProgress = new QProgressDialog(
+		tr( "Freezing track \"%1\"..." ).arg( track->name() ),
+		tr( "Cancel" ), 0, 100, gui::getGUI()->mainWindow() );
+	m_freezeProgress->setWindowModality( Qt::WindowModal );
+	m_freezeProgress->setMinimumDuration( 0 );
+	m_freezeProgress->show();
+
+	connect( m_freezeProgress, &QProgressDialog::canceled, this, [this]() {
+		if( m_freezeRenderer )
+		{
+			m_freezeRenderer->abortProcessing();
+		}
+		finishFreeze( false );
+	} );
+	connect( m_freezeRenderer, &RenderManager::progressChanged,
+		m_freezeProgress, &QProgressDialog::setValue );
+	connect( m_freezeRenderer, &RenderManager::finished, this, [this]() {
+		finishFreeze( true );
+	} );
+
+	m_freezeRenderer->renderProject();
+}
+
+
+
+
+void TrackOperationsWidget::finishFreeze( bool success )
+{
+	if( !m_freezeRenderer )
+	{
+		return; // already cleaned up (e.g. cancel followed by finished)
+	}
+
+	auto * renderer = m_freezeRenderer;
+	m_freezeRenderer = nullptr;
+	auto * sourceTrack = m_freezeSourceTrack;
+	m_freezeSourceTrack = nullptr;
+	const QString frozenPath = m_freezePath;
+	m_freezePath.clear();
+
+	for( auto it = m_freezeSavedMutes.begin();
+		it != m_freezeSavedMutes.end(); ++it )
+	{
+		it.key()->setMuted( it.value() );
+	}
+	m_freezeSavedMutes.clear();
+
+	// Deleting the renderer restores the live audio device.
+	delete renderer;
+
+	if( m_freezeProgress )
+	{
+		m_freezeProgress->close();
+		m_freezeProgress->deleteLater();
+		m_freezeProgress = nullptr;
+	}
+
+	if( !success || !sourceTrack || !QFileInfo::exists( frozenPath ) )
+	{
+		if( success )
+		{
+			qWarning() << "Freeze failed: rendered file missing:" << frozenPath;
+		}
+		return;
+	}
+
+	// The frozen WAV spans the whole song, so a clip at position 0
+	// lines up with the original track regardless of its clip layout.
+	auto * frozenTrack = dynamic_cast<SampleTrack *>(
+		Track::create( Track::Type::Sample, Engine::getSong() ) );
+	if( !frozenTrack )
+	{
+		return;
+	}
+	frozenTrack->setName( sourceTrack->name() + tr( " (frozen)" ) );
+
+	auto * clip = dynamic_cast<SampleClip *>(
+		frozenTrack->createClip( TimePos( 0 ) ) );
+	if( clip )
+	{
+		clip->setSampleFile( frozenPath );
+	}
+
+	// The original track stays in the project, muted. Unmute it and
+	// delete the frozen track to undo a freeze.
+	sourceTrack->setMuted( true );
+	Engine::getSong()->updateLength();
+	Engine::getSong()->setModified();
+
+	qInfo() << "Froze track" << sourceTrack->name() << "to" << frozenPath;
 }
 
 

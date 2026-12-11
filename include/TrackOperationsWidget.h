@@ -25,9 +25,18 @@
 #ifndef LMMS_GUI_TRACK_OPERATIONS_WIDGET_H
 #define LMMS_GUI_TRACK_OPERATIONS_WIDGET_H
 
+#include <QMap>
+#include <QString>
 #include <QWidget>
 
 class QPushButton;
+class QProgressDialog;
+
+namespace lmms
+{
+class RenderManager;
+class Track;
+} // namespace lmms
 
 namespace lmms::gui
 {
@@ -81,13 +90,30 @@ private slots:
 	void recordingOff();
 	void clearTrack(); //!< Clears all Clips from the track
 
+	//! @brief Render this instrument track to audio and replace its
+	//! playback with a frozen sample track (the original track is
+	//! muted, not deleted). See freezeTrack() in the .cpp file.
+	void freezeTrack();
+
 private:
+	//! @brief Shared cleanup for freezeTrack(): restores mute states,
+	//! deletes the renderer, and on success creates the frozen track.
+	void finishFreeze( bool success );
+
 	TrackView * m_trackView;
 
 	TrackGrip* m_trackGrip;
 	QPushButton * m_trackOps;
 	AutomatableButton* m_muteBtn;
 	AutomatableButton* m_soloBtn;
+
+	// State of an in-progress freezeTrack() operation; all null/empty
+	// when idle.
+	RenderManager * m_freezeRenderer = nullptr;
+	QProgressDialog * m_freezeProgress = nullptr;
+	Track * m_freezeSourceTrack = nullptr;
+	QMap<Track *, bool> m_freezeSavedMutes;
+	QString m_freezePath;
 
 	friend class TrackView;
 
