@@ -28,8 +28,14 @@
 #include "versioninfo.h"
 
 #include <QDebug>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QSysInfo>
 #include <QTimer>
 #include <QTranslator>
 #include <QApplication>
@@ -54,6 +60,7 @@
 #endif
 
 #include <csignal>  // To register the signal handler
+#include <cstdlib>  // std::abort() in the Qt message handler
 
 #include "MainApplication.h"
 #include "ConfigManager.h"
@@ -111,15 +118,100 @@ static inline QString baseName( const QString & file )
 extern "C" _CRTIMP errno_t __cdecl freopen_s(FILE** _File,
 	const char *_Filename, const char *_Mode, FILE *_Stream);
 #endif
-
-// For qInstallMessageHandler
-void consoleMessageHandler(QtMsgType type,
-	const QMessageLogContext &context, const QString &msg)
-{
-    QByteArray localMsg = msg.toLocal8Bit();
-    fprintf(stderr, "%s\n", localMsg.constData());
-}
 #endif // LMMS_BUILD_WIN32
+
+namespace
+{
+
+//! @brief Path of the persistent log file, inside the working directory.
+QString logFilePath()
+{
+	return ConfigManager::inst()->workingDir() + "lmms.log";
+}
+
+//! @brief Qt message handler: mirror messages to stderr and the log file.
+//!
+//! Installed on all platforms (previously there was a Windows-only
+//! stderr handler). The log file rotates to ``lmms.log.1`` past 5 MiB.
+//! Messages emitted before a QCoreApplication exists only reach stderr,
+//! because ConfigManager needs qApp to determine the working directory.
+void messageHandler(QtMsgType type, const QMessageLogContext &context,
+	const QString &msg)
+{
+	static thread_local bool inHandler = false;
+	if (inHandler) // avoid recursion if writing the log itself warns
+	{
+		fprintf(stderr, "%s\n", msg.toLocal8Bit().constData());
+		return;
+	}
+	inHandler = true;
+
+	const char *level = "info";
+	switch (type)
+	{
+	case QtDebugMsg: level = "debug"; break;
+	case QtInfoMsg: level = "info"; break;
+	case QtWarningMsg: level = "warning"; break;
+	case QtCriticalMsg: level = "critical"; break;
+	case QtFatalMsg: level = "fatal"; break;
+	default: break;
+	}
+
+	QString line = QStringLiteral("%1 [%2] %3")
+		.arg(QDateTime::currentDateTime().toString(Qt::ISODate),
+			QString::fromUtf8(level), msg);
+	line += QStringLiteral(" (%1)")
+		.arg(QString::fromUtf8(context.category ? context.category : "lmms"));
+	if (context.file != nullptr)
+	{
+		line += QStringLiteral(" (%1:%2)")
+			.arg(QString::fromUtf8(context.file)).arg(context.line);
+	}
+
+	const QByteArray localLine = line.toLocal8Bit();
+	fprintf(stderr, "%s\n", localLine.constData());
+	fflush(stderr);
+
+	if (qApp != nullptr)
+	{
+		static QMutex mutex;
+		QMutexLocker locker(&mutex);
+		// Bound to the working directory at first use; if the user later
+		// changes it in settings, the log keeps the original location.
+		static QFile logFile(logFilePath());
+		if (!logFile.isOpen())
+		{
+			QDir().mkpath(ConfigManager::inst()->workingDir());
+			logFile.open(QIODevice::Append | QIODevice::Text);
+		}
+		if (logFile.isOpen())
+		{
+			if (logFile.size() > 5 * 1024 * 1024)
+			{
+				const QString path = logFilePath();
+				logFile.close();
+				QFile::remove(path + ".1");
+				QFile::rename(path, path + ".1");
+				logFile.setFileName(path);
+				logFile.open(QIODevice::Append | QIODevice::Text);
+			}
+			if (logFile.isOpen())
+			{
+				logFile.write(localLine);
+				logFile.write("\n");
+				logFile.flush();
+			}
+		}
+	}
+
+	inHandler = false;
+	if (type == QtFatalMsg)
+	{
+		std::abort(); // custom handlers must abort on qFatal themselves
+	}
+}
+
+} // namespace
 
 
 inline void loadTranslation( const QString & tname,
@@ -175,6 +267,9 @@ void printHelp()
 		"      --allowroot                Bypass root user startup check (use with\n"
 		"          caution).\n"
 		"  -c, --config <configfile>      Get the configuration from <configfile>\n"
+		"      --diagnostics <file>       Write diagnostic information to <file>\n"
+		"                                   and exit. Review before sharing: it\n"
+		"                                   contains local paths.\n"
 		"  -h, --help                     Show this usage information and exit.\n"
 		"  -v, --version                  Show version information and exit.\n"
 		"\nOptions if no action is given:\n"
@@ -209,6 +304,53 @@ void printHelp()
 		LMMS_VERSION, LMMS_PROJECT_COPYRIGHT );
 }
 
+
+
+
+//! @brief Write a diagnostic information file for bug reports.
+//!
+//! Deliberately limited to versions, paths, and a few non-sensitive
+//! settings; it must never contain credentials or project contents.
+bool writeDiagnosticsFile(const QString &path)
+{
+	QFile file(path);
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+	{
+		return false;
+	}
+
+	const auto *config = ConfigManager::inst();
+	const QFileInfo logInfo(logFilePath());
+	const QString logSize = logInfo.exists()
+		? QString::number(logInfo.size()) : QStringLiteral("n/a");
+
+	QTextStream out(&file);
+	out << "LMMS diagnostics\n"
+		   "================\n\n"
+		<< "LMMS version: " << LMMS_VERSION << "\n"
+		<< "Build platform: " << LMMS_BUILDCONF_PLATFORM
+		<< " (" << LMMS_BUILDCONF_MACHINE << ")\n"
+		<< "Compiler version: " << LMMS_BUILDCONF_COMPILER_VERSION << "\n"
+		<< "Build options: " << LMMS_BUILD_OPTIONS << "\n"
+		<< "Qt version: " << QT_VERSION_STR << "\n\n"
+		<< "Operating system: " << QSysInfo::prettyProductName() << "\n"
+		<< "Kernel: " << QSysInfo::kernelType() << " "
+		<< QSysInfo::kernelVersion() << "\n"
+		<< "CPU architecture: " << QSysInfo::currentCpuArchitecture()
+		<< "\n\n"
+		<< "Working directory: " << config->workingDir() << "\n"
+		<< "Recovery file: " << config->recoveryFile() << "\n"
+		<< "Log file: " << logFilePath() << " (size: " << logSize
+		<< " bytes)\n\n"
+		<< "Autosave enabled (ui/enableautosave): "
+		<< config->value("ui", "enableautosave") << "\n"
+		<< "Project backups disabled (app/disablebackup): "
+		<< config->value("app", "disablebackup") << "\n"
+		<< "Project backups kept (app/backupcount): "
+		<< config->value("app", "backupcount", "5") << "\n";
+
+	return true;
+}
 
 
 
@@ -253,7 +395,8 @@ int main( int argc, char * * argv )
 	bool allowRoot = false;
 	bool renderLoop = false;
 	bool renderTracks = false;
-	QString fileToLoad, fileToImport, renderOut, profilerOutputFile, configFile;
+	QString fileToLoad, fileToImport, renderOut, profilerOutputFile, configFile,
+		diagnosticsFile;
 
 	// first of two command-line parsing stages
 	for (int i = 1; i < argc; ++i)
@@ -278,6 +421,10 @@ int main( int argc, char * * argv )
 		{
 			coreOnly = true;
 			renderTracks = true;
+		}
+		else if (arg == "--diagnostics")
+		{
+			coreOnly = true;
 		}
 		else if (arg == "--allowroot")
 		{
@@ -331,9 +478,10 @@ int main( int argc, char * * argv )
 			freopen_s(&fErr, "CONOUT$", "w", stderr);
 		}
 	}
-	// Make Qt's debug message handlers work
-	qInstallMessageHandler(consoleMessageHandler);
 #endif
+
+	// Mirror all Qt messages to stderr and the persistent log file
+	qInstallMessageHandler(messageHandler);
 
 #if defined(LMMS_HAVE_SYS_PRCTL_H) && defined(PR_SET_CHILD_SUBREAPER)
 	// Set the "child subreaper" attribute so that plugin child processes remain as lmms'
@@ -649,6 +797,17 @@ int main( int argc, char * * argv )
 
 			configFile = QString::fromLocal8Bit( argv[i] );
 		}
+		else if( arg == "--diagnostics" )
+		{
+			++i;
+
+			if( i == argc )
+			{
+				return usageError( "No diagnostics output file specified" );
+			}
+
+			diagnosticsFile = QString::fromLocal8Bit( argv[i] );
+		}
 		else
 		{
 			if( argv[i][0] == '-' )
@@ -670,6 +829,21 @@ int main( int argc, char * * argv )
 	}
 
 	ConfigManager::inst()->loadConfigFile(configFile);
+
+	qInfo() << "Writing log to" << logFilePath();
+
+	if( !diagnosticsFile.isEmpty() )
+	{
+		if( !writeDiagnosticsFile( diagnosticsFile ) )
+		{
+			fprintf( stderr, "Could not write diagnostics file %s\n",
+				diagnosticsFile.toUtf8().constData() );
+			return EXIT_FAILURE;
+		}
+		printf( "Wrote diagnostics to %s\n",
+			diagnosticsFile.toUtf8().constData() );
+		return EXIT_SUCCESS;
+	}
 
 	// set language
 	QString pos = ConfigManager::inst()->value( "app", "language" );

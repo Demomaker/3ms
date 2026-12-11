@@ -25,5 +25,13 @@ Versions prior to this changelog were documented in the GitHub release notes
 - Nightly headless render smoke test (`tests/scripted/render-smoke`) that
   renders a bundled demo project with `lmms --render` and verifies the
   output WAV is not silent.
+- Persistent log file (`lmms.log` in the working directory, rotated at
+  5 MiB) on all platforms; Qt messages are mirrored to stderr and the log.
+- `--diagnostics <file>` command-line option that writes version, platform,
+  path, and selected setting information for bug reports, then exits.
+- Rotating, timestamped project backups (`<name>.bak-YYYYMMDD-HHmmss-zzz`),
+  keeping the newest 5 by default (configurable via `app/backupcount`,
+  clamped to 1–20; the existing “disable backups” setting still applies,
+  and the autosave recovery file keeps a single `.bak`).
 
 [Unreleased]: https://github.com/LMMS/lmms/compare/HEAD...main

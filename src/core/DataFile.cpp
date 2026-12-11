@@ -30,6 +30,7 @@
 #include <cmath>
 #include <map>
 
+#include <QDateTime>
 #include <QDebug>
 #include <QFile>
 #include <QFileInfo>
@@ -422,17 +423,77 @@ bool DataFile::writeFile(const QString& filename, bool withResources)
 		return false;
 	}
 
-	if (ConfigManager::inst()->value("app", "disablebackup").toInt())
+	// Back up the file being replaced. Regular projects get rotating,
+	// timestamped backups ("<name>.bak-YYYYMMDD-HHmmss-zzz"), keeping the
+	// newest app/backupcount (default 5, clamped to 1..20); the legacy
+	// ".bak" name is pruned along with them, oldest first. The autosave
+	// recovery file keeps a single ".bak" instead, since it is rewritten
+	// frequently and timestamped copies would only clutter the folder.
+	const bool backupsDisabled =
+		ConfigManager::inst()->value("app", "disablebackup").toInt() != 0;
+	const bool isRecoveryFile =
+		fullName == ConfigManager::inst()->recoveryFile();
+
+	auto pruneBackups = [&fullName](int keep) {
+		const QFileInfo info(fullName);
+		const QString prefix = info.fileName() + ".bak";
+		const QStringList entries = QDir(info.path()).entryList(
+			QStringList{prefix + "*"}, QDir::Files, QDir::Name);
+		QString escapedPrefix;
+		for (const QChar c : prefix)
+		{
+			if (QStringLiteral("\\.^$*+?()[]{}|").contains(c))
+			{
+				escapedPrefix += '\\';
+			}
+			escapedPrefix += c;
+		}
+		const QRegularExpression pattern(
+			"^" + escapedPrefix + "(-\\d{8}-\\d{6}-\\d{3})?$");
+		QStringList backups;
+		for (const QString &entry : entries)
+		{
+			if (pattern.match(entry).hasMatch())
+			{
+				backups << entry;
+			}
+		}
+		// Name order is chronological for timestamps; the legacy ".bak"
+		// sorts first and is therefore pruned first.
+		while (backups.size() > keep)
+		{
+			QFile::remove(info.path() + "/" + backups.takeFirst());
+		}
+	};
+
+	if (backupsDisabled)
 	{
 		// remove current file
 		QFile::remove(fullName);
 	}
-	else
+	else if (isRecoveryFile)
 	{
 		// remove old backup file
 		QFile::remove(fullNameBak);
 		// move current file to backup file
 		QFile::rename(fullName, fullNameBak);
+	}
+	else if (QFileInfo::exists(fullName))
+	{
+		const QString stamp =
+			QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz");
+		const QString backupName = fullName + ".bak-" + stamp;
+		if (!QFile::rename(fullName, backupName))
+		{
+			// Fall back to the legacy single-backup name (e.g. if a
+			// backup from the same millisecond already exists)
+			QFile::remove(fullNameBak);
+			QFile::rename(fullName, fullNameBak);
+		}
+		const int keep = std::clamp(
+			ConfigManager::inst()->value("app", "backupcount", "5").toInt(),
+			1, 20);
+		pruneBackups(keep);
 	}
 	// move temporary file to current file
 	QFile::rename(fullNameTemp, fullName);
