@@ -48,6 +48,11 @@ Versions prior to this changelog were documented in the GitHub release notes
   directory): remote/VST plugins that crash are recorded automatically
   and refused on subsequent loads; LV2 plugins can be blocklisted by URI.
   Setting `LMMS_ENABLE_BLOCKED_PLUGINS=1` overrides the blocklist.
+- Native PipeWire audio backend (`AudioPipeWire`, selectable in
+  Preferences → Audio settings): connects as a Music-role playback
+  stream with session-manager format negotiation. On systems without a
+  reachable PipeWire daemon it falls back to silent rendering, like the
+  PulseAudio backend.
 - Linux-only release workflow (`.github/workflows/release.yml`): on a
   `v*` tag it builds x86_64/arm64 AppImages, attaches the CycloneDX SBOM
   and `SHA256SUMS` (plus optional GPG signatures when the

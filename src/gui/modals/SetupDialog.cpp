@@ -53,6 +53,7 @@
 #include "AudioDummy.h"
 #include "AudioJack.h"
 #include "AudioPortAudio.h"
+#include "AudioPipeWire.h"
 #include "AudioPulseAudio.h"
 #include "AudioSdl.h"
 #include "AudioSndio.h"
@@ -519,6 +520,11 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 #ifdef LMMS_HAVE_PULSEAUDIO
 	m_audioIfaceSetupWidgets[AudioPulseAudio::name()] =
 			new AudioPulseAudio::setupWidget(as_w);
+#endif
+
+#ifdef LMMS_HAVE_PIPEWIRE
+	m_audioIfaceSetupWidgets[AudioPipeWire::name()] =
+			new AudioPipeWire::setupWidget(as_w);
 #endif
 
 #ifdef LMMS_HAVE_PORTAUDIO

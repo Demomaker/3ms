@@ -93,6 +93,7 @@ OPTION(WANT_SUIL	"Include SUIL for LV2 plugin UIs" ON)
 OPTION(WANT_MP3LAME	"Include MP3/Lame support" ON)
 OPTION(WANT_OGGVORBIS	"Include OGG/Vorbis support" ON)
 OPTION(WANT_PULSEAUDIO	"Include PulseAudio support" ON)
+OPTION(WANT_PIPEWIRE	"Include PipeWire support" ON)
 OPTION(WANT_PORTAUDIO	"Include PortAudio support" ON)
 OPTION(WANT_SNDIO	"Include sndio support" ON)
 OPTION(WANT_SDL		"Include SDL (Simple DirectMedia Layer) support" ON)
@@ -198,9 +199,11 @@ IF(LMMS_BUILD_APPLE)
 	LINK_DIRECTORIES("${APPLE_PREFIX}/lib")
 	SET(WANT_ALSA OFF)
 	SET(WANT_PULSEAUDIO OFF)
+	SET(WANT_PIPEWIRE OFF)
 	SET(WANT_VST OFF)
 	SET(STATUS_ALSA "<not supported on this platform>")
 	SET(STATUS_PULSEAUDIO "<not supported on this platform>")
+	SET(STATUS_PIPEWIRE "<not supported on this platform>")
 	SET(STATUS_APPLEMIDI "OK")
 ELSE(LMMS_BUILD_APPLE)
 	SET(STATUS_APPLEMIDI "<not supported on this platform>")
@@ -210,6 +213,7 @@ ENDIF(LMMS_BUILD_APPLE)
 IF(LMMS_BUILD_WIN32 OR LMMS_BUILD_CYGWIN)
 	SET(WANT_ALSA OFF)
 	SET(WANT_PULSEAUDIO OFF)
+	SET(WANT_PIPEWIRE OFF)
 	SET(WANT_SNDIO OFF)
 	SET(WANT_WINMM ON)
 	SET(BUNDLE_QT_TRANSLATIONS ON)
@@ -219,6 +223,7 @@ IF(LMMS_BUILD_WIN32 OR LMMS_BUILD_CYGWIN)
 	endif()
 	SET(STATUS_ALSA "<not supported on this platform>")
 	SET(STATUS_PULSEAUDIO "<not supported on this platform>")
+	SET(STATUS_PIPEWIRE "<not supported on this platform>")
 	SET(STATUS_SNDIO "<not supported on this platform>")
 	SET(STATUS_WINMM "OK")
 	SET(STATUS_APPLEMIDI "<not supported on this platform>")
@@ -490,6 +495,18 @@ IF(NOT LMMS_HAVE_PULSEAUDIO)
 	SET(PULSEAUDIO_INCLUDE_DIR "")
 	SET(PULSEAUDIO_LIBRARIES "")
 ENDIF(NOT LMMS_HAVE_PULSEAUDIO)
+
+# check for PipeWire
+IF(WANT_PIPEWIRE)
+	PKG_CHECK_MODULES(PIPEWIRE libpipewire-0.3)
+	IF(PIPEWIRE_FOUND)
+		SET(LMMS_HAVE_PIPEWIRE TRUE)
+		SET(STATUS_PIPEWIRE "OK")
+	ELSE(PIPEWIRE_FOUND)
+		SET(STATUS_PIPEWIRE "not found, please install libpipewire-0.3-dev (or similar) "
+			"if you require PipeWire support")
+	ENDIF(PIPEWIRE_FOUND)
+ENDIF(WANT_PIPEWIRE)
 
 
 # check for MP3/Lame-libraries
@@ -887,6 +904,7 @@ MESSAGE(
 "* Sndio                       : ${STATUS_SNDIO}\n"
 "* PortAudio                   : ${STATUS_PORTAUDIO}\n"
 "* PulseAudio                  : ${STATUS_PULSEAUDIO}\n"
+"* PipeWire                    : ${STATUS_PIPEWIRE}\n"
 "* SDL                         : ${STATUS_SDL}\n"
 )
 
