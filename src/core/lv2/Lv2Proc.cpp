@@ -75,12 +75,16 @@ Plugin::Type Lv2Proc::check(const LilvPlugin *plugin,
 	const char* pluginUri = lilv_node_as_uri(lilv_plugin_get_uri(plugin));
 	//qDebug() << "Checking plugin" << pluginUri << "...";
 
-	// TODO: manage a global list of blocked plugins outside of the code
-	//       for now, this will help
-	//       this is only a fix for the meantime
+	// Blocked if user-listed in blocked-plugins.txt (ConfigManager) or
+	// in the hardcoded known-unstable lists in Lv2Manager. LV2 plugins
+	// run in-process, so a crash cannot record itself; users add the
+	// URI to the file manually (see CONTRIBUTING.md).
 	if (!ConfigManager::enableBlockedPlugins())
 	{
-		if( // plugin unstable?
+		if( // user-blocklisted in blocked-plugins.txt?
+			ConfigManager::inst()->isPluginBlocked(
+				QString::fromUtf8(pluginUri)) ||
+			// plugin unstable?
 			Lv2Manager::pluginIsUnstable(pluginUri) ||
 			// plugins only useful with UI?
 			(!Lv2Manager::wantUi() &&

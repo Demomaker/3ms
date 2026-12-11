@@ -207,8 +207,30 @@ VstPlugin::~VstPlugin()
 
 
 
+QString VstPlugin::pluginBlockId( const QString & exec ) const
+{
+	// Block by plugin file, not by the generic remote-host executable:
+	// one helper hosts many VST plugins.
+	return m_plugin.isEmpty() ? exec : m_plugin;
+}
+
+
+
 void VstPlugin::tryLoad( const QString &remoteVstPluginExecutable )
 {
+	// Do not start the remote host at all for a crash-blocked plugin.
+	// (RemotePlugin::init checks again; this avoids a pointless
+	// host start and handshake wait.)
+	if( !ConfigManager::enableBlockedPlugins()
+		&& ConfigManager::inst()->isPluginBlocked( m_plugin ) )
+	{
+		qWarning() << "VST plugin is blocked after a crash:" << m_plugin
+			<< "(edit" << ConfigManager::inst()->blockedPluginsFile()
+			<< "to re-enable)";
+		m_failed = true;
+		return;
+	}
+
 	init( remoteVstPluginExecutable, false, {m_embedMethod} );
 
 	waitForHostInfoGotten();

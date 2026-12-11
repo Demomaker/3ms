@@ -147,6 +147,15 @@ public slots:
 	virtual void hideUI();
 
 protected:
+	//! @brief Identifier recorded in blocked-plugins.txt when this remote
+	//! plugin process crashes, and checked against the blocklist in init().
+	//! Defaults to the resolved helper executable; VST overrides this with
+	//! the plugin (.dll/.so) path, since one helper hosts many plugins.
+	virtual QString pluginBlockId( const QString & exec ) const
+	{
+		return exec;
+	}
+
 	inline void setSplittedChannels( bool _on )
 	{
 		m_splitChannels = _on;
@@ -166,6 +175,9 @@ private:
 
 	QRecursiveMutex m_commMutex;
 	bool m_splitChannels;
+	//! Set while the process is being stopped on purpose (destructor),
+	//! so an intentional termination is not recorded as a crash.
+	bool m_stopping = false;
 
 	SharedMemory<float[]> m_audioBuffer;
 	std::size_t m_audioBufferSize;

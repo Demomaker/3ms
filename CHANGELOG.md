@@ -36,5 +36,9 @@ Versions prior to this changelog were documented in the GitHub release notes
 - libFuzzer targets for project-file loading (`FuzzDataFile`) and version
   parsing (`FuzzProjectVersion`) under `tests/fuzz/`, built with
   `-DWANT_FUZZING=ON` (requires Clang) and run nightly in CI.
+- Persistent plugin blocklist (`blocked-plugins.txt` in the working
+  directory): remote/VST plugins that crash are recorded automatically
+  and refused on subsequent loads; LV2 plugins can be blocklisted by URI.
+  Setting `LMMS_ENABLE_BLOCKED_PLUGINS=1` overrides the blocklist.
 
 [Unreleased]: https://github.com/LMMS/lmms/compare/HEAD...main

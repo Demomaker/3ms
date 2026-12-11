@@ -232,6 +232,16 @@ public:
 
 	static bool enableBlockedPlugins();
 
+	//! @brief User-editable plugin blocklist file in the working directory,
+	//! one plugin identifier per line (LV2 URI or VST plugin path).
+	QString blockedPluginsFile() const;
+	//! @brief Identifiers from blockedPluginsFile(); blank lines and
+	//! lines starting with '#' are ignored.
+	QStringList blockedPluginIds() const;
+	bool isPluginBlocked(const QString& id) const;
+	//! @brief Append id to the blocklist (no-op if empty or already listed).
+	void blockPlugin(const QString& id);
+
 	static QStringList availableVstEmbedMethods();
 	QString vstEmbedMethod() const;
 

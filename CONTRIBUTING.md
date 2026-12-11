@@ -110,6 +110,16 @@ bugs, distinct from parser memory errors. CI runs both targets nightly
   (`<name>.bak-YYYYMMDD-HHmmss-zzz`, newest 5 kept; `app/backupcount` in
   the config, clamped to 1–20). The “disable backups” setting in
   Preferences still turns this off entirely.
+- Plugins that crash their remote host process are recorded in
+  `blocked-plugins.txt` in the working directory (one identifier per line:
+  VST plugin path, or LV2 URI) and refused on later loads, so a broken
+  plugin cannot crash-loop every project that uses it. To re-enable a
+  plugin, remove its line from that file (or delete the file); setting
+  `LMMS_ENABLE_BLOCKED_PLUGINS=1` in the environment overrides the
+  blocklist entirely, matching the existing LV2 behaviour. LV2 plugins
+  run in-process, so they cannot record their own crashes — add the LV2
+  URI to the file manually to blocklist one. Intentional shutdowns are
+  never recorded as crashes.
 
 ## Code style
 

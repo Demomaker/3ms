@@ -195,6 +195,58 @@ bool ConfigManager::enableBlockedPlugins()
 	return (envVar && *envVar);
 }
 
+QString ConfigManager::blockedPluginsFile() const
+{
+	return workingDir() + "blocked-plugins.txt";
+}
+
+QStringList ConfigManager::blockedPluginIds() const
+{
+	QStringList ids;
+	QFile file(blockedPluginsFile());
+	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+	{
+		return ids;
+	}
+	QTextStream stream(&file);
+	while (!stream.atEnd())
+	{
+		const QString line = stream.readLine().trimmed();
+		if (!line.isEmpty() && !line.startsWith('#'))
+		{
+			ids << line;
+		}
+	}
+	return ids;
+}
+
+bool ConfigManager::isPluginBlocked(const QString& id) const
+{
+	return !id.isEmpty() && blockedPluginIds().contains(id);
+}
+
+void ConfigManager::blockPlugin(const QString& id)
+{
+	if (id.isEmpty() || isPluginBlocked(id))
+	{
+		return;
+	}
+	QDir().mkpath(workingDir());
+	QFile file(blockedPluginsFile());
+	if (!file.open(QIODevice::Append | QIODevice::Text))
+	{
+		qWarning() << "Could not write blocked plugin list:"
+			<< blockedPluginsFile();
+		return;
+	}
+	file.write(id.toUtf8());
+	file.write("\n");
+	file.flush();
+	qWarning() << "Blocked plugin after crash:" << id
+		<< "(edit" << blockedPluginsFile()
+		<< "to re-enable, or set LMMS_ENABLE_BLOCKED_PLUGINS=1)";
+}
+
 QStringList ConfigManager::availableVstEmbedMethods()
 {
 	QStringList methods;

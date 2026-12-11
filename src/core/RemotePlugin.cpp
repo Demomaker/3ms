@@ -34,6 +34,7 @@
 #endif
 
 #include "AudioEngine.h"
+#include "ConfigManager.h"
 #include "Engine.h"
 #include "MidiEvent.h"
 #include "Song.h"
@@ -188,6 +189,7 @@ RemotePlugin::RemotePlugin() :
 
 RemotePlugin::~RemotePlugin()
 {
+	m_stopping = true; // intentional stop below is not a crash
 	m_watcher.stop();
 	m_watcher.wait();
 
@@ -262,6 +264,22 @@ bool RemotePlugin::init(const QString &pluginExecutable,
 		return failed();
 	}
 
+	// Refuse to restart a plugin recorded as crash-blocked (see
+	// ConfigManager::blockPlugin). LMMS_ENABLE_BLOCKED_PLUGINS overrides
+	// the blocklist, matching the LV2 handling in Lv2Proc::check.
+	if( !ConfigManager::enableBlockedPlugins()
+		&& ConfigManager::inst()->isPluginBlocked( pluginBlockId( exec ) ) )
+	{
+		qWarning() << "Remote plugin is blocked after a crash:"
+			<< pluginBlockId( exec ) << "(edit"
+			<< ConfigManager::inst()->blockedPluginsFile()
+			<< "to re-enable)";
+		m_failed = true;
+		invalidate();
+		unlock();
+		return failed();
+	}
+
 	// ensure the watcher is ready in case we're running again
 	// (e.g. 32-bit VST plugins on Windows)
 	m_watcher.wait();
@@ -281,6 +299,7 @@ bool RemotePlugin::init(const QString &pluginExecutable,
 	m_process.setWorkingDirectory( QCoreApplication::applicationDirPath() );
 	m_exec = exec;
 	m_args = args;
+	m_stopping = false;
 	// we start the process on the watcher thread to work around QTBUG-8819
 	m_process.moveToThread( &m_watcher );
 	m_watcher.start( QThread::LowestPriority );
@@ -502,7 +521,14 @@ void RemotePlugin::processFinished( int exitCode,
 {
 	if ( exitStatus == QProcess::CrashExit )
 	{
-		qCritical() << "Remote plugin crashed";
+		qCritical() << "Remote plugin crashed:" << pluginBlockId( m_exec );
+		// Record the crash so the plugin is not restarted (and crashed
+		// again) on the next load. Intentional stops are excluded via
+		// m_stopping; see the destructor.
+		if ( !m_stopping )
+		{
+			ConfigManager::inst()->blockPlugin( pluginBlockId( m_exec ) );
+		}
 	}
 	else if ( exitCode )
 	{

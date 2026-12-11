@@ -50,6 +50,8 @@ public:
 
 	void tryLoad( const QString &remoteVstPluginExecutable );
 
+	QString pluginBlockId( const QString & exec ) const override;
+
 	bool processMessage( const message & _m ) override;
 
 	inline bool hasEditor() const
