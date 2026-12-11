@@ -126,7 +126,7 @@ namespace
 //! @brief Path of the persistent log file, inside the working directory.
 QString logFilePath()
 {
-	return ConfigManager::inst()->workingDir() + "3ms.log";
+	return lmms::ConfigManager::inst()->workingDir() + "3ms.log";
 }
 
 //! @brief Qt message handler: mirror messages to stderr and the log file.
@@ -181,7 +181,7 @@ void messageHandler(QtMsgType type, const QMessageLogContext &context,
 		static QFile logFile(logFilePath());
 		if (!logFile.isOpen())
 		{
-			QDir().mkpath(ConfigManager::inst()->workingDir());
+			QDir().mkpath(lmms::ConfigManager::inst()->workingDir());
 			logFile.open(QIODevice::Append | QIODevice::Text);
 		}
 		if (logFile.isOpen())
@@ -319,7 +319,7 @@ bool writeDiagnosticsFile(const QString &path)
 		return false;
 	}
 
-	const auto *config = ConfigManager::inst();
+	const auto *config = lmms::ConfigManager::inst();
 	const QFileInfo logInfo(logFilePath());
 	const QString logSize = logInfo.exists()
 		? QString::number(logInfo.size()) : QStringLiteral("n/a");
