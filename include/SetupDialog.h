@@ -26,7 +26,10 @@
 #define LMMS_GUI_SETUP_DIALOG_H
 
 #include <QDialog>
+#include <QList>
 #include <QMap>
+
+#include <array>
 
 #include "AudioDevice.h"
 #include "AudioDeviceSetupWidget.h"
@@ -86,6 +89,10 @@ private slots:
 	void toggleDisableBackup(bool enabled);
 	void toggleOpenLastProject(bool enabled);
 	void detachBehaviorChanged();
+
+	//! @brief Jump to + highlight settings controls matching the
+	//! search text (see m_searchEdit).
+	void applySettingsSearch( const QString & text );
 	void loopMarkerModeChanged();
 	void setLanguage(int lang);
 
@@ -133,6 +140,11 @@ private slots:
 
 private:
 	TabBar * m_tabBar;
+
+	// Settings search (see applySettingsSearch)
+	QLineEdit * m_searchEdit = nullptr;
+	std::array<QWidget *, 5> m_settingsPages = {};
+	QList<QWidget *> m_searchHighlights;
 
 	// General settings widgets.
 	bool m_tooltips;

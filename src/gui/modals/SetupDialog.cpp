@@ -902,6 +902,24 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 
 	m_tabBar->setActiveTab(static_cast<int>(tab_to_open));
 
+	m_settingsPages = {general_w, performance_w, audio_w, midi_w, paths_w};
+
+	// Settings search: jumps to the page containing the first match
+	// and highlights every matching label/control.
+	auto * searchRow = new QWidget(settings_w);
+	auto * searchLayout = new QHBoxLayout(searchRow);
+	searchLayout->setContentsMargins(0, 0, 0, 6);
+	searchLayout->setSpacing(6);
+	searchLayout->addWidget(new QLabel(tr("Search settings:"), searchRow));
+	m_searchEdit = new QLineEdit(searchRow);
+	m_searchEdit->setPlaceholderText(
+		tr("e.g. autosave, silence, gains, theme..."));
+	m_searchEdit->setClearButtonEnabled(true);
+	searchLayout->addWidget(m_searchEdit, 1);
+	settingsLayout->insertWidget(0, searchRow);
+	connect(m_searchEdit, &QLineEdit::textChanged,
+		this, &SetupDialog::applySettingsSearch);
+
 	// Horizontal layout ordering.
 	hlayout->addSpacing(2);
 	hlayout->addWidget(m_tabBar);
@@ -1141,6 +1159,77 @@ void SetupDialog::toggleOpenLastProject(bool enabled)
 void SetupDialog::detachBehaviorChanged()
 {
 	m_detachBehavior = m_detachBehaviorComboBox->currentData().toString();
+}
+
+
+
+
+void SetupDialog::applySettingsSearch(const QString& text)
+{
+	for (auto * highlighted : m_searchHighlights)
+	{
+		highlighted->setStyleSheet(
+			highlighted->property("lmmsOrigStyle").toString());
+	}
+	m_searchHighlights.clear();
+
+	const QString needle = text.trimmed().toLower();
+	if (needle.isEmpty())
+	{
+		return;
+	}
+
+	QList<QWidget *> found;
+	const auto consider = [&found, &needle](QWidget * widget, const QString & labelText) {
+		if (labelText.toLower().contains(needle))
+		{
+			found << widget;
+		}
+	};
+	for (auto * w : findChildren<QLabel *>()) { consider(w, w->text()); }
+	for (auto * w : findChildren<QCheckBox *>()) { consider(w, w->text()); }
+	for (auto * w : findChildren<QGroupBox *>()) { consider(w, w->title()); }
+	for (auto * w : findChildren<QPushButton *>()) { consider(w, w->text()); }
+
+	if (found.isEmpty())
+	{
+		return;
+	}
+
+	for (auto * w : found)
+	{
+		if (!w->property("lmmsOrigStyle").isValid())
+		{
+			w->setProperty("lmmsOrigStyle", w->styleSheet());
+		}
+		w->setStyleSheet(
+			"background-color: #2563eb; color: #ffffff; border-radius: 4px;");
+		m_searchHighlights << w;
+	}
+
+	// Jump to the first match's page and scroll it into view
+	QWidget * first = found.first();
+	for (int i = 0; i < static_cast<int>(m_settingsPages.size()); ++i)
+	{
+		QWidget * page = first;
+		while (page && page != m_settingsPages[i])
+		{
+			page = page->parentWidget();
+		}
+		if (page == m_settingsPages[i])
+		{
+			m_tabBar->setActiveTab(i);
+			break;
+		}
+	}
+	for (QWidget * ancestor = first; ancestor; ancestor = ancestor->parentWidget())
+	{
+		if (auto * scroll = qobject_cast<QScrollArea *>(ancestor))
+		{
+			scroll->ensureWidgetVisible(first, 0, 0);
+			break;
+		}
+	}
 }
 
 
