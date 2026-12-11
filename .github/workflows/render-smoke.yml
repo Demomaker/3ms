@@ -1,0 +1,55 @@
+---
+# Nightly headless render smoke test: builds LMMS, renders a bundled demo
+# project with `lmms --render`, and verifies the WAV is non-silent. This
+# exercises project loading/upgrading and the render path end to end.
+name: render-smoke
+'on':
+  schedule:
+    # Nightly, 03:47 UTC
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  render-smoke:
+    name: render-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWANT_VST=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Render smoke test
+        run: |
+          python3 tests/scripted/render-smoke \
+            --bin ./build/lmms \
+            --project data/projects/shorties/Root84-TrancyLoop.mmpz \
+            --outdir render-smoke-out
+      - name: Upload rendered audio on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-smoke-output
+          path: render-smoke-out/
+          if-no-files-found: ignore

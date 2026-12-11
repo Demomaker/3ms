@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Headless render smoke test for LMMS.
+
+Renders a project with ``lmms --render`` (core-only, no GUI) and verifies the
+resulting WAV file exists, has a plausible duration/sample rate, and is not
+silent. This exercises project loading, the format upgrade chain, builtin
+plugin hosting, and the audio render path end to end.
+
+LMMS appends the format extension to the ``--output`` argument, so pass an
+extensionless output base path.
+
+Usage:
+    render-smoke --bin ./build/lmms \
+        --project data/projects/shorties/Root84-TrancyLoop.mmpz \
+        --outdir render-smoke-out
+"""
+
+import argparse
+import array
+import math
+import os
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+
+def check_wav(path: Path) -> dict:
+    """Return audio stats for a WAV file, raising ValueError if invalid."""
+    with wave.open(str(path), "rb") as wav:
+        frames = wav.getnframes()
+        rate = wav.getframerate()
+        channels = wav.getnchannels()
+        width = wav.getsampwidth()
+        raw = wav.readframes(frames)
+
+    if frames == 0 or rate == 0:
+        raise ValueError(f"{path}: empty audio (frames={frames}, rate={rate})")
+    duration = frames / rate
+    if duration < 1.0:
+        raise ValueError(f"{path}: suspiciously short ({duration:.2f}s)")
+
+    if width == 2:
+        samples = array.array("h")
+        scale = 32768.0
+    elif width == 4:
+        samples = array.array("i")
+        scale = 2147483648.0
+    else:
+        raise ValueError(f"{path}: unsupported sample width {width}")
+    samples.frombytes(raw[: len(raw) - (len(raw) % samples.itemsize)])
+    if sys.byteorder == "big":  # WAV sample data is little-endian
+        samples.byteswap()
+    rms = math.sqrt(sum((s / scale) ** 2 for s in samples) / len(samples))
+    if rms < 1e-3:
+        raise ValueError(f"{path}: rendered audio is silent (RMS={rms:.2e})")
+
+    return {"frames": frames, "rate": rate, "channels": channels,
+            "duration": duration, "rms": rms}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--bin", required=True, help="path to the lmms binary")
+    parser.add_argument("--project", required=True, help="project file to render")
+    parser.add_argument("--outdir", default="render-smoke-out",
+                        help="directory for rendered output (default: %(default)s)")
+    parser.add_argument("--timeout", type=int, default=300,
+                        help="render timeout in seconds (default: %(default)s)")
+    args = parser.parse_args()
+
+    project = Path(args.project)
+    if not Path(args.bin).exists():
+        print(f"error: lmms binary not found: {args.bin}", file=sys.stderr)
+        return 2
+    if not project.exists():
+        print(f"error: project not found: {project}", file=sys.stderr)
+        return 2
+
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    out_base = outdir / project.stem
+
+    env = dict(os.environ)
+    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    command = [args.bin, "--render", str(project),
+               "--output", str(out_base), "--format", "wav"]
+    print("+ " + " ".join(command))
+    try:
+        result = subprocess.run(command, env=env, timeout=args.timeout,
+                                capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        print(f"error: rendering timed out after {args.timeout}s", file=sys.stderr)
+        return 1
+    if result.returncode != 0:
+        print(f"error: lmms exited with {result.returncode}", file=sys.stderr)
+        print(result.stdout[-4000:])
+        print(result.stderr[-4000:], file=sys.stderr)
+        return 1
+
+    rendered = Path(str(out_base) + ".wav")  # LMMS appends the extension
+    if not rendered.exists():
+        print(f"error: expected rendered file {rendered} was not created",
+              file=sys.stderr)
+        print(result.stdout[-4000:])
+        return 1
+
+    try:
+        stats = check_wav(rendered)
+    except (ValueError, wave.Error) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+    print(f"OK: {project.name} rendered to {rendered} "
+          f"({stats['duration']:.1f}s, {stats['rate']} Hz, "
+          f"{stats['channels']}ch, RMS={stats['rms']:.4f})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

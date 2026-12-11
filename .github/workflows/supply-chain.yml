@@ -1,0 +1,37 @@
+---
+name: supply-chain
+'on':
+  push:
+    paths:
+      - '.gitmodules'
+      - 'vcpkg.json'
+      - 'buildtools/generate-sbom.py'
+      - '.github/workflows/supply-chain.yml'
+  schedule:
+    # Weekly, Mondays 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  sbom:
+    name: sbom
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Generate SBOM
+        run: python3 buildtools/generate-sbom.py -o sbom.cdx.json
+      - name: Validate SBOM
+        run: python3 -m json.tool sbom.cdx.json > /dev/null
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          if-no-files-found: error
