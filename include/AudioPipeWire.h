@@ -26,7 +26,45 @@
 
 #ifdef LMMS_HAVE_PIPEWIRE
 
+// SPA headers (via pipewire.h) use the C math macros isinf/isnormal/
+// signbit unqualified. Newer libstdc++ versions #undef those macros
+// in <cmath> (and poison <math.h>'s include guard in the process), so
+// if they are missing, define builtin fallbacks for exactly the
+// duration of the PipeWire includes below and #undef them right
+// after: leaving them defined would corrupt std::isinf/std::isnan
+// declarations in later <cmath> inclusions. On toolchains where the
+// macros exist (e.g. glibc with GCC 13) nothing here is active.
+#include <math.h>
+
+#if !defined( isnormal )
+#define isnormal( x ) __builtin_isnormal( x )
+#define LMMS_PW_RESTORE_MACRO_ISNORMAL 1
+#endif
+#if !defined( isinf )
+#define isinf( x ) __builtin_isinf( x )
+#define LMMS_PW_RESTORE_MACRO_ISINF 1
+#endif
+#if !defined( signbit )
+#define signbit( x ) __builtin_signbit( x )
+#define LMMS_PW_RESTORE_MACRO_SIGNBIT 1
+#endif
+
 #include <pipewire/pipewire.h>
+#include <spa/param/audio/format.h>
+#include <spa/pod/builder.h>
+
+#ifdef LMMS_PW_RESTORE_MACRO_ISNORMAL
+#undef isnormal
+#undef LMMS_PW_RESTORE_MACRO_ISNORMAL
+#endif
+#ifdef LMMS_PW_RESTORE_MACRO_ISINF
+#undef isinf
+#undef LMMS_PW_RESTORE_MACRO_ISINF
+#endif
+#ifdef LMMS_PW_RESTORE_MACRO_SIGNBIT
+#undef signbit
+#undef LMMS_PW_RESTORE_MACRO_SIGNBIT
+#endif
 
 #include <QSemaphore>
 #include <QThread>
