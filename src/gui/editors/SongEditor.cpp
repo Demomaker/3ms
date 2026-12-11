@@ -55,6 +55,8 @@
 #include "Oscilloscope.h"
 #include "PianoRoll.h"
 #include "PositionLine.h"
+#include "SampleClip.h"
+#include "SampleTrack.h"
 #include "SubWindow.h"
 #include "TextFloat.h"
 #include "TimeDisplayWidget.h"
@@ -1100,9 +1102,76 @@ void SongEditorWindow::play()
 }
 
 
+void SongEditorWindow::ensureRecordClip()
+{
+	auto * song = m_editor->m_song;
+
+	auto findSampleTrack = [song]() {
+		for( auto * track : song->tracks() )
+		{
+			if( auto * sampleTrack = dynamic_cast<SampleTrack *>( track ) )
+			{
+				return sampleTrack;
+			}
+		}
+		return static_cast<SampleTrack *>( nullptr );
+	};
+
+	// Respect an already armed clip (right-click a sample clip
+	// in the timeline and choose Record to arm one manually)
+	for( auto * track : song->tracks() )
+	{
+		auto * sampleTrack = dynamic_cast<SampleTrack *>( track );
+		if( !sampleTrack )
+		{
+			continue;
+		}
+		for( auto * clip : sampleTrack->getClips() )
+		{
+			if( auto * sampleClip = dynamic_cast<SampleClip *>( clip ) )
+			{
+				if( sampleClip->isRecord() )
+				{
+					return;
+				}
+			}
+		}
+	}
+
+	auto * target = findSampleTrack();
+	if( !target )
+	{
+		// Private slot upstream; go through the toolbar action
+		m_addSampleTrackAction->trigger();
+		target = findSampleTrack();
+	}
+	if( !target )
+	{
+		return;
+	}
+
+	// New clip at the start of the current bar; playback (and
+	// therefore recording) starts from the playhead, and the
+	// clip can be dragged anywhere in the timeline afterwards.
+	// Clips start with length 0 (invisible and never played), so
+	// give it an initial 4 bars; recording extends it on stop.
+	const TimePos pos( m_editor->currentPosition().getBar(), 0 );
+	if( auto * clip = dynamic_cast<SampleClip *>( target->createClip( pos ) ) )
+	{
+		clip->setRecord( true );
+		clip->changeLength( TimePos( 4, 0 ) );
+	}
+}
+
+
+
 void SongEditorWindow::record()
 {
-	m_editor->m_song->record();
+	ensureRecordClip();
+	// Recording only captures while the song plays (handles are
+	// spawned by SampleTrack during playback), so start playback
+	// in recording mode right away.
+	m_editor->m_song->playAndRecord();
 	m_editor->m_timeLine->setRecording(true);
 	m_editor->m_positionLine->setRecording(true);
 }
@@ -1112,6 +1181,7 @@ void SongEditorWindow::record()
 
 void SongEditorWindow::recordAccompany()
 {
+	ensureRecordClip();
 	m_editor->m_song->playAndRecord();
 	m_editor->m_timeLine->setRecording(true);
 	m_editor->m_positionLine->setRecording(true);

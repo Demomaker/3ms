@@ -29,6 +29,7 @@
 #include "PatternTrack.h"
 #include "SampleBuffer.h"
 #include "SampleClip.h"
+#include "SampleTrack.h"
 
 
 namespace lmms
@@ -43,6 +44,10 @@ SampleRecordHandle::SampleRecordHandle( SampleClip* clip ) :
 	m_patternTrack( nullptr ),
 	m_clip( clip )
 {
+	// Like SamplePlayHandle(SampleClip*): route through the
+	// track's audio bus. Without this m_audioBusHandle is null
+	// and AudioEngine::addPlayHandle() crashes on spawn.
+	setAudioBusHandle( static_cast<SampleTrack *>( clip->getTrack() )->audioBusHandle() );
 }
 
 
@@ -51,6 +56,15 @@ SampleRecordHandle::SampleRecordHandle( SampleClip* clip ) :
 SampleRecordHandle::~SampleRecordHandle()
 {
 	if (!m_buffers.empty()) { m_clip->setSampleBuffer(createSampleBuffer()); }
+
+	// Grow the clip to cover what was recorded (m_minLength only
+	// ever grows past the clip's original length during play()).
+	// Doing it here instead of in play() avoids resizing a clip
+	// while it is being played.
+	if( framesRecorded() > 0 && m_minLength > m_clip->length() )
+	{
+		m_clip->changeLength( m_minLength );
+	}
 
 	while( !m_buffers.empty() )
 	{

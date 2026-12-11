@@ -56,6 +56,16 @@ AudioPipeWire::AudioPipeWire( bool & _success_ful, AudioEngine* _audioEngine )
 	// the actual connection happens in run(); failure there degrades to
 	// the discard loop rather than failing construction.
 	pw_init( nullptr, nullptr );
+
+	m_playbackCallbacks = { this, nullptr, false };
+	m_captureCallbacks = { this, nullptr, true };
+	// A capture stream is attempted in run() whenever the daemon is
+	// reachable; this must be set here because the GUI checks it
+	// once when creating the Song Editor's record buttons. If the
+	// capture stream fails, recording simply yields silence (the
+	// failure is logged) - playback is unaffected.
+	m_supportsCapture = true;
+
 	_success_ful = true;
 }
 
@@ -98,7 +108,24 @@ void AudioPipeWire::onStreamStateChanged( void * userdata, pw_stream_state oldSt
 	pw_stream_state state, const char * error ) noexcept LMMS_NONBLOCKING
 {
 	Q_UNUSED( oldState )
-	auto * self = static_cast<AudioPipeWire *>( userdata );
+	const auto * cb = static_cast<const StreamCallbacks *>( userdata );
+	auto * self = cb->self;
+	if( cb->capture )
+	{
+		// Capture failures must not disturb playback (and must not
+		// release the playback connection semaphore).
+		if( state == PW_STREAM_STATE_STREAMING )
+		{
+			qDebug( "PipeWire capture stream running" );
+		}
+		else if( state == PW_STREAM_STATE_ERROR )
+		{
+			qWarning() << "PipeWire capture stream error:"
+				<< ( error ? error : "unknown" )
+				<< "- recording input unavailable";
+		}
+		return;
+	}
 	switch( state )
 	{
 	case PW_STREAM_STATE_STREAMING:
@@ -119,7 +146,15 @@ void AudioPipeWire::onStreamStateChanged( void * userdata, pw_stream_state oldSt
 
 void AudioPipeWire::onStreamProcess( void * userdata ) noexcept LMMS_NONBLOCKING
 {
-	static_cast<AudioPipeWire *>( userdata )->streamProcessCallback();
+	const auto * cb = static_cast<const StreamCallbacks *>( userdata );
+	if( cb->capture )
+	{
+		cb->self->captureProcessCallback( cb->stream );
+	}
+	else
+	{
+		cb->self->streamProcessCallback( cb->stream );
+	}
 }
 
 
@@ -128,7 +163,9 @@ void AudioPipeWire::onStreamProcess( void * userdata ) noexcept LMMS_NONBLOCKING
 void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 	const struct spa_pod * param ) noexcept LMMS_NONBLOCKING
 {
-	auto * self = static_cast<AudioPipeWire *>( userdata );
+	const auto * cb = static_cast<const StreamCallbacks *>( userdata );
+	auto * self = cb->self;
+	struct pw_stream * stream = cb->stream;
 
 	if( id == SPA_PARAM_EnumFormat && param )
 	{
@@ -139,8 +176,12 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 		// based setups need these two steps.)
 		struct spa_audio_info info = {};
 		// spa_format_audio_parse returns >= 0 on success, negative on error
-		if( spa_format_audio_parse( param, &info ) >= 0 && self->m_stream )
+		if( spa_format_audio_parse( param, &info ) >= 0 && stream )
 		{
+			if( cb->capture )
+			{
+				self->m_captureChannels = info.info.raw.channels;
+			}
 			struct spa_pod_builder builder;
 			spa_pod_builder_init( &builder, self->m_podBuffer,
 				sizeof( self->m_podBuffer ) );
@@ -148,17 +189,25 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 				spa_format_audio_build( &builder, 0, &info );
 			if( formatPod )
 			{
-				pw_stream_set_param( self->m_stream,
+				pw_stream_set_param( stream,
 					SPA_PARAM_Format, formatPod );
 			}
 		}
 	}
-	else if( id == SPA_PARAM_Format && self->m_stream )
+	else if( id == SPA_PARAM_Format && stream )
 	{
+		if( cb->capture && param )
+		{
+			struct spa_audio_info info = {};
+			if( spa_format_audio_parse( param, &info ) >= 0 )
+			{
+				self->m_captureChannels = info.info.raw.channels;
+			}
+		}
 		// Format is configured; only now will the stream leave the
 		// PAUSED state. Verified against WirePlumber: without this
 		// activation the stream stays paused forever.
-		pw_stream_set_active( self->m_stream, true );
+		pw_stream_set_active( stream, true );
 	}
 }
 
@@ -187,6 +236,7 @@ bool AudioPipeWire::connectStream()
 		signalConnected( false );
 		return false;
 	}
+	m_playbackCallbacks.stream = m_stream;
 
 	// Zero-initialized then assigned: pw_stream_events grows between
 	// PipeWire versions, and designated initializers would trigger
@@ -199,7 +249,7 @@ bool AudioPipeWire::connectStream()
 		e.process = onStreamProcess;
 		return e;
 	}();
-	pw_stream_add_listener( m_stream, &m_streamListener, &events, this );
+	pw_stream_add_listener( m_stream, &m_streamListener, &events, &m_playbackCallbacks );
 
 	// Suggest interleaved float32 at the engine sample rate as an
 	// EnumFormat candidate. The pod object id must be
@@ -252,6 +302,85 @@ bool AudioPipeWire::connectStream()
 
 
 
+bool AudioPipeWire::connectCaptureStream()
+{
+	// Input stream linked by the session manager to the default
+	// audio source (e.g. the microphone selected as default in
+	// WirePlumber); no target node is forced. Failure here only
+	// disables recording - playback keeps running.
+	const QByteArray latency = QByteArray::number( 2048 ) + "/"
+		+ QByteArray::number( static_cast<int>( sampleRate() ) );
+	auto * props = pw_properties_new( PW_KEY_MEDIA_TYPE, "Audio",
+		PW_KEY_MEDIA_CATEGORY, "Capture",
+		PW_KEY_NODE_LATENCY, latency.constData(),
+		nullptr );
+
+	m_captureStream = pw_stream_new( m_core, "3ms-capture", props );
+	if( !m_captureStream )
+	{
+		qWarning( "PipeWire capture stream creation failed - "
+			"recording input unavailable" );
+		return false;
+	}
+	m_captureCallbacks.stream = m_captureStream;
+
+	static const struct pw_stream_events events = []() {
+		struct pw_stream_events e = {};
+		e.version = PW_VERSION_STREAM_EVENTS;
+		e.state_changed = onStreamStateChanged;
+		e.param_changed = onStreamParamChanged;
+		e.process = onStreamProcess;
+		return e;
+	}();
+	pw_stream_add_listener( m_captureStream, &m_captureListener, &events, &m_captureCallbacks );
+
+	// Same format suggestion as playback: interleaved F32 at the
+	// engine sample rate; PipeWire converts between device and
+	// stream formats as needed.
+	struct spa_audio_info info = {};
+	info.media_type = SPA_MEDIA_TYPE_audio;
+	info.media_subtype = SPA_MEDIA_SUBTYPE_raw;
+	info.info.raw.format = SPA_AUDIO_FORMAT_F32;
+	info.info.raw.rate = static_cast<uint32_t>( sampleRate() );
+	info.info.raw.channels = channels();
+	if( channels() >= 1 )
+	{
+		info.info.raw.position[0] = SPA_AUDIO_CHANNEL_FL;
+	}
+	if( channels() >= 2 )
+	{
+		info.info.raw.position[1] = SPA_AUDIO_CHANNEL_FR;
+	}
+
+	struct spa_pod_builder builder;
+	spa_pod_builder_init( &builder, m_podBuffer, sizeof( m_podBuffer ) );
+	const struct spa_pod * params[1];
+	params[0] = spa_format_audio_build( &builder, SPA_PARAM_EnumFormat, &info );
+	if( !params[0] )
+	{
+		qWarning( "Building PipeWire capture format pod failed - "
+			"recording input unavailable" );
+		pw_stream_destroy( m_captureStream );
+		m_captureStream = nullptr;
+		return false;
+	}
+
+	const int ret = pw_stream_connect( m_captureStream, PW_DIRECTION_INPUT,
+		PW_ID_ANY, PW_STREAM_FLAG_AUTOCONNECT, params, 1 );
+	if( ret < 0 )
+	{
+		qWarning() << "PipeWire capture stream connect failed:" << ret
+			<< "- recording input unavailable";
+		pw_stream_destroy( m_captureStream );
+		m_captureStream = nullptr;
+		return false;
+	}
+
+	return true;
+}
+
+
+
 
 void AudioPipeWire::run()
 {
@@ -295,6 +424,10 @@ void AudioPipeWire::run()
 	m_connected = false;
 	if( connectStream() )
 	{
+		// Non-blocking: capture starts when the main loop runs and
+		// its state changes are handled by the capture callbacks.
+		connectCaptureStream();
+
 		int waitedMs = 0;
 		while( !m_connectedSemaphore.tryAcquire() )
 		{
@@ -319,6 +452,11 @@ void AudioPipeWire::run()
 		pw_main_loop_run( m_loop );
 	}
 
+	if( m_captureStream )
+	{
+		pw_stream_destroy( m_captureStream );
+		m_captureStream = nullptr;
+	}
 	if( m_stream )
 	{
 		pw_stream_destroy( m_stream );
@@ -340,9 +478,9 @@ void AudioPipeWire::run()
 
 
 
-void AudioPipeWire::streamProcessCallback()
+void AudioPipeWire::streamProcessCallback( struct pw_stream * stream )
 {
-	struct pw_buffer * buf = pw_stream_dequeue_buffer( m_stream );
+	struct pw_buffer * buf = pw_stream_dequeue_buffer( stream );
 	if( !buf )
 	{
 		return;
@@ -385,7 +523,76 @@ void AudioPipeWire::streamProcessCallback()
 		}
 	}
 
-	pw_stream_queue_buffer( m_stream, buf );
+	pw_stream_queue_buffer( stream, buf );
+}
+
+
+
+void AudioPipeWire::captureProcessCallback( struct pw_stream * stream )
+{
+	struct pw_buffer * buf = pw_stream_dequeue_buffer( stream );
+	if( !buf )
+	{
+		return;
+	}
+
+	struct spa_data & data = buf->buffer->datas[0];
+	if( data.data && AudioDevice::isRunning() )
+	{
+		const uint32_t inChannels = m_captureChannels
+			? m_captureChannels
+			: static_cast<uint32_t>( channels() );
+		const uint32_t frameSize =
+			sizeof( sample_t ) * inChannels;
+		// For capture buffers, chunk->size holds the valid byte
+		// count (buf->size stays 0 - verified with a standalone
+		// capture client); maxsize is just the buffer capacity.
+		uint32_t available = data.maxsize;
+		if( data.chunk && data.chunk->size > 0 )
+		{
+			available = std::min( available,
+				static_cast<uint32_t>( data.chunk->size ) );
+		}
+		else if( buf->size > 0 )
+		{
+			available = std::min( available,
+				static_cast<uint32_t>( buf->size ) );
+		}
+		const f_cnt_t frames =
+			static_cast<f_cnt_t>( available / frameSize );
+		const size_t offsetSamples = data.chunk
+			? static_cast<size_t>( data.chunk->offset ) / sizeof( sample_t )
+			: 0;
+		const auto * src = static_cast<const sample_t *>( data.data ) + offsetSamples;
+
+		if( frames > 0 )
+		{
+			if( m_captureScratch.size() < static_cast<size_t>( frames ) )
+			{
+				m_captureScratch.resize( static_cast<size_t>( frames ) );
+			}
+			for( f_cnt_t i = 0; i < frames; ++i )
+			{
+				SampleFrame & frame = m_captureScratch[static_cast<size_t>( i )];
+				if( inChannels >= 2 )
+				{
+					frame[0] = src[static_cast<size_t>( i ) * inChannels];
+					frame[1] = src[static_cast<size_t>( i ) * inChannels + 1];
+				}
+				else
+				{
+					const sample_t value = src[i];
+					frame[0] = value;
+					frame[1] = value;
+				}
+			}
+			// Same path AudioJack/AudioSdl use: the engine buffers
+			// captured frames for SampleRecordHandle to consume.
+			audioEngine()->pushInputFrames( m_captureScratch.data(), frames );
+		}
+	}
+
+	pw_stream_queue_buffer( stream, buf );
 }
 
 
@@ -398,7 +605,9 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 
 	auto * label = new QLabel(
 		tr( "Uses the default PipeWire output device selected by your "
-			"session manager (media role: Music)." ), this );
+			"session manager (media role: Music). Recording uses "
+			"the default PipeWire input device (e.g. your "
+			"microphone as selected in your session manager)." ), this );
 	label->setWordWrap( true );
 	form->addRow( label );
 }

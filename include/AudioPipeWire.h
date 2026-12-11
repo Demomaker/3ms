@@ -70,6 +70,7 @@
 #include <QThread>
 
 #include <cstdint>
+#include <vector>
 
 #include "AudioDevice.h"
 #include "AudioDeviceSetupWidget.h"
@@ -78,11 +79,14 @@
 namespace lmms
 {
 
-//! Native PipeWire playback backend. Mirrors AudioPulseAudio's structure:
-//! a dedicated thread runs the PipeWire main loop, the stream process
-//! callback renders directly into PipeWire's interleaved F32 buffers, and
-//! if no PipeWire daemon is reachable the thread falls back to rendering
-//! (and discarding) buffers so the audio graph keeps running silently.
+//! Native PipeWire backend (playback + capture). Mirrors
+//! AudioPulseAudio's structure: a dedicated thread runs the PipeWire
+//! main loop, the playback stream process callback renders directly
+//! into PipeWire's interleaved F32 buffers, a capture stream feeds
+//! AudioEngine::pushInputFrames() the same way AudioJack does (for
+//! recording into sample clips), and if no PipeWire daemon is
+//! reachable the thread falls back to rendering (and discarding)
+//! buffers so the audio graph keeps running silently.
 class AudioPipeWire : public QThread, public AudioDevice
 {
 	Q_OBJECT
@@ -102,7 +106,8 @@ public:
 		void saveSettings() override;
 	};
 
-	void streamProcessCallback();
+	void streamProcessCallback( struct pw_stream * stream );
+	void captureProcessCallback( struct pw_stream * stream );
 	void signalConnected( bool connected );
 
 private:
@@ -111,6 +116,16 @@ private:
 	void run() override;
 
 	bool connectStream();
+	bool connectCaptureStream();
+
+	// Per-stream callback context: the same static handlers serve
+	// both streams and dispatch on this.
+	struct StreamCallbacks
+	{
+		AudioPipeWire * self = nullptr;
+		struct pw_stream * stream = nullptr;
+		bool capture = false;
+	};
 
 	static void onStreamProcess( void * userdata ) noexcept LMMS_NONBLOCKING;
 	static void onStreamStateChanged( void * userdata, pw_stream_state oldState,
@@ -123,6 +138,12 @@ private:
 	struct pw_core * m_core = nullptr;
 	struct pw_stream * m_stream = nullptr;
 	struct spa_hook m_streamListener = {};
+	StreamCallbacks m_playbackCallbacks;
+	struct pw_stream * m_captureStream = nullptr;
+	struct spa_hook m_captureListener = {};
+	StreamCallbacks m_captureCallbacks;
+	uint32_t m_captureChannels = 0;
+	std::vector<SampleFrame> m_captureScratch;
 
 	bool m_connected = false;
 	QSemaphore m_connectedSemaphore;

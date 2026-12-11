@@ -203,6 +203,12 @@ protected slots:
 	void lostFocus();
 	void adjustUiAfterProjectLoad();
 
+	//! @brief Make sure a record-armed SampleClip exists for the
+	//! next recording: reuse an already armed clip, otherwise
+	//! create one at the current playhead bar on the first
+	//! sample track (creating the track if needed).
+	void ensureRecordClip();
+
 	void updateSnapLabel();
 
 signals:

@@ -120,7 +120,9 @@ bool SampleTrack::play( const TimePos & _start, const f_cnt_t _frames,
 					//else we play the sample to the end but nothing more
 					f_cnt_t samplePlayLength = clipFrameLength > sampleBufferLength ? sampleBufferLength : clipFrameLength;
 					//we only play within the sampleBuffer limits
-					if( sampleStart < sampleBufferLength )
+					//(record-armed clips have empty buffers by
+					// definition and must still spawn a handle)
+					if( sampleStart < sampleBufferLength || sClip->isRecord() )
 					{
 						sClip->setSampleStartFrame( sampleStart );
 						sClip->setSamplePlayLength( samplePlayLength );
