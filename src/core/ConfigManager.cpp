@@ -496,7 +496,22 @@ void ConfigManager::loadConfigFile(const QString & configFile)
 	{
 		QString errorString;
 		int errorLine, errorCol;
-		if (lmms::setContent(dom_tree, &cfg_file, false, &errorString, &errorLine, &errorCol))
+		const QByteArray rawConfig = cfg_file.readAll();
+		bool parsed = lmms::setContent(dom_tree, rawConfig, &errorString, &errorLine, &errorCol);
+		if( !parsed )
+		{
+			// Rescue config files written by builds whose saver
+			// used the invalid XML names "3ms"/"3ms-config-file"
+			// (see saveConfigFile): rename them and retry once.
+			// The next save rewrites the file in valid format.
+			QByteArray repaired = rawConfig;
+			repaired.replace( "<!DOCTYPE 3ms-config-file>", "<!DOCTYPE lmms-config-file>" );
+			repaired.replace( "<3ms ", "<lmms " );
+			repaired.replace( "<3ms>", "<lmms>" );
+			repaired.replace( "</3ms>", "</lmms>" );
+			parsed = lmms::setContent(dom_tree, repaired, &errorString, &errorLine, &errorCol);
+		}
+		if (parsed)
 		{
 			// get the head information from the DOM
 			QDomElement root = dom_tree.documentElement();
@@ -697,9 +712,14 @@ void ConfigManager::saveConfigFile()
 #endif
 	setValue("paths", "backgroundtheme", m_backgroundPicFile);
 
-	QDomDocument doc("3ms-config-file");
+	// NOTE: the root element/doctype names must be valid XML
+	// names (they cannot start with a digit). An earlier rebrand
+	// used "3ms"/"3ms-config-file" here, which made every config
+	// file unparseable (all settings silently reset on launch);
+	// loadConfigFile() repairs such files on load.
+	QDomDocument doc("lmms-config-file");
 
-	QDomElement lmms_config = doc.createElement("3ms");
+	QDomElement lmms_config = doc.createElement("lmms");
 	lmms_config.setAttribute("version", m_version);
 	lmms_config.setAttribute("configversion", m_configVersion);
 	doc.appendChild(lmms_config);
