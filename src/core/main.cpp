@@ -29,10 +29,14 @@
 
 #include <QDebug>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLabel>
 #include <QLocale>
+#include <QListWidget>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSysInfo>
@@ -42,6 +46,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTextStream>
+#include <QVBoxLayout>
 
 #ifdef LMMS_BUILD_WIN32
 #include <windows.h>
@@ -352,6 +357,76 @@ bool writeDiagnosticsFile(const QString &path)
 		<< config->value("app", "backupcount", "5") << "\n";
 
 	return true;
+}
+
+
+
+//! @brief First-run project chooser: empty project, a bundled
+//! template, or a curated demo song. Returns the chosen project
+//! path, or an empty string for "empty project" / dialog cancel.
+QString showFirstRunChooser()
+{
+	using namespace lmms::gui;
+
+	QDialog dialog( getGUI()->mainWindow() );
+	dialog.setWindowTitle( MainWindow::tr( "Welcome to 3MS" ) );
+
+	auto * layout = new QVBoxLayout( &dialog );
+	layout->addWidget( new QLabel(
+		MainWindow::tr( "Start with an empty project, a template, or a demo song:" ),
+		&dialog ) );
+
+	auto * list = new QListWidget( &dialog );
+	struct Entry
+	{
+		QString label;
+		QString path;
+	};
+	QList<Entry> entries;
+	entries << Entry{ MainWindow::tr( "Empty project" ), QString() };
+
+	const QDir templateDir( lmms::ConfigManager::inst()->factoryTemplatesDir() );
+	for( const QString & name : templateDir.entryList(
+			QStringList{ "*.mpt" }, QDir::Files, QDir::Name ) )
+	{
+		entries << Entry{
+			MainWindow::tr( "Template: %1" ).arg( QFileInfo( name ).baseName() ),
+			templateDir.filePath( name ) };
+	}
+
+	const QStringList demos = {
+		"shorties/Root84-TrancyLoop.mmpz",
+		"demos/StrictProduction-DearJonDoe.mmp",
+		"demos/DnB.mmpz",
+	};
+	for( const QString & relative : demos )
+	{
+		entries << Entry{
+			MainWindow::tr( "Demo: %1" ).arg( QFileInfo( relative ).baseName() ),
+			lmms::ConfigManager::inst()->factoryProjectsDir() + relative };
+	}
+
+	for( const auto & entry : entries )
+	{
+		auto * item = new QListWidgetItem( entry.label, list );
+		item->setData( Qt::UserRole, entry.path );
+	}
+	list->setCurrentRow( 0 );
+	layout->addWidget( list );
+
+	auto * buttons = new QDialogButtonBox(
+		QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog );
+	QObject::connect( buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept );
+	QObject::connect( buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject );
+	QObject::connect( list, &QListWidget::itemDoubleClicked, &dialog,
+		[&dialog]( QListWidgetItem * ) { dialog.accept(); } );
+	layout->addWidget( buttons );
+
+	if( dialog.exec() != QDialog::Accepted || !list->currentItem() )
+	{
+		return {};
+	}
+	return list->currentItem()->data( Qt::UserRole ).toString();
 }
 
 
@@ -1076,7 +1151,29 @@ int main( int argc, char * * argv )
 		}
 		else
 		{
-			Engine::getSong()->createNewProject();
+			// Very first run: let the user start from a template or
+			// demo instead of a blank song. (The windowlayoutversion
+			// key is set by the tidy-layout hook below, after this.)
+			QString chosenProject;
+			if( ConfigManager::inst()->value( "ui", "windowlayoutversion", "0" ) == "0" )
+			{
+				chosenProject = showFirstRunChooser();
+			}
+			if( !chosenProject.isEmpty() )
+			{
+				if( chosenProject.endsWith( ".mpt" ) )
+				{
+					Engine::getSong()->createNewProjectFromTemplate( chosenProject );
+				}
+				else
+				{
+					Engine::getSong()->loadProject( chosenProject );
+				}
+			}
+			else
+			{
+				Engine::getSong()->createNewProject();
+			}
 		}
 
 		// First run (or first run after this layout scheme was introduced):
