@@ -1,0 +1,72 @@
+---
+# Nightly libFuzzer runs over untrusted-input parsers (project file loading
+# and version parsing). Findings are uploaded as artifacts for triage; this
+# is a signal workflow, not a merge gate. See tests/fuzz/ and CONTRIBUTING.md.
+name: fuzzing
+'on':
+  schedule:
+    # Nightly, 04:17 UTC
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CC: clang
+      CXX: clang++
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install packages
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends clang \
+            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+      - name: Set up environment
+        run: |
+          echo "CMAKE_BUILD_PARALLEL_LEVEL=$(nproc)" | tee -a "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DWANT_VST=OFF \
+            -DWANT_FUZZING=ON \
+            -DCMAKE_CXX_FLAGS=-fsanitize=fuzzer-no-link,address \
+            -DCMAKE_C_FLAGS=-fsanitize=fuzzer-no-link,address
+      - name: Build fuzz targets
+        run: |
+          cmake --build build --parallel \
+            --target FuzzProjectVersion FuzzDataFile
+      - name: Fuzz ProjectVersion
+        run: |
+          mkdir -p fuzz-artifacts
+          ./build/tests/FuzzProjectVersion \
+            tests/fuzz/corpus/projectversion \
+            -max_total_time=60 \
+            -artifact_prefix=fuzz-artifacts/projectversion-
+      - name: Fuzz DataFile
+        if: always()
+        run: |
+          mkdir -p fuzz-artifacts
+          ./build/tests/FuzzDataFile \
+            tests/fuzz/corpus/datafile \
+            -max_total_time=120 \
+            -timeout=10 \
+            -artifact_prefix=fuzz-artifacts/datafile-
+      - name: Upload fuzz findings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-findings
+          path: fuzz-artifacts/
+          if-no-files-found: ignore

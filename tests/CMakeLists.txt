@@ -33,3 +33,27 @@ foreach(LMMS_TEST_SRC IN LISTS LMMS_TESTS)
 	target_compile_features(${LMMS_TEST_NAME} PRIVATE cxx_std_20)
 	target_compile_definitions(${LMMS_TEST_NAME} PRIVATE LMMS_TESTING)
 endforeach()
+
+# libFuzzer targets for untrusted-input parsers. Build with Clang and
+# coverage instrumentation for all code under test, e.g.:
+#   CC=clang CXX=clang++ cmake -DWANT_FUZZING=ON \
+#     -DCMAKE_CXX_FLAGS=-fsanitize=fuzzer-no-link,address \
+#     -DCMAKE_C_FLAGS=-fsanitize=fuzzer-no-link,address
+if(WANT_FUZZING)
+	if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR WIN32)
+		message(FATAL_ERROR "WANT_FUZZING requires Clang (libFuzzer) on a "
+			"non-Windows platform, but the compiler is "
+			"${CMAKE_CXX_COMPILER_ID}")
+	endif()
+
+	foreach(LMMS_FUZZ_TARGET FuzzProjectVersion FuzzDataFile)
+		add_executable(${LMMS_FUZZ_TARGET} fuzz/${LMMS_FUZZ_TARGET}.cpp)
+
+		target_include_directories(${LMMS_FUZZ_TARGET} PRIVATE $<TARGET_PROPERTY:lmmsobjs,INCLUDE_DIRECTORIES>)
+		target_static_libraries("${LMMS_FUZZ_TARGET}" PRIVATE lmmsobjs)
+		target_link_libraries(${LMMS_FUZZ_TARGET} PRIVATE ${QT_LIBRARIES})
+		target_compile_features(${LMMS_FUZZ_TARGET} PRIVATE cxx_std_20)
+		target_compile_definitions(${LMMS_FUZZ_TARGET} PRIVATE LMMS_TESTING)
+		target_link_options(${LMMS_FUZZ_TARGET} PRIVATE -fsanitize=fuzzer,address)
+	endforeach()
+endif()

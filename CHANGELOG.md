@@ -33,5 +33,8 @@ Versions prior to this changelog were documented in the GitHub release notes
   keeping the newest 5 by default (configurable via `app/backupcount`,
   clamped to 1–20; the existing “disable backups” setting still applies,
   and the autosave recovery file keeps a single `.bak`).
+- libFuzzer targets for project-file loading (`FuzzDataFile`) and version
+  parsing (`FuzzProjectVersion`) under `tests/fuzz/`, built with
+  `-DWANT_FUZZING=ON` (requires Clang) and run nightly in CI.
 
 [Unreleased]: https://github.com/LMMS/lmms/compare/HEAD...main
