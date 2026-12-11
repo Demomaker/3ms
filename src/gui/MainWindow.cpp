@@ -180,6 +180,15 @@ MainWindow::MainWindow() :
 	m_workspace->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	m_workspace->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
+	// Workspace mode: tabbed (one editor at a time, drag tabs out to
+	// detach) is the default for new configs; classic floating
+	// sub-windows remain available via View > Sub-window layout.
+	if( ConfigManager::inst()->value("ui", "workspacemode", "tabbed") != "subwindow" )
+	{
+		m_workspace->setViewMode( QMdiArea::TabbedView );
+		m_workspace->setTabsClosable( true );
+	}
+
 	hbox->addWidget(sideBar);
 	hbox->addWidget(splitter);
 	// If the user wants the sidebar on the right, we move the workspace and
@@ -584,6 +593,38 @@ void MainWindow::tileWindows()
 void MainWindow::cascadeWindows()
 {
 	m_workspace->cascadeSubWindows();
+}
+
+
+
+
+void MainWindow::setTabbedLayout( bool tabbed )
+{
+	m_workspace->setViewMode( tabbed
+		? QMdiArea::TabbedView : QMdiArea::SubWindowView );
+	m_workspace->setTabsClosable( tabbed );
+
+	ConfigManager::inst()->setValue( "ui", "workspacemode",
+		tabbed ? "tabbed" : "subwindow" );
+
+	if( m_tabbedLayoutAction )
+	{
+		m_tabbedLayoutAction->setChecked( tabbed );
+	}
+	if( m_subwindowLayoutAction )
+	{
+		m_subwindowLayoutAction->setChecked( !tabbed );
+	}
+
+	// SubWindow titlebars/margins depend on the view mode
+	for( auto * genericWin : m_workspace->subWindowList() )
+	{
+		if( auto * win = qobject_cast<SubWindow *>( genericWin ) )
+		{
+			win->updateTitleBar();
+			win->update();
+		}
+	}
 }
 
 
@@ -1156,6 +1197,18 @@ void MainWindow::updateViewMenu()
 	m_viewMenu->addAction(tr("Tile windows"), this, &MainWindow::tileWindows);
 	m_viewMenu->addAction(tr("Cascade windows"), this, &MainWindow::cascadeWindows);
 	m_viewMenu->addAction(tr("Reset window layout"), this, &MainWindow::resetWindowLayout);
+	m_tabbedLayoutAction = m_viewMenu->addAction(tr("Tabbed layout"));
+	m_tabbedLayoutAction->setCheckable(true);
+	m_tabbedLayoutAction->setChecked(
+		m_workspace->viewMode() == QMdiArea::TabbedView );
+	connect( m_tabbedLayoutAction, &QAction::triggered, this,
+		[this]() { setTabbedLayout( true ); } );
+	m_subwindowLayoutAction = m_viewMenu->addAction(tr("Sub-window layout"));
+	m_subwindowLayoutAction->setCheckable(true);
+	m_subwindowLayoutAction->setChecked(
+		m_workspace->viewMode() != QMdiArea::TabbedView );
+	connect( m_subwindowLayoutAction, &QAction::triggered, this,
+		[this]() { setTabbedLayout( false ); } );
 
 	m_viewMenu->addSeparator();
 
@@ -1699,6 +1752,12 @@ MainWindow::MovableQMdiArea::MovableQMdiArea(QWidget* parent) :
 
 void MainWindow::MovableQMdiArea::mousePressEvent(QMouseEvent* event)
 {
+	if (viewMode() == QMdiArea::TabbedView)
+	{
+		QMdiArea::mousePressEvent(event);
+		return;
+	}
+
 	const auto pos = position(event);
 	m_lastX = pos.x();
 	m_lastY = pos.y();
@@ -1708,6 +1767,12 @@ void MainWindow::MovableQMdiArea::mousePressEvent(QMouseEvent* event)
 
 void MainWindow::MovableQMdiArea::mouseMoveEvent(QMouseEvent* event)
 {
+	if (viewMode() == QMdiArea::TabbedView)
+	{
+		QMdiArea::mouseMoveEvent(event);
+		return;
+	}
+
 	if (m_isBeingMoved == false) { return; }
 
 	int minXBoundary = window()->width() - 100;
@@ -1757,6 +1822,12 @@ void MainWindow::MovableQMdiArea::mouseMoveEvent(QMouseEvent* event)
 
 void MainWindow::MovableQMdiArea::mouseReleaseEvent(QMouseEvent* event)
 {
+	if (viewMode() == QMdiArea::TabbedView)
+	{
+		QMdiArea::mouseReleaseEvent(event);
+		return;
+	}
+
 	setCursor(Qt::ArrowCursor);
 	m_isBeingMoved = false;
 }

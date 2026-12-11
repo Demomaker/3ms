@@ -1085,9 +1085,9 @@ int main( int argc, char * * argv )
 		// re-applied saved geometries/visibility, and the user's own
 		// arrangement is saved/restored from then on (View > Reset
 		// window layout can re-apply the tidy arrangement).
-		if( ConfigManager::inst()->value( "ui", "windowlayoutversion", "0" ) == "0" )
+		if( ConfigManager::inst()->value( "ui", "windowlayoutversion", "0" ) != "2" )
 		{
-			ConfigManager::inst()->setValue( "ui", "windowlayoutversion", "1" );
+			ConfigManager::inst()->setValue( "ui", "windowlayoutversion", "2" );
 			gui::getGUI()->mainWindow()->resetWindowLayout();
 		}
 

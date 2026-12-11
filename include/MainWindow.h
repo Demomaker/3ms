@@ -139,6 +139,9 @@ public:
 	void setAllSubWindowsDetached(bool detached);
 	void tileWindows();
 	void cascadeWindows();
+	//! @brief Switch workspace between tabbed (one editor fullscreen
+	//! at a time, like browser tabs) and classic sub-window modes.
+	void setTabbedLayout(bool tabbed);
 	//! @brief Tidy default arrangement: Song Editor maximized and
 	//! active, all other editor subwindows hidden (reopen via the
 	//! toolbar toggle buttons / Ctrl+1..5 shortcuts).
@@ -223,6 +226,8 @@ private:
 
 	QWidget * m_toolBar;
 	QGridLayout * m_toolBarLayout;
+	QAction * m_tabbedLayoutAction = nullptr;
+	QAction * m_subwindowLayoutAction = nullptr;
 
 	struct keyModifiers
 	{

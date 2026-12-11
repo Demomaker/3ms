@@ -109,6 +109,14 @@ SubWindow::SubWindow(QWidget* parent, Qt::WindowFlags windowFlags)
 
 void SubWindow::paintEvent( QPaintEvent * )
 {
+	// In tabbed workspace mode the QMdiArea tab bar already shows the
+	// title and close button; painting our own titlebar would duplicate
+	// it, so skip painting entirely (see adjustTitleBar).
+	if( mdiArea() && mdiArea()->viewMode() == QMdiArea::TabbedView && !isDetached() )
+	{
+		return;
+	}
+
 	// The titlebar is painted even when maximized: it forms a slim
 	// app-level title row directly below the main toolbar, with the
 	// editor title and restore/close buttons (see adjustTitleBar).
@@ -427,6 +435,23 @@ void SubWindow::adjustTitleBar()
 	// maximized (the child would cover the band and buttons), so
 	// re-apply our decoration margins unconditionally: the child
 	// stays inset below the title row in both states.
+	if( mdiArea() && mdiArea()->viewMode() == QMdiArea::TabbedView && !isDetached() )
+	{
+		// Tabbed mode: the area's tab bar provides title/close; hide
+		// our custom titlebar widgets and reclaim its height.
+		if( layout() )
+		{
+			layout()->setContentsMargins(
+				frameWidth(), 0, frameWidth(), frameWidth() );
+		}
+		m_closeBtn->hide();
+		m_maximizeBtn->hide();
+		m_restoreBtn->hide();
+		m_detachBtn->hide();
+		m_windowTitle->hide();
+		return;
+	}
+
 	if( layout() )
 	{
 		layout()->setContentsMargins( decorationMargins() );
