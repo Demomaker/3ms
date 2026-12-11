@@ -137,6 +137,12 @@ public:
 	static void saveWidgetState( QWidget * _w, QDomElement & _de );
 	static void restoreWidgetState( QWidget * _w, const QDomElement & _de );
 	void setAllSubWindowsDetached(bool detached);
+	void tileWindows();
+	void cascadeWindows();
+	//! @brief Tidy default arrangement: Song Editor maximized and
+	//! active, all other editor subwindows hidden (reopen via the
+	//! toolbar toggle buttons / Ctrl+1..5 shortcuts).
+	void resetWindowLayout();
 
 	bool eventFilter(QObject* watched, QEvent* event) override;
 

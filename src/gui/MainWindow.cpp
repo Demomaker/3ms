@@ -30,6 +30,7 @@
 #include <QDomElement>
 #include <QFileInfo>
 #include <QMdiArea>
+#include <QTimer>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QShortcut>
@@ -570,6 +571,61 @@ void MainWindow::setAllSubWindowsDetached(bool detached)
 }
 
 
+
+
+void MainWindow::tileWindows()
+{
+	m_workspace->tileSubWindows();
+}
+
+
+
+
+void MainWindow::cascadeWindows()
+{
+	m_workspace->cascadeSubWindows();
+}
+
+
+
+
+void MainWindow::resetWindowLayout()
+{
+	SubWindow * songEditorWin = nullptr;
+	for( auto * genericWin : m_workspace->subWindowList() )
+	{
+		auto * win = qobject_cast<SubWindow *>( genericWin );
+		if( win && win->widget() == getGUI()->songEditor() )
+		{
+			songEditorWin = win;
+			break;
+		}
+	}
+
+	// Activate/maximize the Song Editor first: activation can trigger
+	// other editors to re-show themselves (e.g. the Piano Roll opens
+	// for the selected pattern, possibly via queued signals), so hide
+	// everything else one event-loop turn later, after those queued
+	// re-shows have been delivered.
+	if( songEditorWin )
+	{
+		songEditorWin->showMaximized();
+		m_workspace->setActiveSubWindow( songEditorWin );
+	}
+
+	QTimer::singleShot( 0, this, [this, songEditorWin]() {
+		for( auto * genericWin : m_workspace->subWindowList() )
+		{
+			auto * win = qobject_cast<SubWindow *>( genericWin );
+			if( win && win != songEditorWin )
+			{
+				win->hide();
+			}
+		}
+	} );
+}
+
+
 void MainWindow::resetWindowTitle()
 {
 	QString title(tr( "Untitled" ));
@@ -1095,6 +1151,11 @@ void MainWindow::updateViewMenu()
 
 	detachAllAction->setShortcutContext(Qt::ApplicationShortcut);
 	attachAllAction->setShortcutContext(Qt::ApplicationShortcut);
+
+	m_viewMenu->addSeparator();
+	m_viewMenu->addAction(tr("Tile windows"), this, &MainWindow::tileWindows);
+	m_viewMenu->addAction(tr("Cascade windows"), this, &MainWindow::cascadeWindows);
+	m_viewMenu->addAction(tr("Reset window layout"), this, &MainWindow::resetWindowLayout);
 
 	m_viewMenu->addSeparator();
 

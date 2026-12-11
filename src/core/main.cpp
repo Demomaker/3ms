@@ -1079,6 +1079,18 @@ int main( int argc, char * * argv )
 			Engine::getSong()->createNewProject();
 		}
 
+		// First run (or first run after this layout scheme was introduced):
+		// start from a tidy arrangement instead of overlapping subwindows
+		// at default sizes. This runs once, after session restore has
+		// re-applied saved geometries/visibility, and the user's own
+		// arrangement is saved/restored from then on (View > Reset
+		// window layout can re-apply the tidy arrangement).
+		if( ConfigManager::inst()->value( "ui", "windowlayoutversion", "0" ) == "0" )
+		{
+			ConfigManager::inst()->setValue( "ui", "windowlayoutversion", "1" );
+			gui::getGUI()->mainWindow()->resetWindowLayout();
+		}
+
 		// Finally we start the auto save timer and also trigger the
 		// autosave one time as recover.mmp is a signal to possible other
 		// instances of LMMS.
