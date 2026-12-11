@@ -415,8 +415,11 @@ void SubWindow::moveEvent( QMoveEvent * event )
 void SubWindow::adjustTitleBar()
 {
 	// The titlebar is also shown when maximized: it sits as a slim
-	// app-level title row below the main toolbar, with the title and
-	// restore/close buttons. (Previously everything was hidden when
+	// app-level title row below the main toolbar showing the editor
+	// title. The custom window buttons stay hidden while maximized
+	// (double-clicking the title row restores the window, as with
+	// QMdiSubWindow's native titlebar); they are only shown in the
+	// normal floating state. (Previously everything was hidden when
 	// maximized, which left the subwindow's controls apparently
 	// floating at the main toolbar level.)
 	//
@@ -431,12 +434,14 @@ void SubWindow::adjustTitleBar()
 
 	// Title adjustments
 	m_windowTitle->show();
+	m_windowTitle->setToolTip( isMaximized()
+		? tr( "Double-click to restore the window" ) : QString() );
 
 	// button adjustments
 	m_maximizeBtn->hide();
 	m_restoreBtn->hide();
 	m_detachBtn->hide();
-	m_closeBtn->show();
+	m_closeBtn->setVisible( !isMaximized() );
 
 	const int rightSpace = 3;
 	const int buttonGap = 1;
@@ -469,9 +474,10 @@ void SubWindow::adjustTitleBar()
 	}
 
 	// Restore is shown when minimized (kept for projects saved by
-	// older versions with minimized windows) and when maximized
-	// (returns the window to its normal size).
-	if (isMinimized() || isMaximized())
+	// older versions with minimized windows). While maximized all
+	// custom buttons are hidden; double-clicking the title row
+	// restores the window instead.
+	if (isMinimized())
 	{
 		m_restoreBtn->show();
 		buttonPos -= buttonStep;
