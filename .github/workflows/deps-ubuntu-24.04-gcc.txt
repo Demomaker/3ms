@@ -20,6 +20,7 @@ liblist-moreutils-perl
 libmp3lame-dev
 libogg-dev
 libpipewire-0.3-dev
+pipewire
 libqt6svg6-dev
 libsamplerate0-dev
 libsdl2-dev
