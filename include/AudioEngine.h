@@ -39,6 +39,7 @@
 #include "SampleFrame.h"
 #include "LocklessList.h"
 #include "AudioEngineProfiler.h"
+#include "LoudnessMeter.h"
 #include "PlayHandle.h"
 
 
@@ -235,6 +236,10 @@ public:
 	 */
 	f_cnt_t framesPerPeriod() const { return m_framesPerPeriod; }
 
+	//! @returns BS.1770 loudness meter tapped post master-gain in
+	//! renderStageMix(); safe to query from the GUI thread.
+	LoudnessMeter & loudnessMeter() { return m_loudnessMeter; }
+
 	/**
 	 * @returns The buffer size used by the configured @ref AudioDevice "output audio device". It is in the range
 	 * of @ref MINIMUM_BUFFER_SIZE and @ref MAXIMUM_BUFFER_SIZE.
@@ -383,6 +388,8 @@ private:
 	ConstPlayHandleList m_playHandlesToRemove;
 
 	float m_masterGain;
+
+	LoudnessMeter m_loudnessMeter;
 
 	// audio device stuff
 	void doSetAudioDevice( AudioDevice *_dev );

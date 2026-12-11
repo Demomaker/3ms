@@ -31,6 +31,7 @@ class QGraphicsView;
 class QLabel;
 class QLineEdit;
 class QStackedWidget;
+class QTimer;
 
 namespace lmms {
 class MixerChannel;
@@ -120,6 +121,9 @@ private:
 	AutomatableButton* m_soloButton;
 	PeakIndicator* m_peakIndicator = nullptr;
 	Fader* m_fader;
+	// Master channel only: BS.1770 loudness readout + its refresh timer
+	QLabel* m_loudnessLabel = nullptr;
+	QTimer* m_loudnessTimer = nullptr;
 	EffectRackView* m_effectRackView;
 	MixerView* m_mixerView;
 	int m_channelIndex = 0;

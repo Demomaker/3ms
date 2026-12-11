@@ -104,6 +104,11 @@ AudioEngine::AudioEngine(bool renderOnly)
 	m_outputBufferRead = std::make_unique<SampleFrame[]>(m_framesPerPeriod);
 	m_outputBufferWrite = std::make_unique<SampleFrame[]>(m_framesPerPeriod);
 
+	m_loudnessMeter.reset( m_baseSampleRate );
+	connect( this, &AudioEngine::sampleRateChanged, this, [this]() {
+		m_loudnessMeter.reset( outputSampleRate() );
+	} );
+
 
 	for( int i = 0; i < m_numWorkers+1; ++i )
 	{
@@ -307,6 +312,10 @@ void AudioEngine::renderStageMix()
 	mixer->masterMix(m_outputBufferWrite.get());
 
 	MixHelpers::multiply(m_outputBufferWrite.get(), m_masterGain, m_framesPerPeriod);
+
+	// BS.1770 loudness measurement on the final master mix (post-gain,
+	// exactly what reaches the output device).
+	m_loudnessMeter.process( { m_outputBufferWrite.get(), m_framesPerPeriod } );
 
 	emit nextAudioBuffer(m_outputBufferRead.get());
 

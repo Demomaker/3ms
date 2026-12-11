@@ -29,18 +29,24 @@
 #include <QGraphicsProxyWidget>
 #include <QGraphicsScene>
 #include <QGraphicsView>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
+#include <cmath>
+
+#include "AudioEngine.h"
 #include "AutomatableButton.h"
 #include "CaptionMenu.h"
 #include "ColorChooser.h"
 #include "ConfigManager.h"
 #include "EffectRackView.h"
+#include "Engine.h"
 #include "Fader.h"
 #include "FontHelper.h"
 #include "GuiApplication.h"
@@ -154,6 +160,37 @@ MixerChannelView::MixerChannelView(QWidget* parent, MixerView* mixerView, int ch
 	mainLayout->addWidget(m_renameLineEditView, 0, Qt::AlignHCenter);
 	mainLayout->addLayout(soloMuteLayout);
 	mainLayout->addWidget(m_peakIndicator);
+
+	if (isMasterChannel())
+	{
+		// BS.1770 loudness readout for the master output
+		m_loudnessLabel = new QLabel( this );
+		m_loudnessLabel->setAlignment( Qt::AlignCenter );
+		mainLayout->addWidget( m_loudnessLabel, 0, Qt::AlignHCenter );
+
+		m_loudnessTimer = new QTimer( this );
+		connect( m_loudnessTimer, &QTimer::timeout, this, [this]() {
+			const auto v = Engine::audioEngine()->loudnessMeter().values();
+			const auto fmt = []( float value ) {
+				return std::isfinite( value )
+					? QString::number( value, 'f', 1 )
+					: QStringLiteral( "-inf" );
+			};
+			m_loudnessLabel->setText(
+				tr( "I %1 LUFS\nTP %2 dBTP" )
+					.arg( fmt( v.integrated ), fmt( v.truePeakDb ) ) );
+			m_loudnessLabel->setToolTip(
+				tr( "Momentary %1 LUFS\nShort-term %2 LUFS\n"
+					"Integrated %3 LUFS\nTrue peak %4 dBTP\n"
+					"Loudness range %5 LU\n"
+					"(BS.1770 gated measurement since playback start)" )
+					.arg( fmt( v.momentary ), fmt( v.shortTerm ),
+						fmt( v.integrated ), fmt( v.truePeakDb ),
+						fmt( v.loudnessRange ) ) );
+		} );
+		m_loudnessTimer->start( 250 );
+	}
+
 	mainLayout->addWidget(m_fader, 1, Qt::AlignHCenter);
 
 	connect(m_renameLineEdit, &QLineEdit::editingFinished, this, &MixerChannelView::renameFinished);
