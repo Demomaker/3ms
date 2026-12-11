@@ -182,7 +182,7 @@ Note * MidiClip::addNote( const Note & _new_note, const bool _quant_pos )
 	auto new_note = _new_note.clone();
 	if (_quant_pos && gui::getGUI()->pianoRoll())
 	{
-		new_note->quantizePos(gui::getGUI()->pianoRoll()->quantization());
+		new_note->quantizePos(gui::getGUI()->pianoRoll()->snapQuantization());
 	}
 
 	instrumentTrack()->lock();

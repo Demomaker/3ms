@@ -157,6 +157,11 @@ public:
 
 	int quantization() const;
 
+	//! @brief Quantization grid used for note placement/resizing: the
+	//! quantize-model value, or 1 tick in Free grid mode. Display grid
+	//! lines and the step recorder keep using quantization().
+	int snapQuantization() const;
+
 protected:
 	enum class QuantizeAction
 	{
@@ -287,8 +292,8 @@ private:
 	enum class GridMode
 	{
 		Nudge,
-		Snap
-	//	Free
+		Snap,
+		Free
 	};
 
 	PositionLine * m_positionLine;
@@ -572,6 +577,7 @@ public:
 	void setGhostMidiClip( MidiClip* clip );
 
 	int quantization() const;
+	int snapQuantization() const;
 
 	void play() override;
 	void stop() override;

@@ -442,6 +442,7 @@ PianoRoll::PianoRoll() :
 	// Set up snap model
 	m_snapModel.addItem(tr("Nudge"));
 	m_snapModel.addItem(tr("Snap"));
+	m_snapModel.addItem(tr("Free"));
 	m_snapModel.setInitValue(ConfigManager::inst()->value("ui", "pianorollsnap", "0").toInt());
 	changeSnapMode();
 	connect(&m_snapModel, SIGNAL(dataChanged()),
@@ -1849,7 +1850,7 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 					// +32 to quanitize the note correctly when placing notes with
 					// the mouse.  We do this here instead of in note.quantized
 					// because live notes should still be quantized at the half.
-					TimePos note_pos( pos_ticks - ( quantization() / 2 ) );
+					TimePos note_pos( pos_ticks - ( snapQuantization() / 2 ) );
 
 					bool drawingNote = false;
 					if ((me->modifiers() & Qt::ShiftModifier) || (newNoteLen() == -1))
@@ -1858,7 +1859,7 @@ void PianoRoll::mousePressEvent(QMouseEvent * me )
 						drawingNote = true;
 					}
 
-					TimePos note_len = drawingNote ? TimePos(0, quantization()) : newNoteLen();
+					TimePos note_len = drawingNote ? TimePos(0, snapQuantization()) : newNoteLen();
 
 					m_minResizeLen = 1;
 
@@ -3160,9 +3161,11 @@ void PianoRoll::dragNotes(int x, int y, bool alt, bool shift, bool ctrl)
 		// Apply offset to all selected notes
 		for (Note *note : getSelectedNotes())
 		{
-			// Quick resize is only enabled on Nudge mode, since resizing the note
-			// while in Snap mode breaks the calculation of the note offset
-			if (shift && ! m_startedWithShift && m_gridMode == GridMode::Nudge)
+			// Quick resize is only enabled on Nudge/Free modes, since resizing
+			// the note while in Snap mode breaks the calculation of the
+			// note offset
+			if (shift && ! m_startedWithShift
+				&& ( m_gridMode == GridMode::Nudge || m_gridMode == GridMode::Free ))
 			{
 				// quick resize, toggled by holding shift after starting a note move, but not before
 				int ticks_new = note->oldLength().getTicks() + noteOffset;
@@ -3194,10 +3197,11 @@ void PianoRoll::dragNotes(int x, int y, bool alt, bool shift, bool ctrl)
 		// If shift + ctrl then we also rearrange all posterior notes (sticky)
 		// If shift is pressed but only one note is selected, apply sticky
 
-		// Quantize the resizing if alt is not pressed
+		// Quantize the resizing if alt is not pressed (in Free mode
+		// snapQuantization() is 1, making this a no-op)
 		if (!alt)
 		{
-			off_ticks = floor(off_ticks / quantization()) * quantization();
+			off_ticks = floor(off_ticks / snapQuantization()) * snapQuantization();
 		}
 
 		auto selectedNotes = m_drawingNewNote ? std::vector({m_drawingNewNote}) : getSelectedNotes();
@@ -3251,12 +3255,12 @@ void PianoRoll::dragNotes(int x, int y, bool alt, bool shift, bool ctrl)
 					// quantize start time
 					int oldStart = note->oldPos().getTicks();
 					int startDiff = newStart - oldStart;
-					startDiff = floor(startDiff / quantization()) * quantization();
+					startDiff = floor(startDiff / snapQuantization()) * snapQuantization();
 					newStart = oldStart + startDiff;
 					// quantize end time
 					int oldEnd = oldStart + note->oldLength().getTicks();
 					int endDiff = newEnd - oldEnd;
-					endDiff = floor(endDiff / quantization()) * quantization();
+					endDiff = floor(endDiff / snapQuantization()) * snapQuantization();
 					newEnd = oldEnd + endDiff;
 				}
 				int newLength = qMax(1, newEnd-newStart);
@@ -3286,7 +3290,8 @@ void PianoRoll::dragNotes(int x, int y, bool alt, bool shift, bool ctrl)
 		else
 		{
 			// shift is not pressed (or note is being drawn); stretch length of selected notes but not their position
-			int minLength = alt ? 1 : m_minResizeLen.getTicks();
+			int minLength = ( alt || m_gridMode == GridMode::Free )
+				? 1 : m_minResizeLen.getTicks();
 
 			if (m_gridMode == GridMode::Snap)
 			{
@@ -5009,6 +5014,13 @@ int PianoRoll::quantization() const
 }
 
 
+
+int PianoRoll::snapQuantization() const
+{
+	return m_gridMode == GridMode::Free ? 1 : quantization();
+}
+
+
 void PianoRoll::quantizeNotes(QuantizeAction mode)
 {
 	if( ! hasValidMidiClip() )
@@ -5182,10 +5194,6 @@ Note * PianoRoll::parameterEditNoteUnderMouse(Note::ParameterType paramType)
 
 void PianoRoll::changeSnapMode()
 {
-	//	GridMode::Nudge,
-	//	GridMode::Snap,
-	//	GridMode::Free - to be implemented
-
 	m_gridMode = static_cast<GridMode>(m_snapModel.value());
 }
 
@@ -5406,7 +5414,8 @@ PianoRollWindow::PianoRollWindow() :
 	m_snapComboBox = new ComboBox(m_toolBar);
 	m_snapComboBox->setModel(&m_editor->m_snapModel);
 	m_snapComboBox->setFixedSize(96, ComboBox::DEFAULT_HEIGHT);
-	m_snapComboBox->setToolTip(tr("Snap mode"));
+	m_snapComboBox->setToolTip(tr("Snap mode (Free: notes can be placed and stretched "
+		"without grid snapping; Alt temporarily disables snapping in Nudge mode)"));
 
 	// -- Clear ghost MIDI clip button
 	m_clearGhostButton = new QPushButton( m_toolBar );
@@ -5546,6 +5555,13 @@ bool PianoRollWindow::isRecording() const
 int PianoRollWindow::quantization() const
 {
 	return m_editor->quantization();
+}
+
+
+
+int PianoRollWindow::snapQuantization() const
+{
+	return m_editor->snapQuantization();
 }
 
 
