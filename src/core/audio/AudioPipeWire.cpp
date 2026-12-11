@@ -167,12 +167,20 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 
 bool AudioPipeWire::connectStream()
 {
+	// Request a 2048-frame quantum (~46 ms at 44.1 kHz, roughly double
+	// the PipeWire default) for scheduling slack: with timesharing-only
+	// thread scheduling (e.g. in containers without rtkit access) the
+	// default quantum xruns audibly under host load. The tradeoff is
+	// playback latency; rendering is unaffected.
+	const QByteArray latency = QByteArray::number( 2048 ) + "/"
+		+ QByteArray::number( static_cast<int>( sampleRate() ) );
 	auto * props = pw_properties_new( PW_KEY_MEDIA_TYPE, "Audio",
 		PW_KEY_MEDIA_CATEGORY, "Playback",
 		PW_KEY_MEDIA_ROLE, "Music",
+		PW_KEY_NODE_LATENCY, latency.constData(),
 		nullptr );
 
-	m_stream = pw_stream_new( m_core, "lmms", props );
+	m_stream = pw_stream_new( m_core, "3ms", props );
 	if( !m_stream )
 	{
 		qCritical( "pw_stream_new() failed" );

@@ -197,9 +197,11 @@ void messageHandler(QtMsgType type, const QMessageLogContext &context,
 			}
 			if (logFile.isOpen())
 			{
+				// No flush(): QFile writes go straight to the OS, and
+				// forcing a flush here would stall realtime audio
+				// threads that emit warnings during playback.
 				logFile.write(localLine);
 				logFile.write("\n");
-				logFile.flush();
 			}
 		}
 	}
