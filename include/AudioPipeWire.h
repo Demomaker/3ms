@@ -76,6 +76,8 @@
 #include "AudioDeviceSetupWidget.h"
 #include "LmmsCommonMacros.h"
 
+class QComboBox;
+
 namespace lmms
 {
 
@@ -104,6 +106,9 @@ public:
 		setupWidget( QWidget * _parent );
 
 		void saveSettings() override;
+
+	private:
+		QComboBox * m_quantumBox = nullptr;
 	};
 
 	void streamProcessCallback( struct pw_stream * stream );

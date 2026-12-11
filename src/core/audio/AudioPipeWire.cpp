@@ -23,6 +23,7 @@
 
 #ifdef LMMS_HAVE_PIPEWIRE
 
+#include <QComboBox>
 #include <QDebug>
 #include <QFormLayout>
 #include <QLabel>
@@ -34,6 +35,7 @@
 #include <spa/param/audio/format-utils.h>
 
 #include "AudioEngine.h"
+#include "ConfigManager.h"
 #include "Engine.h"
 #include "LmmsCommonMacros.h"
 
@@ -46,6 +48,25 @@ namespace lmms
 // of blocking the device thread forever.
 static constexpr int CONNECT_TIMEOUT_MS = 5000;
 static constexpr int CONNECT_POLL_MS = 10;
+
+//! Configured PipeWire quantum in frames. Smaller = lower latency
+//! and smoother playhead updates (position arrives per period),
+//! larger = more scheduling slack on loaded/timeshared systems.
+static int pipeWireQuantum()
+{
+	const int quantum = ConfigManager::inst()->value(
+		"audioengine", "pipewirequantum", "512" ).toInt();
+	switch( quantum )
+	{
+	case 256:
+	case 512:
+	case 1024:
+	case 2048:
+		return quantum;
+	default:
+		return 512;
+	}
+}
 
 AudioPipeWire::AudioPipeWire( bool & _success_ful, AudioEngine* _audioEngine )
 	: AudioDevice( DEFAULT_CHANNELS, _audioEngine )
@@ -216,12 +237,14 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 
 bool AudioPipeWire::connectStream()
 {
-	// Request a 2048-frame quantum (~46 ms at 44.1 kHz, roughly double
-	// the PipeWire default) for scheduling slack: with timesharing-only
-	// thread scheduling (e.g. in containers without rtkit access) the
-	// default quantum xruns audibly under host load. The tradeoff is
-	// playback latency; rendering is unaffected.
-	const QByteArray latency = QByteArray::number( 2048 ) + "/"
+	// Request the configured quantum (Settings, default 512 frames
+	// ~12 ms at 44.1 kHz). Smaller quanta lower latency and make
+	// playhead updates arrive smoothly (position changes are
+	// delivered per audio period); larger values give scheduling
+	// slack on loaded/timeshared systems (e.g. containers without
+	// rtkit access). Tradeoff is playback latency either way;
+	// rendering is unaffected.
+	const QByteArray latency = QByteArray::number( pipeWireQuantum() ) + "/"
 		+ QByteArray::number( static_cast<int>( sampleRate() ) );
 	auto * props = pw_properties_new( PW_KEY_MEDIA_TYPE, "Audio",
 		PW_KEY_MEDIA_CATEGORY, "Playback",
@@ -308,7 +331,7 @@ bool AudioPipeWire::connectCaptureStream()
 	// audio source (e.g. the microphone selected as default in
 	// WirePlumber); no target node is forced. Failure here only
 	// disables recording - playback keeps running.
-	const QByteArray latency = QByteArray::number( 2048 ) + "/"
+	const QByteArray latency = QByteArray::number( pipeWireQuantum() ) + "/"
 		+ QByteArray::number( static_cast<int>( sampleRate() ) );
 	auto * props = pw_properties_new( PW_KEY_MEDIA_TYPE, "Audio",
 		PW_KEY_MEDIA_CATEGORY, "Capture",
@@ -497,12 +520,16 @@ void AudioPipeWire::streamProcessCallback( struct pw_stream * stream )
 			available = std::min( available,
 				static_cast<uint32_t>( buf->size ) );
 		}
-		const f_cnt_t frames =
-			static_cast<f_cnt_t>( available / frameSize );
-		const size_t offsetSamples = data.chunk
-			? static_cast<size_t>( data.chunk->offset ) / sizeof( sample_t )
-			: 0;
-		auto * dst = static_cast<sample_t *>( data.data ) + offsetSamples;
+		// Fill only one quantum per callback. PipeWire hands out
+		// large buffers (12288 frames); filling the whole buffer
+		// makes the next callback wait until PW has consumed all
+		// of it (~278 ms), which stalls rendering in bursts (and
+		// makes the playhead jump in chunks). Verified with a
+		// standalone client: chunk->size spans the full buffer.
+		const f_cnt_t frames = std::min(
+			static_cast<f_cnt_t>( available / frameSize ),
+			static_cast<f_cnt_t>( pipeWireQuantum() ) );
+		auto * dst = static_cast<sample_t *>( data.data );
 
 		if( !AudioDevice::isRunning() )
 		{
@@ -519,6 +546,7 @@ void AudioPipeWire::streamProcessCallback( struct pw_stream * stream )
 
 		if( data.chunk )
 		{
+			data.chunk->offset = 0;
 			data.chunk->size = static_cast<uint32_t>( frames ) * frameSize;
 		}
 	}
@@ -610,6 +638,14 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 			"microphone as selected in your session manager)." ), this );
 	label->setWordWrap( true );
 	form->addRow( label );
+
+	m_quantumBox = new QComboBox( this );
+	for( int quantum : { 256, 512, 1024, 2048 } )
+	{
+		m_quantumBox->addItem( QString::number( quantum ), quantum );
+	}
+	m_quantumBox->setCurrentIndex( m_quantumBox->findData( pipeWireQuantum() ) );
+	form->addRow( tr( "Quantum (frames, restart required)" ), m_quantumBox );
 }
 
 
@@ -617,7 +653,13 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 
 void AudioPipeWire::setupWidget::saveSettings()
 {
-	// PipeWire routing is handled by the session manager; nothing to save.
+	// PipeWire routing is handled by the session manager; only the
+	// quantum is ours to save.
+	if( m_quantumBox )
+	{
+		ConfigManager::inst()->setValue( "audioengine",
+			"pipewirequantum", m_quantumBox->currentData().toString() );
+	}
 }
 
 } // namespace lmms
