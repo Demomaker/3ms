@@ -75,6 +75,11 @@ private:
 	QJsonObject cmdRenderStatus();
 	QJsonObject cmdConfigGet( const QJsonObject & params );
 	QJsonObject cmdConfigSet( const QJsonObject & params );
+	QJsonObject cmdActivateWindow( const QJsonObject & params );
+	QJsonObject cmdOpenPianoRoll( const QJsonObject & params );
+	QJsonObject cmdOpenSettings();
+	QJsonObject cmdClickButton( const QJsonObject & params );
+	bool activateWindowByTitle( const QString & titleSubstring, QString & outTitle );
 	void applyConfigSideEffects( const QString & group, const QString & key,
 		const QString & value );
 	QJsonObject widgetToJson( QWidget * widget, int depth, int & budget );

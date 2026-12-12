@@ -255,6 +255,40 @@ TOOLS = [
         },
     },
     {
+        "name": "activate_window",
+        "description": "Activate a workspace tab/subwindow by title substring (e.g. \"Mixer\", \"Piano-Roll\").",
+        "inputSchema": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {"title": {"type": "string"}},
+        },
+    },
+    {
+        "name": "open_piano_roll",
+        "description": "Open the Piano Roll on a MidiClip from the pattern store (by track name, clip index).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string", "description": "Pattern-store track name (optional)"},
+                "clipIndex": {"type": "integer", "description": "Index among matching MidiClips (default 0)", "default": 0},
+            },
+        },
+    },
+    {
+        "name": "open_settings",
+        "description": "Open the Settings dialog (modal; dismiss with click_button).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "click_button",
+        "description": "Click a visible button by its exact text in any top-level window (e.g. \"Cancel\", \"OK\").",
+        "inputSchema": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {"text": {"type": "string"}},
+        },
+    },
+    {
         "name": "resize",
         "description": "Resize the main window (useful before screenshots).",
         "inputSchema": {
@@ -332,6 +366,14 @@ def call_tool(name, arguments):
             "key": arguments.get("key", ""),
             "value": arguments.get("value", ""),
         }))]
+    if name == "activate_window":
+        return [text_content(control_call({"cmd": "activate_window", "title": arguments.get("title", "")}))]
+    if name == "open_piano_roll":
+        return [text_content(control_call({"cmd": "open_piano_roll", "track": arguments.get("track", ""), "clipIndex": arguments.get("clipIndex", 0)}))]
+    if name == "open_settings":
+        return [text_content(control_call({"cmd": "open_settings"}))]
+    if name == "click_button":
+        return [text_content(control_call({"cmd": "click_button", "text": arguments.get("text", "")}))]
     if name == "resize":
         return [text_content(control_call(
             {"cmd": "resize", "width": arguments.get("width", 0), "height": arguments.get("height", 0)}))]

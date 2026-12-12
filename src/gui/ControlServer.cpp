@@ -39,6 +39,9 @@
 #include <QLabel>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QMdiArea>
+#include <QMdiSubWindow>
+#include <QTabBar>
 #include <QTimer>
 #include <QToolTip>
 
@@ -48,7 +51,9 @@
 #include "GuiApplication.h"
 #include "LoudnessMeter.h"
 #include "MainWindow.h"
+#include "MidiClip.h"
 #include "OutputSettings.h"
+#include "PatternStore.h"
 #include "PianoRoll.h"
 #include "ProjectRenderer.h"
 #include "RenderManager.h"
@@ -304,6 +309,22 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 		Engine::getSong()->loadProject( path );
 		return okResult( cmdProjectInfo() );
 	}
+	if( cmd == QStringLiteral( "activate_window" ) )
+	{
+		return cmdActivateWindow( request );
+	}
+	if( cmd == QStringLiteral( "open_piano_roll" ) )
+	{
+		return cmdOpenPianoRoll( request );
+	}
+	if( cmd == QStringLiteral( "open_settings" ) )
+	{
+		return cmdOpenSettings();
+	}
+	if( cmd == QStringLiteral( "click_button" ) )
+	{
+		return cmdClickButton( request );
+	}
 	if( cmd == QStringLiteral( "resize" ) )
 	{
 		auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
@@ -327,7 +348,8 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	return errorResult( QStringLiteral(
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
-		"open_project, resize, quit)" ).arg( cmd ) );
+		"open_project, activate_window, open_piano_roll, open_settings, "
+		"click_button, resize, quit)" ).arg( cmd ) );
 }
 
 
@@ -381,6 +403,21 @@ QJsonObject ControlServer::cmdScreenshot( const QJsonObject & params )
 	else if( target == QStringLiteral( "pianoroll" ) )
 	{
 		widget = getGUI() ? getGUI()->pianoRoll() : nullptr;
+	}
+	else
+	{
+		// Fall back to a visible top-level window whose title
+		// contains the target (e.g. "Settings" for the modal
+		// setup dialog).
+		for( auto * top : QApplication::topLevelWidgets() )
+		{
+			if( top->isVisible() && top->windowTitle().contains(
+					target, Qt::CaseInsensitive ) )
+			{
+				widget = top;
+				break;
+			}
+		}
 	}
 	if( !widget )
 	{
@@ -672,6 +709,163 @@ void ControlServer::applyConfigSideEffects( const QString & group,
 		}
 		QToolTip::hideText();
 	}
+}
+
+bool ControlServer::activateWindowByTitle( const QString & titleSubstring,
+	QString & outTitle )
+{
+	auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
+	if( !mw )
+	{
+		return false;
+	}
+	// MainWindow drives tabbed activation from its TabBar
+	// currentChanged handler; go through the tab so the
+	// custom settle logic runs.
+	if( auto * tabBar = mw->workspace()->findChild<QTabBar *>() )
+	{
+		for( int i = 0; i < tabBar->count(); ++i )
+		{
+			if( tabBar->tabText( i ).contains( titleSubstring,
+					Qt::CaseInsensitive ) )
+			{
+				tabBar->setCurrentIndex( i );
+				outTitle = tabBar->tabText( i );
+				return true;
+			}
+		}
+	}
+	for( auto * sub : mw->workspace()->subWindowList() )
+	{
+		if( sub->windowTitle().contains( titleSubstring,
+				Qt::CaseInsensitive ) )
+		{
+			sub->show();
+			mw->workspace()->setActiveSubWindow( sub );
+			outTitle = sub->windowTitle();
+			return true;
+		}
+	}
+	return false;
+}
+
+
+
+QJsonObject ControlServer::cmdActivateWindow( const QJsonObject & params )
+{
+	const QString title = params.value( QStringLiteral( "title" ) ).toString();
+	QString outTitle;
+	if( title.isEmpty() || !activateWindowByTitle( title, outTitle ) )
+	{
+		return errorResult(
+			QStringLiteral( "no window/tab matching '%1'" ).arg( title ) );
+	}
+	QJsonObject result;
+	result["title"] = outTitle;
+	return okResult( result );
+}
+
+
+
+QJsonObject ControlServer::cmdOpenPianoRoll( const QJsonObject & params )
+{
+	const QString trackName = params.value( QStringLiteral( "track" ) ).toString();
+	const int clipIndex = params.value( QStringLiteral( "clipIndex" ) ).toInt();
+
+	// Piano-Editable MidiClips live on the pattern store's
+	// tracks (one per pattern position); find by track name.
+	MidiClip * found = nullptr;
+	QString foundTrack;
+	int seen = 0;
+	for( auto * track : Engine::patternStore()->tracks() )
+	{
+		if( !trackName.isEmpty()
+			&& track->name().compare( trackName, Qt::CaseInsensitive ) != 0 )
+		{
+			continue;
+		}
+		for( auto * clip : track->getClips() )
+		{
+			if( auto * midiClip = dynamic_cast<MidiClip *>( clip ) )
+			{
+				if( seen == clipIndex )
+				{
+					found = midiClip;
+					foundTrack = track->name();
+				}
+				++seen;
+			}
+		}
+		if( found )
+		{
+			break;
+		}
+	}
+	if( !found )
+	{
+		return errorResult( QStringLiteral(
+			"no MidiClip found (track '%1', clipIndex %2)" )
+			.arg( trackName ).arg( clipIndex ) );
+	}
+
+	auto * pr = getGUI()->pianoRoll();
+	pr->setCurrentMidiClip( found );
+	if( pr->parentWidget() )
+	{
+		pr->parentWidget()->show();
+	}
+	pr->show();
+	QString tabTitle;
+	activateWindowByTitle( QStringLiteral( "Piano" ), tabTitle );
+
+	QJsonObject result;
+	result["track"] = foundTrack;
+	result["clip"] = found->name();
+	result["tab"] = tabTitle;
+	return okResult( result );
+}
+
+
+
+QJsonObject ControlServer::cmdOpenSettings()
+{
+	auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
+	if( !mw )
+	{
+		return errorResult( QStringLiteral( "main window unavailable" ) );
+	}
+	// Queued: the dialog execs its own nested event loop, but
+	// socket replies (and further commands) still flow.
+	QMetaObject::invokeMethod( mw, "showSettingsDialog",
+		Qt::QueuedConnection );
+	return okResult( QJsonObject{ { QStringLiteral( "opened" ), true } } );
+}
+
+
+
+QJsonObject ControlServer::cmdClickButton( const QJsonObject & params )
+{
+	const QString text = params.value( QStringLiteral( "text" ) ).toString();
+	for( auto * top : QApplication::topLevelWidgets() )
+	{
+		if( !top->isVisible() )
+		{
+			continue;
+		}
+		for( auto * button : top->findChildren<QAbstractButton *>() )
+		{
+			if( button->isVisible() && button->text() == text )
+			{
+				button->click();
+				QJsonObject result;
+				result["clicked"] = text;
+				result["window"] = top->windowTitle();
+				return okResult( result );
+			}
+		}
+	}
+	return errorResult(
+		QStringLiteral( "no visible button with text '%1'" ).arg( text ) );
 }
 
 } // namespace lmms::gui
