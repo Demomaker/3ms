@@ -833,6 +833,10 @@ void MainWindow::applyWorkspaceBackground()
 	{
 		m_backgroundPath = path;
 		m_backgroundImage = path.isEmpty() ? QImage() : QImage( path );
+		// Invalidate the cover-scaled pixmap: with an unchanged
+		// workspace size the rebuild check below would otherwise
+		// reuse the previous image when swapping files live.
+		m_lastCoverSize = QSize();
 	}
 
 	if( m_backgroundImage.isNull() )
