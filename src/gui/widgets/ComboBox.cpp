@@ -32,8 +32,10 @@
 #include <QScreen>
 
 #include "CaptionMenu.h"
+#include "Effect.h"
 #include "FontHelper.h"
 #include "DeprecationHelper.h"
+#include "InstrumentTrack.h"
 
 namespace lmms::gui
 {
@@ -77,10 +79,34 @@ void ComboBox::selectPrevious()
 
 
 
+namespace
+{
+
+// The automation/controller context menu only makes sense for
+// models that are part of the project data (instrument track
+// or effect descendants). UI-only combos (zoom, snap
+// quantization, ...) connect to view state instead; offering
+// "Connect with controller..." there is meaningless (#2382).
+bool modelBelongsToProjectData( const QObject * model )
+{
+	for( const QObject * obj = model; obj; obj = obj->parent() )
+	{
+		if( qobject_cast<const InstrumentTrack *>( obj )
+			|| qobject_cast<const Effect *>( obj ) )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
 void ComboBox::contextMenuEvent( QContextMenuEvent * event )
 {
 	const int eventX = event->pos().x();
-	if( model() == nullptr || eventX <= width() - CB_ARROW_BTN_WIDTH )
+	if( model() == nullptr || eventX <= width() - CB_ARROW_BTN_WIDTH
+		|| !modelBelongsToProjectData( model() ) )
 	{
 		QWidget::contextMenuEvent( event );
 		return;
@@ -141,8 +167,13 @@ void ComboBox::mousePressEvent( QMouseEvent* event )
 	}
 	else if( event->button() == Qt::RightButton )
 	{
-		selectPrevious();
-		update();
+		// Right-click on the arrow opens the context menu;
+		// don't also change the value before it shows (#2382).
+		if( pos.x() <= width() - CB_ARROW_BTN_WIDTH )
+		{
+			selectPrevious();
+			update();
+		}
 	}
 	else
 	{
