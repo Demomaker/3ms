@@ -114,8 +114,32 @@ void PluginBrowser::updateRootVisibilities()
 }
 
 
+namespace
+{
+
+// Strip diacritical marks so search is accent-insensitive
+// (e.g. "cafe" matches "Café") (#6502).
+QString stripDiacritics( const QString & s )
+{
+	const QString decomposed =
+		s.normalized( QString::NormalizationForm_D );
+	QString stripped;
+	stripped.reserve( decomposed.size() );
+	for( const QChar c : decomposed )
+	{
+		if( c.category() != QChar::Mark_NonSpacing )
+		{
+			stripped.append( c );
+		}
+	}
+	return stripped;
+}
+
+} // namespace
+
 void PluginBrowser::onFilterChanged( const QString & filter )
 {
+	const QString foldedFilter = stripDiacritics( filter );
 	int rootCount = m_descTree->topLevelItemCount();
 	for (int rootIndex = 0; rootIndex < rootCount; ++rootIndex)
 	{
@@ -126,7 +150,8 @@ void PluginBrowser::onFilterChanged( const QString & filter )
 		{
 			QTreeWidgetItem * item = root->child( itemIndex );
 			auto descWidget = static_cast<PluginDescWidget*>(m_descTree->itemWidget(item, 0));
-			if (descWidget->name().contains(filter, Qt::CaseInsensitive))
+			if (stripDiacritics( descWidget->name() ).contains(
+					foldedFilter, Qt::CaseInsensitive))
 			{
 				item->setHidden( false );
 			}
