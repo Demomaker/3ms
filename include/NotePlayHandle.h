@@ -109,6 +109,14 @@ public:
 	//! Get the current per-note detuning for this note
 	float currentDetuning() const { return m_baseDetuning->value(); }
 
+	//! Set the per-note base detuning (semitones), e.g. for
+	//! pitch humanization. Only safe on master notes (sub-notes
+	//! share their parent's BaseDetuning object).
+	void setBaseDetuning( float value )
+	{
+		if( m_baseDetuning ) { m_baseDetuning->setValue( value ); }
+	}
+
 	/*! Renders one chunk using the attached instrument into the buffer */
 	void play( SampleFrame* buffer ) override;
 

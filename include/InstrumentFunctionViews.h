@@ -35,6 +35,7 @@ namespace lmms
 {
 
 class InstrumentFunctionArpeggio;
+class InstrumentFunctionHumanize;
 class InstrumentFunctionNoteStacking;
 
 namespace gui
@@ -62,6 +63,27 @@ private:
 	ComboBox * m_chordsComboBox;
 	Knob * m_chordRangeKnob;
 	Knob * m_chordDelayKnob;
+
+} ;
+
+
+class InstrumentFunctionHumanizeView : public QWidget, public ModelView
+{
+	Q_OBJECT
+public:
+	InstrumentFunctionHumanizeView( InstrumentFunctionHumanize* hz, QWidget* parent = nullptr );
+	~InstrumentFunctionHumanizeView() override;
+
+
+private:
+	void modelChanged() override;
+
+	InstrumentFunctionHumanize * m_hz;
+
+	GroupBox * m_humanizeGroupBox;
+	Knob * m_timingKnob;
+	Knob * m_volumeKnob;
+	Knob * m_pitchKnob;
 
 } ;
 

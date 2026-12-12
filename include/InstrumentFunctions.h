@@ -43,6 +43,7 @@ namespace gui
 
 class InstrumentFunctionNoteStackingView;
 class InstrumentFunctionArpeggioView;
+class InstrumentFunctionHumanizeView;
 
 }
 
@@ -225,6 +226,35 @@ private:
 
 	friend class InstrumentTrack;
 	friend class gui::InstrumentFunctionArpeggioView;
+
+} ;
+
+
+class InstrumentFunctionHumanize : public Model, public JournallingObject
+{
+	Q_OBJECT
+public:
+	InstrumentFunctionHumanize( Model * _parent );
+	~InstrumentFunctionHumanize() override = default;
+
+	void processNote( NotePlayHandle* n );
+
+	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
+	void loadSettings( const QDomElement & _this ) override;
+
+	inline QString nodeName() const override
+	{
+		return "humanize";
+	}
+
+private:
+	BoolModel m_humanizeEnabledModel;
+	FloatModel m_timingAmountModel; // ms, max deviation
+	FloatModel m_volumeAmountModel; // percent, max deviation
+	FloatModel m_pitchAmountModel; // cents, max deviation
+
+	friend class InstrumentTrack;
+	friend class gui::InstrumentFunctionHumanizeView;
 
 } ;
 

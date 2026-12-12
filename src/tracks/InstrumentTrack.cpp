@@ -69,6 +69,7 @@ InstrumentTrack::InstrumentTrack(TrackContainer* tc) :
 	m_soundShaping(this),
 	m_arpeggio(this),
 	m_noteStacking(this),
+	m_humanize(this),
 	m_piano(this),
 	m_microtuner()
 {
@@ -557,6 +558,10 @@ void InstrumentTrack::playNote( NotePlayHandle* n, SampleFrame* workingBuffer )
 	// These cases are triggered in PlayHandle::doProcessing when the play method is called with a nullptr.
 	// TODO: Find out if we can skip processing at a higher level if the buffer is nullptr.
 
+	// humanize first so stacked/arpeggiated sub-notes inherit
+	// the randomized volume/detuning of the base note
+	m_humanize.processNote( n );
+
 	// arpeggio- and chord-widget has to do its work -> adding sub-notes
 	// for chords/arpeggios
 	m_noteStacking.processNote( n );
@@ -846,6 +851,7 @@ void InstrumentTrack::saveTrackSpecificSettings(QDomDocument& doc, QDomElement& 
 	m_soundShaping.saveState( doc, thisElement );
 	m_noteStacking.saveState( doc, thisElement );
 	m_arpeggio.saveState( doc, thisElement );
+	m_humanize.saveState( doc, thisElement );
 
 	// Save the midi port info if we are not in song saving mode, e.g. in
 	// track cloning mode or if we are in song saving mode and the user
@@ -920,6 +926,10 @@ void InstrumentTrack::loadTrackSpecificSettings( const QDomElement & thisElement
 			else if( m_arpeggio.nodeName() == node.nodeName() )
 			{
 				m_arpeggio.restoreState( node.toElement() );
+			}
+			else if( m_humanize.nodeName() == node.nodeName() )
+			{
+				m_humanize.restoreState( node.toElement() );
 			}
 			else if( m_midiPort.nodeName() == node.nodeName() )
 			{

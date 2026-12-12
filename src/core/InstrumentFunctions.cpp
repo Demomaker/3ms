@@ -566,4 +566,82 @@ void InstrumentFunctionArpeggio::loadSettings( const QDomElement & _this )
 }
 
 
+
+InstrumentFunctionHumanize::InstrumentFunctionHumanize( Model * _parent ) :
+	Model( _parent, tr( "Humanize" ) ),
+	m_humanizeEnabledModel( false, this ),
+	m_timingAmountModel( 0.0f, 0.0f, 100.0f, 1.0f, this, tr( "Timing humanize" ) ),
+	m_volumeAmountModel( 0.0f, 0.0f, 100.0f, 1.0f, this, tr( "Volume humanize" ) ),
+	m_pitchAmountModel( 0.0f, 0.0f, 100.0f, 1.0f, this, tr( "Pitch humanize" ) )
+{
+}
+
+
+
+void InstrumentFunctionHumanize::processNote( NotePlayHandle * _n )
+{
+	if( !m_humanizeEnabledModel.value() || _n->hasParent()
+		|| _n->totalFramesPlayed() != 0 )
+	{
+		return;
+	}
+
+	// Triangular (summed-uniform) distribution in [-1, 1]:
+	// bell-shaped like a Gaussian, cheap on the audio thread.
+	auto gauss = []() {
+		return ( fastRand( 1.f ) + fastRand( 1.f ) + fastRand( 1.f ) )
+			/ 3.f * 2.f - 1.f;
+	};
+
+	// Timing: shift the start offset by up to ±amount, clamped
+	// at the current period start (true look-ahead would need
+	// a track-wide delay; see issue #1165 discussion).
+	const float timingMs = m_timingAmountModel.value();
+	if( timingMs > 0.f )
+	{
+		const f_cnt_t delta = static_cast<f_cnt_t>( std::lround(
+			gauss() * timingMs / 1000.f
+			* Engine::audioEngine()->outputSampleRate() ) );
+		_n->setOffset( std::max<f_cnt_t>( 0, _n->offset() + delta ) );
+	}
+
+	// Pitch: detune by up to ±amount cents (max deviation).
+	const float pitchCents = m_pitchAmountModel.value();
+	if( pitchCents > 0.f )
+	{
+		_n->setBaseDetuning(
+			_n->currentDetuning() + gauss() * pitchCents / 100.f );
+	}
+
+	// Volume: scale by up to ±amount percent.
+	const float volumeAmount = m_volumeAmountModel.value();
+	if( volumeAmount > 0.f )
+	{
+		const float scale = 1.f + gauss() * volumeAmount / 100.f;
+		_n->setVolume( std::clamp(
+			static_cast<int>( _n->getVolume() * scale ), 0, 200 ) );
+	}
+}
+
+
+
+void InstrumentFunctionHumanize::saveSettings( QDomDocument & _doc, QDomElement & _this )
+{
+	m_humanizeEnabledModel.saveSettings( _doc, _this, "humanize-enabled" );
+	m_timingAmountModel.saveSettings( _doc, _this, "timing-amount" );
+	m_volumeAmountModel.saveSettings( _doc, _this, "volume-amount" );
+	m_pitchAmountModel.saveSettings( _doc, _this, "pitch-amount" );
+}
+
+
+
+void InstrumentFunctionHumanize::loadSettings( const QDomElement & _this )
+{
+	m_humanizeEnabledModel.loadSettings( _this, "humanize-enabled" );
+	m_timingAmountModel.loadSettings( _this, "timing-amount" );
+	m_volumeAmountModel.loadSettings( _this, "volume-amount" );
+	m_pitchAmountModel.loadSettings( _this, "pitch-amount" );
+}
+
+
 } // namespace lmms

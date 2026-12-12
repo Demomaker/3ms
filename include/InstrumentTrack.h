@@ -320,6 +320,7 @@ private:
 	InstrumentSoundShaping m_soundShaping;
 	InstrumentFunctionArpeggio m_arpeggio;
 	InstrumentFunctionNoteStacking m_noteStacking;
+	InstrumentFunctionHumanize m_humanize;
 
 	Piano m_piano;
 

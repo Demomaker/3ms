@@ -91,6 +91,52 @@ void InstrumentFunctionNoteStackingView::modelChanged()
 
 
 
+InstrumentFunctionHumanizeView::InstrumentFunctionHumanizeView( InstrumentFunctionHumanize* hz, QWidget* parent ) :
+	QWidget( parent ),
+	ModelView( nullptr, this ),
+	m_hz( hz ),
+	m_humanizeGroupBox( new GroupBox( tr( "HUMANIZE" ) ) ),
+	m_timingKnob(new Knob(KnobType::Bright26, tr("TIMING"), this, Knob::LabelRendering::LegacyFixedFontSize)),
+	m_volumeKnob(new Knob(KnobType::Bright26, tr("VOLUME"), this, Knob::LabelRendering::LegacyFixedFontSize)),
+	m_pitchKnob(new Knob(KnobType::Bright26, tr("PITCH"), this, Knob::LabelRendering::LegacyFixedFontSize))
+{
+	auto topLayout = new QHBoxLayout(this);
+	topLayout->setContentsMargins(0, 0, 0, 0);
+	topLayout->addWidget( m_humanizeGroupBox );
+
+	auto mainLayout = new QHBoxLayout(m_humanizeGroupBox);
+	mainLayout->setContentsMargins( 8, 18, 8, 8 );
+	mainLayout->setSpacing( 16 );
+
+	m_timingKnob->setHintText( tr( "Timing humanize:" ), " " + tr( "ms" ) );
+	m_volumeKnob->setHintText( tr( "Volume humanize:" ), " %" );
+	m_pitchKnob->setHintText( tr( "Pitch humanize:" ), " " + tr( "cents" ) );
+
+	mainLayout->addWidget( m_timingKnob, 0, Qt::AlignHCenter );
+	mainLayout->addWidget( m_volumeKnob, 0, Qt::AlignHCenter );
+	mainLayout->addWidget( m_pitchKnob, 0, Qt::AlignHCenter );
+}
+
+
+
+InstrumentFunctionHumanizeView::~InstrumentFunctionHumanizeView()
+{
+	delete m_humanizeGroupBox;
+}
+
+
+
+void InstrumentFunctionHumanizeView::modelChanged()
+{
+	m_hz = castModel<InstrumentFunctionHumanize>();
+	m_humanizeGroupBox->setModel( &m_hz->m_humanizeEnabledModel );
+	m_timingKnob->setModel( &m_hz->m_timingAmountModel );
+	m_volumeKnob->setModel( &m_hz->m_volumeAmountModel );
+	m_pitchKnob->setModel( &m_hz->m_pitchAmountModel );
+}
+
+
+
 
 
 
