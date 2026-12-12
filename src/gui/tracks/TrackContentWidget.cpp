@@ -472,6 +472,32 @@ bool TrackContentWidget::pasteSelection( TimePos clipPos, const QMimeData * md, 
 	// Fix offset if it sets the left most Clip to a negative position
 	offset = std::max(offset.getTicks(), -leftmostPos.getTicks());
 
+	// Checkpoint every destination track before modifying any
+	// of them: multi-clip paste can span tracks, and undo only
+	// restores checkpointed objects (#4471). The drop target was
+	// already checkpointed above; dedupe to avoid a redundant
+	// no-op undo step.
+	{
+		QSet<Track *> checkpointed{ getTrack() };
+		for( int i = 0; i < clipNodes.length(); ++i )
+		{
+			QDomElement outerClipElement = clipNodes.item( i ).toElement();
+			const int trackIndex = outerClipElement.attributeNode( "trackIndex" ).value().toInt();
+			const int finalTrackIndex = trackIndex + ( currentTrackIndex - initialTrackIndex );
+			if( finalTrackIndex < 0
+				|| finalTrackIndex >= static_cast<int>( tracks.size() ) )
+			{
+				continue;
+			}
+			Track * t = tracks.at( finalTrackIndex );
+			if( !checkpointed.contains( t ) )
+			{
+				t->addJournalCheckPoint();
+				checkpointed.insert( t );
+			}
+		}
+	}
+
 	for( int i = 0; i<clipNodes.length(); i++ )
 	{
 		QDomElement outerClipElement = clipNodes.item( i ).toElement();
