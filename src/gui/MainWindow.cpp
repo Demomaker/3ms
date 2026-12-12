@@ -1042,6 +1042,30 @@ void MainWindow::connectWorkspaceTabBar()
 
 void MainWindow::setTabbedLayout( bool tabbed )
 {
+	const bool wasTabbed = m_workspace->viewMode() == QMdiArea::TabbedView;
+
+	// Snapshot the outgoing layout's open-window set before
+	// switching: tabbed = tabs currently in the tray (area
+	// members, in tab order); sub-window = windows currently
+	// visible. Each layout then restores its own set on entry,
+	// independent of what was opened/closed in the other layout.
+	if( wasTabbed && !tabbed )
+	{
+		syncTabOrder();
+		m_tabbedOpenSet = m_tabOrder;
+	}
+	else if( !wasTabbed && tabbed && !m_workspace->subWindowList().isEmpty() )
+	{
+		m_subwindowOpenSet.clear();
+		for( auto * sub : m_workspace->subWindowList() )
+		{
+			if( sub->isVisible() )
+			{
+				m_subwindowOpenSet.append( sub );
+			}
+		}
+	}
+
 	m_workspace->setViewMode( tabbed
 		? QMdiArea::TabbedView : QMdiArea::SubWindowView );
 	m_workspace->setTabsClosable( tabbed );
@@ -1054,26 +1078,58 @@ void MainWindow::setTabbedLayout( bool tabbed )
 	{
 		// Qt disables the tabs of hidden subwindows in tabbed mode, so
 		// editors hidden in sub-window mode (or by saved visibility)
-		// would have dead tabs. Show everything (the area only displays
-		// the active page), then restore the previously active one.
+		// would have dead tabs. Show this layout's saved set (all
+		// editors on first entry; the area only displays the active
+		// page), take everything else out of the tray, then restore
+		// the previously active one.
 		// Also lift maximum-size caps (e.g. MicrotunerConfig's
 		// 500x700) so pages can actually fill the workspace; the
 		// originals are restored when leaving tabbed mode.
 		auto * previouslyActive = m_workspace->activeSubWindow();
+		const bool haveSavedSet = !m_tabbedOpenSet.isEmpty();
 		for( auto * genericWin : m_workspace->subWindowList() )
 		{
 			if( auto * win = qobject_cast<SubWindow *>( genericWin ) )
 			{
-				if( !win->isDetached() )
+				if( win->isDetached() )
+				{
+					continue;
+				}
+				if( haveSavedSet && !m_tabbedOpenSet.contains( win ) )
+				{
+					m_workspace->removeSubWindow( win );
+					if( win->widget() )
+					{
+						win->widget()->hide();
+					}
+					win->hide();
+					continue;
+				}
+				liftSubWindowConstraints( win );
+				win->show();
+			}
+		}
+		if( haveSavedSet )
+		{
+			// Re-add saved members currently outside the area
+			for( auto * win : m_tabbedOpenSet )
+			{
+				if( win && !win->mdiArea() && !qobject_cast<SubWindow *>( win )->isDetached() )
 				{
 					liftSubWindowConstraints( win );
-					win->show();
+					m_workspace->addSubWindow( win );
+					win->hide();
 				}
 			}
 		}
-		if( previouslyActive )
+		syncTabOrder();
+		if( previouslyActive && m_workspace->subWindowList().contains( previouslyActive ) )
 		{
 			m_workspace->setActiveSubWindow( previouslyActive );
+		}
+		else if( auto * first = m_workspace->activeSubWindow() )
+		{
+			m_workspace->setActiveSubWindow( first );
 		}
 	}
 	else
@@ -1088,6 +1144,46 @@ void MainWindow::setTabbedLayout( bool tabbed )
 			it.key()->setSizePolicy( it.value() );
 		}
 		m_savedSizePolicies.clear();
+
+		// Restore this layout's own visible set (re-adding
+		// windows removed from the area by a tab X while tabbed)
+		if( !m_subwindowOpenSet.isEmpty() )
+		{
+			for( auto * genericWin : m_workspace->subWindowList() )
+			{
+				if( auto * win = qobject_cast<SubWindow *>( genericWin ) )
+				{
+					if( win->isDetached() )
+					{
+						continue;
+					}
+					if( m_subwindowOpenSet.contains( win ) )
+					{
+						win->show();
+						if( win->widget() )
+						{
+							win->widget()->show();
+						}
+					}
+					else
+					{
+						win->hide();
+					}
+				}
+			}
+			for( auto * win : m_subwindowOpenSet )
+			{
+				if( win && !win->mdiArea() && !qobject_cast<SubWindow *>( win )->isDetached() )
+				{
+					m_workspace->addSubWindow( win );
+					win->show();
+					if( win->widget() )
+					{
+						win->widget()->show();
+					}
+				}
+			}
+		}
 	}
 
 	ConfigManager::inst()->setValue( "ui", "workspacemode",

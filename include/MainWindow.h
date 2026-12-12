@@ -300,6 +300,11 @@ private:
 	//! Tab-bar order of subwindows (user-reorderable by dragging
 	//! tabs; kept in sync with the workspace's subwindow list)
 	QList<QMdiSubWindow *> m_tabOrder;
+	//! Open-window sets remembered per workspace layout: switching
+	//! layouts restores each layout's own set (tabs present in
+	//! tabbed mode vs windows visible in sub-window mode)
+	QList<QMdiSubWindow *> m_tabbedOpenSet;
+	QList<QMdiSubWindow *> m_subwindowOpenSet;
 	// Original maximum sizes/sizes policies of subwindow contents,
 	// saved while tabbed mode lifts them so pages can fill the workspace
 	QMap<QWidget *, QSize> m_savedMaxSizes;
