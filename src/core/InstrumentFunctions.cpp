@@ -209,7 +209,8 @@ InstrumentFunctionNoteStacking::InstrumentFunctionNoteStacking( Model * _parent 
 	Model( _parent, tr( "Chords" ) ),
 	m_chordsEnabledModel( false, this ),
 	m_chordsModel( this, tr( "Chord type" ) ),
-	m_chordRangeModel( 1.0f, 1.0f, 9.0f, 1.0f, this, tr( "Chord range" ) )
+	m_chordRangeModel( 1.0f, 1.0f, 9.0f, 1.0f, this, tr( "Chord range" ) ),
+	m_chordDelayModel( 0.0f, 0.0f, 100.0f, 1.0f, this, tr( "Chord delay" ) )
 {
 	const ChordTable & chord_table = ChordTable::getInstance();
 
@@ -241,6 +242,14 @@ void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 		// then insert sub-notes for chord
 		const int selected_chord = m_chordsModel.value();
 
+		// Optional per-note stagger ("Chord delay", #2380):
+		// each successive chord tone starts later by this many
+		// milliseconds, like a quickly rolled chord.
+		const f_cnt_t delayFrames = static_cast<f_cnt_t>(
+			m_chordDelayModel.value() / 1000.0f
+			* Engine::audioEngine()->outputSampleRate() );
+		int toneIndex = 0;
+
 		for( int octave_cnt = 0; octave_cnt < m_chordRangeModel.value(); ++octave_cnt )
 		{
 			const int sub_note_key_base = base_note_key + octave_cnt * KeysPerOctave;
@@ -259,12 +268,14 @@ void InstrumentFunctionNoteStacking::processNote( NotePlayHandle * _n )
 				// create copy of base-note
 				Note note_copy( _n->length(), 0, sub_note_key, _n->getVolume(), _n->getPanning(), _n->detuning() );
 
-				// create sub-note-play-handle, only note is
-				// different
+				// create sub-note-play-handle, only note (and
+				// its staggered start offset) is different
 				Engine::audioEngine()->addPlayHandle(
-						NotePlayHandleManager::acquire( _n->instrumentTrack(), _n->offset(), _n->frames(), note_copy,
+						NotePlayHandleManager::acquire( _n->instrumentTrack(),
+									_n->offset() + toneIndex * delayFrames, _n->frames(), note_copy,
 									_n, -1, NotePlayHandle::Origin::NoteStacking )
 						);
+				++toneIndex;
 			}
 		}
 	}
@@ -278,6 +289,7 @@ void InstrumentFunctionNoteStacking::saveSettings( QDomDocument & _doc, QDomElem
 	m_chordsEnabledModel.saveSettings( _doc, _this, "chord-enabled" );
 	m_chordsModel.saveSettings( _doc, _this, "chord" );
 	m_chordRangeModel.saveSettings( _doc, _this, "chordrange" );
+	m_chordDelayModel.saveSettings( _doc, _this, "chorddelay" );
 }
 
 
@@ -288,6 +300,7 @@ void InstrumentFunctionNoteStacking::loadSettings( const QDomElement & _this )
 	m_chordsEnabledModel.loadSettings( _this, "chord-enabled" );
 	m_chordsModel.loadSettings( _this, "chord" );
 	m_chordRangeModel.loadSettings( _this, "chordrange" );
+	m_chordDelayModel.loadSettings( _this, "chorddelay" );
 }
 
 

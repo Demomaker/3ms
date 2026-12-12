@@ -164,6 +164,7 @@ private:
 	BoolModel m_chordsEnabledModel;
 	ComboBoxModel m_chordsModel;
 	FloatModel m_chordRangeModel;
+	FloatModel m_chordDelayModel;
 
 
 	friend class gui::InstrumentFunctionNoteStackingView;

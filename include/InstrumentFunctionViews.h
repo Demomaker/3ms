@@ -61,6 +61,7 @@ private:
 	GroupBox * m_chordsGroupBox;
 	ComboBox * m_chordsComboBox;
 	Knob * m_chordRangeKnob;
+	Knob * m_chordDelayKnob;
 
 } ;
 
