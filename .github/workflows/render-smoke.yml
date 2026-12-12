@@ -1,6 +1,6 @@
 ---
-# Nightly headless render smoke test: builds LMMS, renders a bundled demo
-# project with `lmms --render`, and verifies the WAV is non-silent. This
+# Nightly headless render smoke test: builds 3MS, renders a bundled demo
+# project with `3ms --render`, and verifies the WAV is non-silent. This
 # exercises project loading/upgrading and the render path end to end.
 name: render-smoke
 'on':

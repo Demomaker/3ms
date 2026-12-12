@@ -1,0 +1,4 @@
+?package(3ms):needs="X11" section="Apps/Sound" \
+  title="3MS" hints="Audio" command="/usr/bin/3ms" \
+  longtitle="3MS" \
+  icon="/usr/share/icons/hicolor/scalable/apps/3ms.svg"

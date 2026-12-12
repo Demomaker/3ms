@@ -1,20 +1,19 @@
-# Contributing to LMMS
+# Contributing to 3MS
 
-Thanks for helping improve LMMS. This document covers setup, building,
+Thanks for helping improve 3MS. This document covers setup, building,
 testing, and the conventions used in this repository.
 
 Before starting a new big feature, please always file an issue describing the
-idea (see `README.md`) or ask in a tech channel on Discord
-(<https://lmms.io/chat/>) and wait for feedback before implementing it.
+idea (see `README.md`) and wait for feedback before implementing it.
 
 ## Getting the source
 
-LMMS uses git submodules (plugins and 3rd-party code under `src/3rdparty/`),
+3MS uses git submodules (plugins and 3rd-party code under `src/3rdparty/`),
 so clone recursively:
 
 ```sh
-git clone --recursive https://github.com/LMMS/lmms.git
-cd lmms
+git clone --recursive https://github.com/Demomaker/3ms.git
+cd 3ms
 ```
 
 If you already cloned without submodules, run
@@ -23,8 +22,7 @@ If you already cloned without submodules, run
 ## Dependencies and building
 
 Platform-specific dependency lists and detailed build instructions are in
-`doc/wiki/Compiling.md` (the wiki submodule) and `INSTALL.txt`; the online
-manual is at <https://github.com/LMMS/lmms/wiki/Compiling>.
+`doc/wiki/Compiling.md` (the wiki submodule) and `INSTALL.txt`.
 
 Build out-of-tree:
 
@@ -102,7 +100,7 @@ bugs, distinct from parser memory errors. CI runs both targets nightly
 - Qt messages are mirrored to stderr and appended to `3ms.log` in the
   working directory (by default `~/Documents/3ms/3ms.log`), rotated to
   `3ms.log.1` at 5 MiB.
-- `lmms --diagnostics diagnostics.txt` writes versions, platform info,
+- `3ms --diagnostics diagnostics.txt` writes versions, platform info,
   paths, and a few settings to a text file and exits — attach it to bug
   reports instead of pasting logs by hand. Review it before sharing: it
   contains local paths.

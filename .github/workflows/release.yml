@@ -250,7 +250,7 @@ jobs:
             gh release edit "$TAG" --draft=true
           else
             gh release create "$TAG" ./* --draft \
-              --title "LMMS $TAG" --generate-notes "${args[@]}"
+              --title "3MS $TAG" --generate-notes "${args[@]}"
           fi
           gh release view "$TAG" --json url,isDraft,name \
             --template 'Draft release: {{.url}} (draft={{.isDraft}})'

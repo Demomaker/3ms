@@ -9,11 +9,13 @@ apt-get, dnf, pacman, etc).
 
 Online documentation:
 
-   https://github.com/LMMS/lmms/wiki/
+   The bundled wiki in doc/wiki/ (see below). 3MS is based on the
+   LMMS codebase; the upstream project's wiki remains a useful
+   reference for shared topics: https://github.com/LMMS/lmms/wiki/
 
-Live online chat via Discord (similar to IRC):
+Questions and bug reports:
 
-   https://lmms.io/chat, Channel #programming
+   https://github.com/Demomaker/3ms/issues
 
 Basic build steps:
 
@@ -33,7 +35,7 @@ If you want to use custom compiler flags simply set the environment variables
 CFLAGS and CXXFLAGS.
 
 After running cmake (the 3rd command above) you can see a summary of things
-that are going to be built into LMMS or built as plugins. Install the
+that are going to be built into 3MS or built as plugins. Install the
 according libraries and development files if a certain feature is not enabled.
 Then remove CMakeCache.txt and run cmake again.
 

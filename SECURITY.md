@@ -4,15 +4,13 @@
 
 Please do not report security vulnerabilities in a public GitHub issue.
 
-Report them through one of these private channels:
+Report them through GitHub private vulnerability reporting:
 
-- GitHub private vulnerability reporting:
-  <https://github.com/LMMS/lmms/security/advisories/new>
-- Email: `lmms-devel@lists.sourceforge.net` (subject prefix: `[security]`)
+- <https://github.com/Demomaker/3ms/security/advisories/new>
 
 Please include as much of the following as you can:
 
-- LMMS version or commit (see Help → About), operating system, and architecture
+- 3MS version or commit (see Help → About), operating system, and architecture
 - A minimized project or import file (`.mmp`, `.mmpz`, MIDI, SoundFont, sample, …)
   that triggers the issue, if applicable
 - Steps to reproduce, and the observed impact
@@ -50,4 +48,4 @@ Out of scope:
 - Malicious plugin binaries or samples the user deliberately installed or
   loaded — plugins are native code and run with the user's privileges by design
 - Issues that require local code execution, write access to the installation,
-  or running as root (LMMS refuses to run as root by default)
+  or running as root (3MS refuses to run as root by default)

@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to LMMS are documented in this file.
+All notable changes to 3MS are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Versions prior to this changelog were documented in the GitHub release notes
-(<https://github.com/LMMS/lmms/releases>).
+(<https://github.com/Demomaker/3ms/releases>).
 
 ## [Unreleased]
 
@@ -39,9 +39,9 @@ Versions prior to this changelog were documented in the GitHub release notes
   (`buildtools/generate-sbom.py`), built and uploaded by the supply-chain
   workflow.
 - Nightly headless render smoke test (`tests/scripted/render-smoke`) that
-  renders a bundled demo project with `lmms --render` and verifies the
+  renders a bundled demo project with `3ms --render` and verifies the
   output WAV is not silent.
-- Persistent log file (`lmms.log` in the working directory, rotated at
+- Persistent log file (`3ms.log` in the working directory, rotated at
   5 MiB) on all platforms; Qt messages are mirrored to stderr and the log.
 - `--diagnostics <file>` command-line option that writes version, platform,
   path, and selected setting information for bug reports, then exits.
@@ -76,4 +76,4 @@ Versions prior to this changelog were documented in the GitHub release notes
   `GPG_PRIVATE_KEY`/`GPG_PASSPHRASE` secrets are set), and opens a draft
   GitHub release for review. There are no macOS/Windows release builds.
 
-[Unreleased]: https://github.com/LMMS/lmms/compare/HEAD...main
+[Unreleased]: https://github.com/Demomaker/3ms/compare/HEAD...main
