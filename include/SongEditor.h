@@ -26,16 +26,21 @@
 #ifndef LMMS_GUI_SONG_EDITOR_H
 #define LMMS_GUI_SONG_EDITOR_H
 
+#include <QPointer>
+
 #include "Editor.h"
 #include "TrackContainerView.h"
 
 class QLabel;
+class QMenu;
 class QScrollBar;
+class QToolButton;
 
 namespace lmms
 {
 
 class IntModel;
+class SampleTrack;
 class Song;
 class ComboBoxModel;
 
@@ -207,10 +212,20 @@ protected slots:
 	void adjustUiAfterProjectLoad();
 
 	//! @brief Make sure a record-armed SampleClip exists for the
-	//! next recording: reuse an already armed clip, otherwise
-	//! create one at the current playhead bar on the first
-	//! sample track (creating the track if needed).
+	//! next recording on the chosen target track (record-target
+	//! chooser): with an explicit target, use/create a clip there
+	//! and disarm other tracks; otherwise reuse an already armed
+	//! clip, else create one at the current playhead bar on the
+	//! first sample track (creating the track if needed).
 	void ensureRecordClip();
+
+	//! @brief Refresh the record-target button label from the
+	//! current explicit target (or "Auto" when none is chosen).
+	void updateRecordTargetButton();
+
+	//! @brief Rebuild the record-target menu entries from the
+	//! song's current sample tracks (called when it is shown).
+	void rebuildRecordTargetMenu();
 
 	void updateSnapLabel();
 
@@ -236,6 +251,16 @@ private:
 
 	QAction* m_insertBarAction;
 	QAction* m_removeBarAction;
+
+	//! Explicitly chosen recording target track; null means
+	//! automatic (armed clip, else first sample track).
+	QPointer<SampleTrack> m_recordTargetTrack;
+	QToolButton * m_recordTargetButton = nullptr;
+	QMenu * m_recordTargetMenu = nullptr;
+
+	//! @brief Set (or clear, with nullptr) the explicit recording
+	//! target and refresh the chooser button label.
+	void setRecordTarget( SampleTrack * track );
 };
 
 } // namespace gui

@@ -37,6 +37,7 @@
 #include <QScrollBar>
 #include <QSlider>
 #include <QTimer>
+#include <QToolButton>
 #include <QTimeLine>
 
 #include <algorithm>
@@ -983,6 +984,27 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	m_recordAccompanyAction->setToolTip(tr("Record samples from Audio-device while playing song or pattern track"));
 	m_stopAction->setToolTip(tr( "Stop song (Space)" ));
 
+	// Recording-target chooser, inserted just before the stop
+	// button: pick which sample track the next recording (mic /
+	// audio input) lands on. The menu is rebuilt on show so it
+	// always lists the song's current sample tracks.
+	if( Engine::audioEngine()->audioDev()->supportsCapture() )
+	{
+		m_recordTargetButton = new QToolButton( m_toolBar );
+		m_recordTargetButton->setObjectName(
+			QStringLiteral( "recordTargetButton" ) );
+		m_recordTargetButton->setPopupMode( QToolButton::InstantPopup );
+		m_recordTargetButton->setToolTip( tr(
+			"Track to record audio input (e.g. microphone) on. "
+			"Automatic uses an armed clip, else the first sample track." ) );
+		m_recordTargetMenu = new QMenu( m_recordTargetButton );
+		m_recordTargetButton->setMenu( m_recordTargetMenu );
+		connect( m_recordTargetMenu, &QMenu::aboutToShow, this,
+			&SongEditorWindow::rebuildRecordTargetMenu );
+		updateRecordTargetButton();
+		m_toolBar->insertWidget( m_stopAction, m_recordTargetButton );
+	}
+
 
 	// Track actions
 	DropToolBar *trackActionsToolBar = addDropToolBarToTop(tr("Track actions"));
@@ -1287,64 +1309,289 @@ void SongEditorWindow::play()
 }
 
 
+void SongEditorWindow::updateRecordTargetButton()
+{
+	if( !m_recordTargetButton )
+	{
+		return;
+	}
+
+	// Drop a target that no longer belongs to the song (deleted
+	// track, or a leftover from a previous project).
+	bool valid = false;
+	if( m_recordTargetTrack )
+	{
+		for( auto * track : m_editor->m_song->tracks() )
+		{
+			if( track == m_recordTargetTrack )
+			{
+				valid = true;
+				break;
+			}
+		}
+	}
+	if( m_recordTargetTrack && !valid )
+	{
+		m_recordTargetTrack = nullptr;
+	}
+
+	if( valid )
+	{
+		const QString name = m_recordTargetTrack->name().isEmpty()
+			? tr( "Sample track" ) : m_recordTargetTrack->name();
+		m_recordTargetButton->setText( tr( "Rec: %1" ).arg( name ) );
+	}
+	else
+	{
+		m_recordTargetButton->setText( tr( "Rec: Auto" ) );
+	}
+}
+
+
+
+void SongEditorWindow::setRecordTarget( SampleTrack * track )
+{
+	m_recordTargetTrack = track;
+	if( track )
+	{
+		// Keep the button label following renames, and refresh
+		// when the track goes away.
+		connect( track, SIGNAL( dataChanged() ), this,
+			SLOT( updateRecordTargetButton() ), Qt::UniqueConnection );
+		connect( track, &QObject::destroyed, this,
+			&SongEditorWindow::updateRecordTargetButton,
+			Qt::UniqueConnection );
+	}
+	updateRecordTargetButton();
+}
+
+
+
+void SongEditorWindow::rebuildRecordTargetMenu()
+{
+	if( !m_recordTargetMenu )
+	{
+		return;
+	}
+	m_recordTargetMenu->clear();
+
+	auto * song = m_editor->m_song;
+	std::vector<SampleTrack *> sampleTracks;
+	for( auto * track : song->tracks() )
+	{
+		if( auto * sampleTrack = dynamic_cast<SampleTrack *>( track ) )
+		{
+			sampleTracks.push_back( sampleTrack );
+		}
+	}
+
+	auto * autoAction = m_recordTargetMenu->addAction(
+		tr( "Automatic (armed clip / first sample track)" ) );
+	autoAction->setCheckable( true );
+	autoAction->setChecked( !m_recordTargetTrack );
+	connect( autoAction, &QAction::triggered, this,
+		[this]() { setRecordTarget( nullptr ); } );
+
+	if( !sampleTracks.empty() )
+	{
+		m_recordTargetMenu->addSeparator();
+	}
+	for( auto * sampleTrack : sampleTracks )
+	{
+		const QString label = sampleTrack->name().isEmpty()
+			? tr( "Sample track" ) : sampleTrack->name();
+		auto * action = m_recordTargetMenu->addAction( label );
+		action->setCheckable( true );
+		action->setChecked( m_recordTargetTrack == sampleTrack );
+		const QPointer<SampleTrack> target = sampleTrack;
+		connect( action, &QAction::triggered, this,
+			[this, target]() {
+				if( target )
+				{
+					setRecordTarget( target.data() );
+				}
+			} );
+	}
+
+	m_recordTargetMenu->addSeparator();
+	auto * newAction = m_recordTargetMenu->addAction(
+		embed::getIconPixmap( "add_sample_track" ),
+		tr( "New sample track" ) );
+	connect( newAction, &QAction::triggered, this,
+		[this, sampleTracks]() {
+			m_addSampleTrackAction->trigger();
+			for( auto * track : m_editor->m_song->tracks() )
+			{
+				auto * sampleTrack =
+					dynamic_cast<SampleTrack *>( track );
+				if( sampleTrack
+					&& std::find( sampleTracks.begin(),
+							sampleTracks.end(), sampleTrack )
+						== sampleTracks.end() )
+				{
+					setRecordTarget( sampleTrack );
+					break;
+				}
+			}
+		} );
+}
+
+
+
 void SongEditorWindow::ensureRecordClip()
 {
 	auto * song = m_editor->m_song;
 
-	auto findSampleTrack = [song]() {
+	const auto collectSampleTracks = [song]() {
+		std::vector<SampleTrack *> result;
 		for( auto * track : song->tracks() )
 		{
-			if( auto * sampleTrack = dynamic_cast<SampleTrack *>( track ) )
+			if( auto * sampleTrack =
+					dynamic_cast<SampleTrack *>( track ) )
 			{
-				return sampleTrack;
+				result.push_back( sampleTrack );
 			}
 		}
-		return static_cast<SampleTrack *>( nullptr );
+		return result;
 	};
+	const std::vector<SampleTrack *> sampleTracks = collectSampleTracks();
 
-	// Respect an already armed clip (right-click a sample clip
-	// in the timeline and choose Record to arm one manually)
-	for( auto * track : song->tracks() )
-	{
-		auto * sampleTrack = dynamic_cast<SampleTrack *>( track );
-		if( !sampleTrack )
+	auto armedClipOn = []( SampleTrack * track ) -> SampleClip * {
+		for( auto * clip : track->getClips() )
 		{
-			continue;
-		}
-		for( auto * clip : sampleTrack->getClips() )
-		{
-			if( auto * sampleClip = dynamic_cast<SampleClip *>( clip ) )
+			if( auto * sampleClip =
+					dynamic_cast<SampleClip *>( clip ) )
 			{
 				if( sampleClip->isRecord() )
 				{
-					return;
+					return sampleClip;
 				}
 			}
 		}
+		return nullptr;
+	};
+
+	// Arm @p clip for capture, fixing the states that silently
+	// swallow recordings: a muted clip never spawns a record
+	// handle (SampleTrack::play gates on it), and a zero-length
+	// clip never plays.
+	const auto armClip = []( SampleClip * clip ) {
+		clip->setMuted( false );
+		if( static_cast<int>( clip->length() ) == 0 )
+		{
+			clip->changeLength( TimePos( 16, 0 ) );
+		}
+	};
+
+	// Validate the explicitly chosen target (if any).
+	SampleTrack * target = nullptr;
+	if( m_recordTargetTrack )
+	{
+		for( auto * sampleTrack : sampleTracks )
+		{
+			if( sampleTrack == m_recordTargetTrack )
+			{
+				target = sampleTrack;
+				break;
+			}
+		}
+		if( !target )
+		{
+			m_recordTargetTrack = nullptr;
+			updateRecordTargetButton();
+		}
 	}
 
-	auto * target = findSampleTrack();
-	if( !target )
+	if( target )
 	{
-		// Private slot upstream; go through the toolbar action
-		m_addSampleTrackAction->trigger();
-		target = findSampleTrack();
+		// Explicit choice wins: disarm clips on every other
+		// sample track so only the chosen track captures (two
+		// armed clips would otherwise record the same input
+		// into both), and keep just the first armed clip on
+		// the target itself.
+		for( auto * sampleTrack : sampleTracks )
+		{
+			if( sampleTrack == target )
+			{
+				continue;
+			}
+			for( auto * clip : sampleTrack->getClips() )
+			{
+				if( auto * sampleClip =
+						dynamic_cast<SampleClip *>( clip ) )
+				{
+					if( sampleClip->isRecord() )
+					{
+						sampleClip->setRecord( false );
+					}
+				}
+			}
+		}
+
+		bool keptArmed = false;
+		for( auto * clip : target->getClips() )
+		{
+			auto * sampleClip = dynamic_cast<SampleClip *>( clip );
+			if( sampleClip && sampleClip->isRecord() )
+			{
+				if( keptArmed )
+				{
+					sampleClip->setRecord( false );
+				}
+				else
+				{
+					keptArmed = true;
+					armClip( sampleClip );
+				}
+			}
+		}
+		if( keptArmed )
+		{
+			return;
+		}
 	}
-	if( !target )
+	else
 	{
-		return;
+		// Respect an already armed clip (right-click a sample
+		// clip in the timeline and choose Record to arm one
+		// manually)
+		for( auto * sampleTrack : sampleTracks )
+		{
+			if( auto * armed = armedClipOn( sampleTrack ) )
+			{
+				armClip( armed );
+				return;
+			}
+		}
+
+		target = sampleTracks.empty() ? nullptr : sampleTracks.front();
+		if( !target )
+		{
+			// Private slot upstream; go through the toolbar action
+			m_addSampleTrackAction->trigger();
+			const auto created = collectSampleTracks();
+			target = created.empty() ? nullptr : created.front();
+		}
+		if( !target )
+		{
+			return;
+		}
 	}
 
 	// New clip at the start of the current bar; playback (and
 	// therefore recording) starts from the playhead, and the
 	// clip can be dragged anywhere in the timeline afterwards.
 	// Clips start with length 0 (invisible and never played), so
-	// give it an initial 4 bars; recording extends it on stop.
+	// give it an initial 16 bars: playback then keeps running
+	// (and capturing) well past a few bars, instead of the song
+	// ending at a short clip boundary mid-take. Recording
+	// extends the clip on stop if the take runs longer.
 	const TimePos pos( m_editor->currentPosition().getBar(), 0 );
 	if( auto * clip = dynamic_cast<SampleClip *>( target->createClip( pos ) ) )
 	{
 		clip->setRecord( true );
-		clip->changeLength( TimePos( 4, 0 ) );
+		clip->setMuted( false );
+		clip->changeLength( TimePos( 16, 0 ) );
 	}
 }
 
@@ -1400,6 +1647,9 @@ void SongEditorWindow::lostFocus()
 
 void SongEditorWindow::adjustUiAfterProjectLoad()
 {
+	// A target chosen in the previous project does not carry over
+	setRecordTarget( nullptr );
+
 	// make sure to bring us to front as the song editor is the central
 	// widget in a song and when just opening a song in order to listen to
 	// it, it's very annoying to manually bring up the song editor each time
