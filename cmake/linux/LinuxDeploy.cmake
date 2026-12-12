@@ -149,7 +149,14 @@ file(RENAME "${APP}/${app}.png" "${APP}/.DirIcon")
 file(COPY "${APP}/usr/share/icons/hicolor/256x256/apps/${app}.png" DESTINATION "${APP}")
 
 # Inform linuxdeploy-plugin-qt about wayland plugin
-set(ENV{EXTRA_PLATFORM_PLUGINS} "libqwayland-generic.so")
+# (libqwayland-generic.so only exists in newer Qt versions;
+# requesting it on e.g. Ubuntu 22.04's Qt 6.2 fails deployment)
+execute_process(COMMAND "${CPACK_QMAKE_EXECUTABLE}" -query QT_INSTALL_PLUGINS
+	OUTPUT_VARIABLE _qt_plugins_dir
+	OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(EXISTS "${_qt_plugins_dir}/platforms/libqwayland-generic.so")
+	set(ENV{EXTRA_PLATFORM_PLUGINS} "libqwayland-generic.so")
+endif()
 set(ENV{EXTRA_QT_MODULES} "waylandcompositor")
 
 # Call linuxdeploy

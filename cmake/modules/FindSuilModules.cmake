@@ -30,6 +30,16 @@ if(Suil_FOUND)
 			set(Suil_MODULES_PREFIX "${_modules_prefix}")
 			file(GLOB Suil_MODULES "${_modules_dir}/*.${_lib_ext}")
 			list(SORT Suil_MODULES)
+			# Only ship wrappers for the Qt major being built.
+			# Distros whose suil predates Qt6 (e.g. Ubuntu 22.04)
+			# ship only qt5 modules, which are useless to a Qt6
+			# binary and make linuxdeploy fail resolving their
+			# libQt5 dependencies during AppImage packaging.
+			if(QT_VERSION_MAJOR EQUAL 6)
+				list(FILTER Suil_MODULES EXCLUDE REGEX "qt5")
+			elseif(QT_VERSION_MAJOR EQUAL 5)
+				list(FILTER Suil_MODULES EXCLUDE REGEX "qt6")
+			endif()
 		endif()
 	endif()
 endif()
