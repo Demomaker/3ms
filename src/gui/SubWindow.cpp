@@ -141,7 +141,13 @@ void SubWindow::paintEvent( QPaintEvent * )
 	//Border
 	p.fillRect(0, m_titleBarHeight, width(), height() - m_titleBarHeight, borderColor());
 	//Main window body below the titlebar
-	p.fillRect(1, m_titleBarHeight, width() - 2, height() - m_titleBarHeight - 1, m_backgroundColor);
+	//With a workspace background image configured, leave the body
+	//transparent so it shows through the editor layers (which
+	//are dimmed translucent fills in that mode).
+	if( ConfigManager::inst()->backgroundPicFile().isEmpty() )
+	{
+		p.fillRect(1, m_titleBarHeight, width() - 2, height() - m_titleBarHeight - 1, m_backgroundColor);
+	}
 
 	// window icon
 	if( widget() )

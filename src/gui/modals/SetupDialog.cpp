@@ -264,27 +264,34 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 	addCheckBox(tr("Show warning when deleting a mixer channel that is in use"), guiGroupBox, guiGroupLayout,
 		m_mixerChannelDeletionWarning,	SLOT(toggleMixerChannelDeletionWarning(bool)), false);
 
+	// Editor-layer opacity over the workspace background artwork
+	// (Paths tab): lower = background image shows through more.
 	{
-		auto * bgRow = new QWidget{guiGroupBox};
-		auto * bgLayout = new QHBoxLayout{bgRow};
-		bgLayout->setContentsMargins(0, 0, 0, 0);
-		m_backgroundPicEdit = new QLineEdit{guiGroupBox};
-		m_backgroundPicEdit->setPlaceholderText(tr("None (plain background)"));
-		m_backgroundPicEdit->setText(ConfigManager::inst()->backgroundPicFile());
-		auto * bgBrowse = new QPushButton{tr("Browse..."), guiGroupBox};
-		connect(bgBrowse, &QPushButton::clicked, this, [this]() {
-			const QString file = QFileDialog::getOpenFileName(this,
-				tr("Select background image"), QDir::homePath(),
-				tr("Images (*.png *.jpg *.jpeg *.bmp *.svg)"));
-			if( !file.isEmpty() )
-			{
-				m_backgroundPicEdit->setText(file);
-			}
-		});
-		bgLayout->addWidget(m_backgroundPicEdit);
-		bgLayout->addWidget(bgBrowse);
-		guiGroupLayout->addWidget(new QLabel{tr("Workspace background image"), guiGroupBox});
-		guiGroupLayout->addWidget(bgRow);
+		auto addAlphaSlider = [guiGroupBox, guiGroupLayout, this](
+				const QString & label, const char * cfgKey ) {
+			auto * row = new QWidget{guiGroupBox};
+			auto * layout = new QHBoxLayout{row};
+			layout->setContentsMargins(0, 0, 0, 0);
+			layout->addWidget(new QLabel{label, guiGroupBox});
+			auto * slider = new QSlider{Qt::Horizontal, guiGroupBox};
+			slider->setRange(0, 255);
+			slider->setValue(ConfigManager::inst()->value("ui", cfgKey, "110").toInt());
+			layout->addWidget(slider, 1);
+			auto * value = new QLabel{guiGroupBox};
+			value->setFixedWidth(48);
+			value->setText(QString::number(slider->value()));
+			layout->addWidget(value);
+			connect(slider, &QSlider::valueChanged, value,
+				[value](int v) { value->setText(QString::number(v)); });
+			guiGroupLayout->addWidget(row);
+			return slider;
+		};
+		m_bgAlphaTracks = addAlphaSlider(
+			tr("Track layers opacity"), "bgalpha_tracks");
+		m_bgAlphaPiano = addAlphaSlider(
+			tr("Piano-Roll layer opacity"), "bgalpha_piano");
+		m_bgAlphaAutomation = addAlphaSlider(
+			tr("Automation layer opacity"), "bgalpha_automation");
 	}
 
 	m_detachBehaviorComboBox = new QComboBox{guiGroupBox};
@@ -1032,13 +1039,24 @@ void SetupDialog::accept()
 					QString::number(m_sideBarOnRight));
 	ConfigManager::inst()->setValue("ui", "sidebarvisible",
 					QString::number(m_sideBarVisible));
-	if( m_backgroundPicEdit )
+	if( m_bgAlphaTracks )
 	{
-		ConfigManager::inst()->setBackgroundPicFile( m_backgroundPicEdit->text() );
-		if( auto * mw = getGUI()->mainWindow() )
-		{
-			mw->applyWorkspaceBackground();
-		}
+		ConfigManager::inst()->setValue( "ui", "bgalpha_tracks",
+			QString::number( m_bgAlphaTracks->value() ) );
+	}
+	if( m_bgAlphaPiano )
+	{
+		ConfigManager::inst()->setValue( "ui", "bgalpha_piano",
+			QString::number( m_bgAlphaPiano->value() ) );
+	}
+	if( m_bgAlphaAutomation )
+	{
+		ConfigManager::inst()->setValue( "ui", "bgalpha_automation",
+			QString::number( m_bgAlphaAutomation->value() ) );
+	}
+	if( auto * mw = getGUI()->mainWindow() )
+	{
+		mw->refreshSubWindowBackgrounds();
 	}
 	ConfigManager::inst()->setValue("ui", "letpreviewsfinish",
 					QString::number(m_letPreviewsFinish));
@@ -1099,6 +1117,10 @@ void SetupDialog::accept()
 	ConfigManager::inst()->setGIGDir(QDir::fromNativeSeparators(m_gigDir));
 	ConfigManager::inst()->setThemeDir(QDir::fromNativeSeparators(m_themeDir));
 	ConfigManager::inst()->setBackgroundPicFile(m_backgroundPicFile);
+	if( auto * mw = getGUI()->mainWindow() )
+	{
+		mw->applyWorkspaceBackground();
+	}
 
 	// Tell all audio-settings-widgets to save their settings.
 	for(AswMap::iterator it = m_audioIfaceSetupWidgets.begin();

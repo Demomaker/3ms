@@ -1044,7 +1044,8 @@ void AutomationEditor::paintEvent(QPaintEvent * pe )
 	QColor bgColor = QApplication::palette().color( QPalette::Window );
 	if( hasBgImage )
 	{
-		bgColor.setAlpha( 110 );
+		bgColor.setAlpha( qBound( 0, ConfigManager::inst()->value(
+			"ui", "bgalpha_automation", "110" ).toInt(), 255 ) );
 	}
 	p.fillRect( 0, 0, width(), height(), QBrush( bgColor ) );
 

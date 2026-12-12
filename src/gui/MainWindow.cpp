@@ -962,6 +962,8 @@ void MainWindow::refreshSubWindowBackgrounds()
 			{
 				tcv->refreshTrackBackgrounds();
 			}
+			// Canvases read their layer alpha live from config
+			sub->widget()->update();
 		}
 	}
 }

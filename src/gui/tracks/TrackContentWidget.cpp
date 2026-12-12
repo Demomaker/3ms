@@ -135,11 +135,13 @@ void TrackContentWidget::updateBackground()
 	QBrush lighter = lighterColor();
 	if( !ConfigManager::inst()->backgroundPicFile().isEmpty() )
 	{
+		const int alpha = qBound( 0, ConfigManager::inst()->value(
+			"ui", "bgalpha_tracks", "110" ).toInt(), 255 );
 		QColor d = darker.color();
-		d.setAlpha( 110 );
+		d.setAlpha( alpha );
 		darker = QBrush( d );
 		QColor l = lighter.color();
-		l.setAlpha( 110 );
+		l.setAlpha( alpha );
 		lighter = QBrush( l );
 	}
 	pmp.fillRect( 0, 0, w, h, darker );

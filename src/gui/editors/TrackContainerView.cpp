@@ -31,6 +31,7 @@
 
 #include "TrackContainer.h"
 #include "AudioEngine.h"
+#include "TrackLabelButton.h"
 #include "ConfigManager.h"
 #include "DataFile.h"
 #include "MainWindow.h"
@@ -160,6 +161,7 @@ TrackView * TrackContainerView::addTrackView( TrackView * _tv )
 	m_scrollLayout->addWidget( _tv );
 	connect(this, &TrackContainerView::positionChanged,
 		_tv->getTrackContentWidget(), &TrackContentWidget::changePosition);
+	refreshTrackBackgrounds();
 	realignTracks();
 	return( _tv );
 }
@@ -370,11 +372,14 @@ void TrackContainerView::setMaxTrackHeadWidth(int maxWidth)
 
 void TrackContainerView::refreshTrackBackgrounds()
 {
-	// The theme paints content widgets opaque
-	// (lmms--gui--TrackView > QWidget); replace that with a
-	// transparent widget stylesheet while a background image
-	// is configured so the dimmed grid layer shows it through.
+	// The theme paints content widgets and track heads opaque
+	// (lmms--gui--TrackView > QWidget, TrackLabelButton);
+	// replace those with transparent/dimmed widget stylesheets
+	// while a background image is configured so the image
+	// shows through the dimmed layers.
 	const bool hasImage = !ConfigManager::inst()->backgroundPicFile().isEmpty();
+	const int alpha = qBound( 0, ConfigManager::inst()->value(
+		"ui", "bgalpha_tracks", "110" ).toInt(), 255 );
 	for( auto * trackView : m_trackViews )
 	{
 		auto * content = trackView->getTrackContentWidget();
@@ -382,6 +387,20 @@ void TrackContainerView::refreshTrackBackgrounds()
 			? QStringLiteral( "background-color: transparent;" )
 			: QString() );
 		content->updateBackground();
+
+		if( auto * ops = trackView->getTrackOperationsWidget() )
+		{
+			ops->setStyleSheet( hasImage
+				? QStringLiteral( "background: transparent;" )
+				: QString() );
+		}
+		if( auto * label = trackView->findChild<TrackLabelButton *>() )
+		{
+			label->setStyleSheet( hasImage
+				? QStringLiteral( "background-color: rgba(38,44,61,%1);" )
+					.arg( alpha )
+				: QString() );
+		}
 	}
 }
 
