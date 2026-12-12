@@ -255,6 +255,18 @@ TOOLS = [
         },
     },
     {
+        "name": "resize",
+        "description": "Resize the main window (useful before screenshots).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["width", "height"],
+            "properties": {
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+            },
+        },
+    },
+    {
         "name": "open_project",
         "description": "Open a project file (.mmp/.mmpz) in the running instance.",
         "inputSchema": {
@@ -320,6 +332,9 @@ def call_tool(name, arguments):
             "key": arguments.get("key", ""),
             "value": arguments.get("value", ""),
         }))]
+    if name == "resize":
+        return [text_content(control_call(
+            {"cmd": "resize", "width": arguments.get("width", 0), "height": arguments.get("height", 0)}))]
     if name == "open_project":
         return [text_content(control_call({"cmd": "open_project", "path": arguments.get("path", "")}))]
     raise RuntimeError(f"unknown tool: {name}")

@@ -304,6 +304,21 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 		Engine::getSong()->loadProject( path );
 		return okResult( cmdProjectInfo() );
 	}
+	if( cmd == QStringLiteral( "resize" ) )
+	{
+		auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
+		const int w = request.value( QStringLiteral( "width" ) ).toInt();
+		const int h = request.value( QStringLiteral( "height" ) ).toInt();
+		if( !mw || w <= 0 || h <= 0 )
+		{
+			return errorResult( QStringLiteral( "resize requires positive width/height" ) );
+		}
+		mw->resize( w, h );
+		QJsonObject result;
+		result["width"] = mw->width();
+		result["height"] = mw->height();
+		return okResult( result );
+	}
 	if( cmd == QStringLiteral( "quit" ) )
 	{
 		quitAfterReply = true;
@@ -312,7 +327,7 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	return errorResult( QStringLiteral(
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
-		"open_project, quit)" ).arg( cmd ) );
+		"open_project, resize, quit)" ).arg( cmd ) );
 }
 
 
