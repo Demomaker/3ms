@@ -25,6 +25,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFileDialog>
 #include <QGroupBox>
 #include <QImageReader>
 #include <QLabel>
@@ -38,6 +39,7 @@
 #include "embed.h"
 #include "Engine.h"
 #include "FileDialog.h"
+#include "GuiApplication.h"
 #include "MainWindow.h"
 #include "MidiSetupWidget.h"
 #include "ProjectJournal.h"
@@ -261,6 +263,29 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 		m_trackDeletionWarning, SLOT(toggleTrackDeletionWarning(bool)), false);
 	addCheckBox(tr("Show warning when deleting a mixer channel that is in use"), guiGroupBox, guiGroupLayout,
 		m_mixerChannelDeletionWarning,	SLOT(toggleMixerChannelDeletionWarning(bool)), false);
+
+	{
+		auto * bgRow = new QWidget{guiGroupBox};
+		auto * bgLayout = new QHBoxLayout{bgRow};
+		bgLayout->setContentsMargins(0, 0, 0, 0);
+		m_backgroundPicEdit = new QLineEdit{guiGroupBox};
+		m_backgroundPicEdit->setPlaceholderText(tr("None (plain background)"));
+		m_backgroundPicEdit->setText(ConfigManager::inst()->backgroundPicFile());
+		auto * bgBrowse = new QPushButton{tr("Browse..."), guiGroupBox};
+		connect(bgBrowse, &QPushButton::clicked, this, [this]() {
+			const QString file = QFileDialog::getOpenFileName(this,
+				tr("Select background image"), QDir::homePath(),
+				tr("Images (*.png *.jpg *.jpeg *.bmp *.svg)"));
+			if( !file.isEmpty() )
+			{
+				m_backgroundPicEdit->setText(file);
+			}
+		});
+		bgLayout->addWidget(m_backgroundPicEdit);
+		bgLayout->addWidget(bgBrowse);
+		guiGroupLayout->addWidget(new QLabel{tr("Workspace background image"), guiGroupBox});
+		guiGroupLayout->addWidget(bgRow);
+	}
 
 	m_detachBehaviorComboBox = new QComboBox{guiGroupBox};
 
@@ -1007,6 +1032,14 @@ void SetupDialog::accept()
 					QString::number(m_sideBarOnRight));
 	ConfigManager::inst()->setValue("ui", "sidebarvisible",
 					QString::number(m_sideBarVisible));
+	if( m_backgroundPicEdit )
+	{
+		ConfigManager::inst()->setBackgroundPicFile( m_backgroundPicEdit->text() );
+		if( auto * mw = getGUI()->mainWindow() )
+		{
+			mw->applyWorkspaceBackground();
+		}
+	}
 	ConfigManager::inst()->setValue("ui", "letpreviewsfinish",
 					QString::number(m_letPreviewsFinish));
 	ConfigManager::inst()->setValue("app", "sololegacybehavior",

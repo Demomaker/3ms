@@ -24,6 +24,8 @@
 
 #include "TrackContentWidget.h"
 
+#include "ConfigManager.h"
+
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QMenu>
@@ -37,6 +39,7 @@
 #include "DeprecationHelper.h"
 #include "Engine.h"
 #include "GuiApplication.h"
+#include "MainWindow.h"
 #include "PatternEditor.h"
 #include "PatternStore.h"
 #include "Song.h"
@@ -118,8 +121,14 @@ void TrackContentWidget::updateBackground()
 	m_background = QPixmap( w * 2, height() );
 	QPainter pmp( &m_background );
 
-	pmp.fillRect( 0, 0, w, h, darkerColor() );
-	pmp.fillRect( w, 0, w , h, lighterColor() );
+	// With a workspace background image configured, leave the
+	// pixmap transparent so the image shows between grid lines
+	// (the alternating bar shading would hide it entirely).
+	if( ConfigManager::inst()->backgroundPicFile().isEmpty() )
+	{
+		pmp.fillRect( 0, 0, w, h, darkerColor() );
+		pmp.fillRect( w, 0, w , h, lighterColor() );
+	}
 
 	// draw lines
 	// draw fine grid
@@ -546,8 +555,19 @@ void TrackContentWidget::paintEvent( QPaintEvent * pe )
 	// Don't draw background on Pattern Editor
 	if (m_trackView->trackContainerView() != getGUI()->patternEditor()->m_editor)
 	{
-		p.drawTiledPixmap(rect(), m_background, QPoint(
-				tcv->currentPosition().getTicks() * ppb / TimePos::ticksPerBar(), 0));
+		// Y offset by this row's position in the scroll content so
+		// the image reads continuous across track rows
+		const QPoint offset(
+			tcv->currentPosition().getTicks() * ppb / TimePos::ticksPerBar(),
+			m_trackView->y() );
+		// Workspace background image underneath the grid lines
+		// (grid pixmap is transparent when an image is configured)
+		const QPixmap & bg = getGUI()->mainWindow()->backgroundPixmap();
+		if( !bg.isNull() )
+		{
+			p.drawTiledPixmap( rect(), bg, offset );
+		}
+		p.drawTiledPixmap( rect(), m_background, offset );
 	}
 }
 

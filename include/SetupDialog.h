@@ -165,6 +165,7 @@ private:
 	bool m_openLastProject;
 	QString m_detachBehavior;
 	QComboBox* m_detachBehaviorComboBox;
+	QLineEdit* m_backgroundPicEdit = nullptr;
 	QString m_loopMarkerMode;
 	QComboBox* m_loopMarkerComboBox;
 	QString m_autoScroll;

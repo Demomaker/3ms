@@ -82,6 +82,10 @@ public:
 		return m_scrollArea;
 	}
 
+	//! @brief Rebuild track background pixmaps (used when the
+	//! workspace background image is set/cleared).
+	void refreshTrackBackgrounds();
+
 	QVBoxLayout * trackLayout() const
 	{
 		return m_scrollLayout;

@@ -1037,6 +1037,13 @@ void AutomationEditor::paintEvent(QPaintEvent * pe )
 	QBrush bgColor = p.background();
 	p.fillRect( 0, 0, width(), height(), bgColor );
 
+	// Workspace background image under the automation grid
+	const QPixmap & bgPixmap = getGUI()->mainWindow()->backgroundPixmap();
+	if( !bgPixmap.isNull() )
+	{
+		p.drawTiledPixmap( rect(), bgPixmap );
+	}
+
 	p.setFont(adjustedToPixelSize(p.font(), DEFAULT_FONT_SIZE));
 
 	int grid_height = height() - TOP_MARGIN - SCROLLBAR_SIZE;

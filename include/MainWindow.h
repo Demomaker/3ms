@@ -26,6 +26,8 @@
 #define LMMS_GUI_MAIN_WINDOW_H
 
 #include <QBasicTimer>
+#include <QImage>
+#include <QPointer>
 #include <QTimer>
 #include <QList>
 #include <QMap>
@@ -80,6 +82,16 @@ public:
 	//! @brief Move the sidebar to the right/left edge of the
 	//! workspace (persisted to ui/sidebaronright, applied live).
 	void setSideBarOnRight( bool onRight );
+	//! @brief (Re)apply the configured workspace background image
+	//! (paths/backgroundtheme), scaled to fill the viewport.
+	void applyWorkspaceBackground();
+	//! @brief Apply the current background pixmap as @p widget's
+	//! palette Window brush (saved for restore when cleared).
+	void applyBackgroundBrush( QWidget * widget );
+	const QPixmap & backgroundPixmap() const { return m_backgroundPixmap; }
+	//! @brief Rebuild track grid backgrounds in all editor
+	//! containers (background image set/cleared).
+	void refreshSubWindowBackgrounds();
 
 	// wrap the widget with a window decoration and add it to the workspace
 	LMMS_EXPORT SubWindow* addWindowedWidget(QWidget *w, Qt::WindowFlags windowFlags = QFlag(0));
@@ -164,6 +176,9 @@ public:
 	//! storm during startup restore): only the latest request runs,
 	//! so an earlier timer cannot hide a later keep page.
 	void scheduleHideOtherSubWindows( QMdiSubWindow * keep );
+	//! @brief Reconcile m_tabOrder with the workspace subwindow
+	//! list (drop removed subwindows, append new ones).
+	void syncTabOrder();
 	//! @brief In tabbed mode, lift a subwindow content's maximum-size
 	//! cap and Fixed size policy (originals saved for restore on
 	//! leaving tabbed mode) so the page can fill the workspace.
@@ -266,10 +281,17 @@ private:
 	SideBar * m_sideBar = nullptr;
 	QSplitter * m_workspaceSplitter = nullptr;
 	QHBoxLayout * m_workspaceLayout = nullptr;
+	QString m_backgroundPath;
+	QImage m_backgroundImage;
+	QPixmap m_backgroundPixmap;
+	QMap<QPointer<QWidget>, QBrush> m_savedWindowBrushes;
 	QAction * m_tabbedLayoutAction = nullptr;
 	QAction * m_subwindowLayoutAction = nullptr;
 	int m_tabBarConnectRetries = 0;
 	int m_hideOthersGeneration = 0;
+	//! Tab-bar order of subwindows (user-reorderable by dragging
+	//! tabs; kept in sync with the workspace's subwindow list)
+	QList<QMdiSubWindow *> m_tabOrder;
 	// Original maximum sizes/sizes policies of subwindow contents,
 	// saved while tabbed mode lifts them so pages can fill the workspace
 	QMap<QWidget *, QSize> m_savedMaxSizes;

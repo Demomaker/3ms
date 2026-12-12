@@ -27,11 +27,13 @@
 #ifndef LMMS_GUI_SUBWINDOW_H
 #define LMMS_GUI_SUBWINDOW_H
 
+#include <QElapsedTimer>
 #include <QMdiSubWindow>
 #include <QString>
 
 #include "lmms_export.h"
 
+class QCloseEvent;
 class QGraphicsDropShadowEffect;
 class QLabel;
 class QPushButton;
@@ -114,6 +116,10 @@ protected:
 
 	void showEvent(QShowEvent* e) override;
 
+	//! In tabbed mode, closing takes the tab out of the tray
+	//! (subwindow removed from the area; re-added on next show).
+	void closeEvent(QCloseEvent* event) override;
+
 	//! @brief Override of QMdiSubWindow's event filter.
 	//!
 	//! This is not how regular eventFilters work, it is never installed explicitly. Instead, it is installed by Qt and
@@ -142,6 +148,9 @@ private:
 	QGraphicsDropShadowEffect * m_shadow;
 	bool m_hasFocus;
 	bool m_isDetachable;
+	bool m_reattaching = false;
+	bool m_closedByUser = false;
+	QElapsedTimer m_closedTimer;
 
 	//! @brief Stores the given text into the given label.
 	//!

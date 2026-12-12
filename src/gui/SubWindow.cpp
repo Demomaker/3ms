@@ -31,6 +31,7 @@
 #include <algorithm>
 
 #include <QGraphicsDropShadowEffect>
+#include <QCloseEvent>
 #include <QGuiApplication>
 #include <QLabel>
 #include <QLayout>
@@ -40,9 +41,13 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QTimer>
 #include <QStyleOption>
 #include <QStyleOptionTitleBar>
 #include <QWindow>
+
+#include "GuiApplication.h"
+#include "MainWindow.h"
 
 #include "ConfigManager.h"
 #include "embed.h"
@@ -165,6 +170,34 @@ void SubWindow::changeEvent( QEvent *event )
 
 void SubWindow::setVisible(bool visible)
 {
+	// Swallow Qt's activation-shuffle re-show right after a
+	// tabbed-mode close removed us from the area: QMdiArea calls
+	// showNormal()/showMaximized() (non-virtual, cannot be
+	// intercepted) on the outgoing subwindow while activating the
+	// neighbor, which funnels into setVisible(true) here and
+	// would resurrect the just-closed tab via the reattach path
+	// below. A deliberate reopen (toolbar toggle etc.) happens
+	// well after this grace window.
+	if( visible && m_closedByUser && !mdiArea() && m_closedTimer.isValid()
+		&& m_closedTimer.elapsed() <= 300 )
+	{
+		return;
+	}
+
+	// Reattach after a tabbed-mode close removed us from the area
+	// (see closeEvent): the editor widget outlives the tab, and
+	// toggling/showing it again should bring its tab back.
+	if( visible && !isDetached() && widget() && !mdiArea() && !m_reattaching )
+	{
+		if( auto * mainWindow = getGUI() ? getGUI()->mainWindow() : nullptr )
+		{
+			m_closedByUser = false;
+			m_reattaching = true;
+			mainWindow->workspace()->addSubWindow( this );
+			m_reattaching = false;
+		}
+	}
+
 	if (isDetached() || visible)
 	{
 		// When detached, top-level window is the child widget itself. (This is janky and is best changed at some point.)
@@ -179,6 +212,72 @@ void SubWindow::setVisible(bool visible)
 	}
 }
 
+
+
+
+void SubWindow::closeEvent(QCloseEvent* event)
+{
+	// Tab-bar close button (and the titlebar close button) in
+	// tabbed mode: take the tab out of the tray entirely instead
+	// of leaving a disabled tab behind. The subwindow and its
+	// editor widget stay alive outside the area; showing the
+	// editor again re-adds the subwindow (see setVisible).
+	if( !isDetached() && mdiArea()
+		&& mdiArea()->viewMode() == QMdiArea::TabbedView )
+	{
+		// Set before removal: QMdiArea's activation shuffle may
+		// re-show this subwindow while removing/activating the
+		// neighbor; setVisible() swallows those during the grace
+		// window (see there).
+		m_closedByUser = true;
+		m_closedTimer.restart();
+		auto * area = mdiArea();
+		area->removeSubWindow( this );
+		if( widget() )
+		{
+			widget()->hide();
+		}
+		hide();
+
+		// The neighbor tab Qt activates in our place can come up
+		// blank (same first-activation layout issue as at
+		// startup), or not be shown at all (the area's active
+		// pointer is stale and every other page is hidden by our
+		// tab system). Run the usual activation sequence for the
+		// area's active subwindow, falling back to the first
+		// remaining one.
+		QTimer::singleShot( 0, area, [area, this]() {
+			QMdiSubWindow * active = area->activeSubWindow();
+			if( !active || active == this )
+			{
+				active = nullptr;
+				for( auto * sub : area->subWindowList() )
+				{
+					if( sub != this )
+					{
+						active = sub;
+						break;
+					}
+				}
+			}
+			if( active && active != this )
+			{
+				area->setActiveSubWindow( active );
+				active->show();
+				active->showMaximized();
+				if( auto * mainWindow = getGUI() ? getGUI()->mainWindow() : nullptr )
+				{
+					mainWindow->scheduleHideOtherSubWindows( active );
+				}
+			}
+		} );
+
+		event->accept();
+		return;
+	}
+
+	QMdiSubWindow::closeEvent( event );
+}
 
 
 

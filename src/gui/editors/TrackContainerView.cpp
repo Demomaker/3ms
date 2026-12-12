@@ -367,6 +367,16 @@ void TrackContainerView::setMaxTrackHeadWidth(int maxWidth)
 
 
 
+void TrackContainerView::refreshTrackBackgrounds()
+{
+	for( auto * trackView : m_trackViews )
+	{
+		trackView->getTrackContentWidget()->updateBackground();
+	}
+}
+
+
+
 void TrackContainerView::clearAllTracks()
 {
 	while( !m_trackViews.empty() )

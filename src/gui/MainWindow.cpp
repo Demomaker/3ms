@@ -32,6 +32,7 @@
 #include <QMdiArea>
 #include <QTabBar>
 #include <QTimer>
+#include <QUrl>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QFrame>
@@ -164,22 +165,10 @@ MainWindow::MainWindow() :
 
 	m_workspace = new MovableQMdiArea(splitter);
 
-	// Load background
+	// Load background (scaled to fill; reapplied on viewport resize)
 	emit initProgress(tr("Loading background picture"));
-	QString backgroundPicFile = ConfigManager::inst()->backgroundPicFile();
-	QImage backgroundPic;
-	if( !backgroundPicFile.isEmpty() )
-	{
-		backgroundPic = QImage( backgroundPicFile );
-	}
-	if( !backgroundPicFile.isNull() )
-	{
-		m_workspace->setBackground( backgroundPic );
-	}
-	else
-	{
-		m_workspace->setBackground( Qt::NoBrush );
-	}
+	m_workspace->viewport()->installEventFilter( this );
+	applyWorkspaceBackground();
 
 	m_workspace->setOption( QMdiArea::DontMaximizeSubWindowOnActivation );
 	m_workspace->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -674,6 +663,8 @@ SubWindow* MainWindow::addWindowedWidget(QWidget *w, Qt::WindowFlags windowFlags
 		liftSubWindowConstraints( win );
 	}
 
+	applyBackgroundBrush( w );
+
 	return win;
 }
 
@@ -728,6 +719,31 @@ void MainWindow::liftSubWindowConstraints( QMdiSubWindow * sub )
 	// Some utility views pin themselves Fixed (e.g. TapTempoView's
 	// pad); let them fill the page.
 	content->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
+}
+
+
+
+void MainWindow::syncTabOrder()
+{
+	const auto subs = m_workspace->subWindowList();
+
+	m_tabOrder.erase(
+		std::remove_if( m_tabOrder.begin(), m_tabOrder.end(),
+			[&subs]( QMdiSubWindow * sub ) { return !subs.contains( sub ); } ),
+		m_tabOrder.end() );
+
+	for( auto * sub : subs )
+	{
+		if( !m_tabOrder.contains( sub ) )
+		{
+			m_tabOrder.append( sub );
+		}
+	}
+
+	if( m_tabOrder.size() != subs.size() )
+	{
+		m_tabOrder = subs;
+	}
 }
 
 
@@ -809,6 +825,130 @@ void MainWindow::hideOtherSubWindows( QMdiSubWindow * keep )
 
 
 
+void MainWindow::applyWorkspaceBackground()
+{
+	const QString path = ConfigManager::inst()->backgroundPicFile();
+	if( path != m_backgroundPath )
+	{
+		m_backgroundPath = path;
+		m_backgroundImage = path.isEmpty() ? QImage() : QImage( path );
+	}
+
+	if( m_backgroundImage.isNull() )
+	{
+		m_workspace->setBackground( Qt::NoBrush );
+
+		// Restore editor/widget palette brushes saved on apply
+		for( auto it = m_savedWindowBrushes.begin();
+			it != m_savedWindowBrushes.end(); ++it )
+		{
+			if( it.key() )
+			{
+				QPalette pal = it.key()->palette();
+				pal.setBrush( QPalette::Window, it.value() );
+				it.key()->setPalette( pal );
+			}
+		}
+		m_savedWindowBrushes.clear();
+		m_backgroundPixmap = QPixmap();
+
+		for( auto * sub : m_workspace->subWindowList() )
+		{
+			if( sub->widget() )
+			{
+				if( auto * tcv = sub->widget()->findChild<TrackContainerView *>() )
+				{
+					tcv->contentWidget()->viewport()->setStyleSheet( QString() );
+				}
+			}
+		}
+		refreshSubWindowBackgrounds();
+		return;
+	}
+
+	QPixmap pixmap = QPixmap::fromImage( m_backgroundImage );
+	const QSize viewSize = m_workspace->viewport()->size();
+	if( viewSize.isValid() && !viewSize.isEmpty() )
+	{
+		// Scale to cover the viewport, then center-crop overflow
+		pixmap = pixmap.scaled( viewSize, Qt::KeepAspectRatioByExpanding,
+			Qt::SmoothTransformation );
+		const int x = ( pixmap.width() - viewSize.width() ) / 2;
+		const int y = ( pixmap.height() - viewSize.height() ) / 2;
+		pixmap = pixmap.copy( x, y, viewSize.width(), viewSize.height() );
+	}
+	m_workspace->setBackground( QBrush( pixmap ) );
+
+	// Tiled brush for editor surfaces (palette Window role is
+	// inherited by inner widgets and used by their background
+	// fills, e.g. Piano-Roll/Automation canvases)
+	m_backgroundPixmap = QPixmap::fromImage( m_backgroundImage.scaled(
+		QSize( 1920, 1080 ), Qt::KeepAspectRatio, Qt::SmoothTransformation ) );
+	for( auto * sub : m_workspace->subWindowList() )
+	{
+		if( sub->widget() )
+		{
+			applyBackgroundBrush( sub->widget() );
+		}
+	}
+	refreshSubWindowBackgrounds();
+}
+
+
+
+void MainWindow::applyBackgroundBrush( QWidget * widget )
+{
+	if( !widget || m_backgroundPixmap.isNull() )
+	{
+		return;
+	}
+
+	auto setBrush = [this]( QWidget * w ) {
+		if( !m_savedWindowBrushes.contains( w ) )
+		{
+			m_savedWindowBrushes[w] = w->palette().brush( QPalette::Window );
+		}
+		QPalette pal = w->palette();
+		pal.setBrush( QPalette::Window, QBrush( m_backgroundPixmap ) );
+		w->setPalette( pal );
+	};
+
+	setBrush( widget );
+
+	// Inner editor surfaces paint over the window palette: brush
+	// the track container directly (Piano-Roll/Automation
+	// canvases fill with the palette Window brush), and give the
+	// scroll viewport a stylesheet background-image (the area
+	// below the tracks; palette brushes don't reach it).
+	if( auto * tcv = widget->findChild<TrackContainerView *>() )
+	{
+		setBrush( tcv );
+		auto * viewport = tcv->contentWidget()->viewport();
+		viewport->setAutoFillBackground( true );
+		viewport->setStyleSheet(
+			QStringLiteral( "background-image: url(\"%1\");" )
+				.arg( QUrl::fromLocalFile( m_backgroundPath ).toLocalFile() ) );
+	}
+}
+
+
+
+void MainWindow::refreshSubWindowBackgrounds()
+{
+	for( auto * sub : m_workspace->subWindowList() )
+	{
+		if( sub->widget() )
+		{
+			if( auto * tcv = sub->widget()->findChild<TrackContainerView *>() )
+			{
+				tcv->refreshTrackBackgrounds();
+			}
+		}
+	}
+}
+
+
+
 void MainWindow::connectWorkspaceTabBar()
 {
 	// Find by type, not object name: Qt 6.10's internal tab bar is not
@@ -835,23 +975,30 @@ void MainWindow::connectWorkspaceTabBar()
 	// (Qt's deactivation path re-shows the previous page floating via
 	// showNormal after our slot would run synchronously; deferring
 	// guarantees we have the last word). Safe to call repeatedly.
+	// Tabs can be dragged to reorder; track the order ourselves
+	// (syncTabOrder reconciles additions/removals) because the
+	// tab index must map to the subwindow at that tab position.
+	tabBar->setMovable( true );
+	disconnect( tabBar, &QTabBar::tabMoved, this, nullptr );
+	connect( tabBar, &QTabBar::tabMoved, this,
+		[this]( int from, int to ) {
+			syncTabOrder();
+			if( from >= 0 && from < m_tabOrder.size()
+				&& to >= 0 && to < m_tabOrder.size() )
+			{
+				m_tabOrder.move( from, to );
+			}
+		} );
+
 	disconnect( tabBar, &QTabBar::currentChanged, this, nullptr );
 	connect( tabBar, &QTabBar::currentChanged, this,
 		[this]( int index ) {
-			if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
-			{
-				const auto subsDbg = m_workspace->subWindowList();
-				qWarning() << "tabHandler index=" << index
-					<< "class=" << ( index >= 0 && index < subsDbg.size() && subsDbg.at( index )->widget()
-						? subsDbg.at( index )->widget()->metaObject()->className() : "none" )
-					<< "subs=" << subsDbg.size();
-			}
-			const auto subs = m_workspace->subWindowList();
-			if( index < 0 || index >= subs.size() )
+			syncTabOrder();
+			if( index < 0 || index >= m_tabOrder.size() )
 			{
 				return;
 			}
-			auto * sub = subs.at( index );
+			auto * sub = m_tabOrder.at( index );
 			if( m_workspace->viewMode() == QMdiArea::TabbedView )
 			{
 				// Lift caps at activation time: this is the first
@@ -1812,6 +1959,12 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 
 		return false;
 	};
+
+	// Keep the workspace background scaled to fill on resize
+	if( watched == m_workspace->viewport() && event->type() == QEvent::Resize )
+	{
+		applyWorkspaceBackground();
+	}
 
 	// Clear modifiers when the window has been unfocused (install event filter on the window itself)
 	if (dynamic_cast<MainWindow*>(watched) != nullptr && isWinDeactivate(event))
