@@ -1,5 +1,7 @@
 binutils
 ca-certificates
+carla
+carla-dev
 ccache
 cmake
 file
