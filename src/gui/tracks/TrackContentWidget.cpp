@@ -29,6 +29,7 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QMenu>
+#include <QScrollBar>
 #include <QPainter>
 
 #include <algorithm>
@@ -557,23 +558,34 @@ void TrackContentWidget::mouseReleaseEvent( QMouseEvent * me )
 void TrackContentWidget::paintEvent( QPaintEvent * pe )
 {
 	// Assume even-pixels-per-bar. Makes sense, should be like this anyways
-	const TrackContainerView * tcv = m_trackView->trackContainerView();
+	TrackContainerView * tcv = m_trackView->trackContainerView();
 	int ppb = static_cast<int>( tcv->pixelsPerBar() );
 	QPainter p( this );
 	// Don't draw background on Pattern Editor
 	if (m_trackView->trackContainerView() != getGUI()->patternEditor()->m_editor)
 	{
-		// Y offset by this row's position in the scroll content so
-		// the image reads continuous across track rows
+		// Grid lines scroll with the timeline (offset by the
+		// timeline position at the viewport's left edge)
 		const QPoint offset(
 			tcv->currentPosition().getTicks() * ppb / TimePos::ticksPerBar(),
 			m_trackView->y() );
 		// Workspace background image underneath the grid lines
-		// (grid pixmap is transparent when an image is configured)
+		// (grid pixmap is transparent when an image is configured).
+		// Anchored to the scroll viewport origin (same pixmap and
+		// origin as the viewport brush below the tracks) so the
+		// picture reads continuous across rows and the empty area.
 		const QPixmap & bg = getGUI()->mainWindow()->backgroundPixmap();
 		if( !bg.isNull() )
 		{
-			p.drawTiledPixmap( rect(), bg, offset );
+			const auto * scrollArea = tcv->contentWidget();
+			const int bgOffsetX = tcv->trackHeadWidth()
+				- scrollArea->horizontalScrollBar()->value();
+			const int bgOffsetY = m_trackView->y()
+				- scrollArea->verticalScrollBar()->value();
+			const QPoint bgOffset(
+				( bgOffsetX % bg.width() + bg.width() ) % bg.width(),
+				( bgOffsetY % bg.height() + bg.height() ) % bg.height() );
+			p.drawTiledPixmap( rect(), bg, bgOffset );
 		}
 		p.drawTiledPixmap( rect(), m_background, offset );
 	}

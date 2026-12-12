@@ -3349,13 +3349,14 @@ void PianoRoll::paintEvent(QPaintEvent * pe )
 	// fill with bg color
 	p.fillRect( 0, 0, width(), height(), bgColor );
 
-	// Workspace background image under the note grid
+	// Workspace background image under the note grid (origin at
+	// the widget's top-left, like the other editor surfaces)
 	const QPixmap & bgPixmap = getGUI()->mainWindow()->backgroundPixmap();
 	if( !bgPixmap.isNull() )
 	{
 		p.drawTiledPixmap(
 			QRect( m_whiteKeyWidth, 0, width() - m_whiteKeyWidth, height() ),
-			bgPixmap );
+			bgPixmap, QPoint( m_whiteKeyWidth, 0 ) );
 	}
 
 	if (!hasValidMidiClip())
