@@ -2875,8 +2875,15 @@ void PianoRoll::updateParameterEditPos(QMouseEvent* me, Note::ParameterType para
 	if (!m_parameterEditClickedNote) { return; }
 
 	// Calculate the key and time of the mouse cursor in the piano roll
-	int keyNum = getKey(me->y());
-	int posTicks = (me->x() - m_whiteKeyWidth) *
+#if QT_VERSION >= QT_VERSION_CHECK( 6, 0, 0 )
+	const int mouseX = static_cast<int>( me->position().x() );
+	const int mouseY = static_cast<int>( me->position().y() );
+#else
+	const int mouseX = me->x();
+	const int mouseY = me->y();
+#endif
+	int keyNum = getKey( mouseY );
+	int posTicks = ( mouseX - m_whiteKeyWidth ) *
 			TimePos::ticksPerBar() / m_ppb + m_currentPosition;
 
 	// Calculate the relative position of the mouse with respect to the note.

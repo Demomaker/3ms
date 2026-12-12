@@ -410,21 +410,22 @@ void TimeLineWidget::mouseReleaseEvent( QMouseEvent* event )
 
 void TimeLineWidget::contextMenuEvent(QContextMenuEvent* event)
 {
-	if (event->x() < m_xOffset) { return; }
+	const int eventX = event->pos().x();
+	if (eventX < m_xOffset) { return; }
 
 	auto menu = QMenu{};
 
-	menu.addAction(tr("Set loop begin here"), [this, event] {
-		auto begin = getClickedTime(event->x());
+	menu.addAction(tr("Set loop begin here"), [this, eventX] {
+		auto begin = getClickedTime(eventX);
 		const auto end = m_timeline->loopEnd();
 		if (!QGuiApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) { begin = begin.quantize(m_snapSize); }
 		if (begin == end) { m_timeline->setLoopEnd(end + m_snapSize * TimePos::ticksPerBar()); }
 		m_timeline->setLoopBegin(begin);
 		update();
 	});
-	menu.addAction(tr("Set loop end here"), [this, event] {
+	menu.addAction(tr("Set loop end here"), [this, eventX] {
 		const auto begin = m_timeline->loopBegin();
-		auto end = getClickedTime(event->x());
+		auto end = getClickedTime(eventX);
 		if (!QGuiApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) { end = end.quantize(m_snapSize); }
 		if (begin == end) { m_timeline->setLoopBegin(begin - m_snapSize * TimePos::ticksPerBar()); }
 		m_timeline->setLoopEnd(end);

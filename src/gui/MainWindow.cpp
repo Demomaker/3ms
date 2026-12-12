@@ -1858,31 +1858,43 @@ void MainWindow::updateViewMenu()
 				this, SLOT(toggleFullscreen())
 		);
 
-	auto * sideBarAction = m_viewMenu->addAction( tr( "Sidebar" ),
-		this, [this]( bool checked ) { setSideBarVisible( checked ); },
+	// Explicit QAction + connect: the addAction(text, receiver,
+	// functor, shortcut) overload is deprecated in newer Qt and
+	// fails the WERROR CI builds.
+	auto * sideBarAction = new QAction( tr( "Sidebar" ), this );
+	sideBarAction->setShortcut(
 		QKeySequence( Qt::CTRL | Qt::SHIFT | Qt::Key_B ) );
+	connect( sideBarAction, &QAction::triggered, this,
+		[this]( bool checked ) { setSideBarVisible( checked ); } );
+	m_viewMenu->addAction( sideBarAction );
 	sideBarAction->setCheckable( true );
 	sideBarAction->setChecked( m_sideBar && m_sideBar->isVisible() );
 	sideBarAction->setShortcutContext( Qt::ApplicationShortcut );
 
-	auto * sideBarRightAction = m_viewMenu->addAction( tr( "Sidebar on right" ),
-		this, [this]( bool checked ) { setSideBarOnRight( checked ); } );
+	auto * sideBarRightAction = new QAction( tr( "Sidebar on right" ), this );
+	connect( sideBarRightAction, &QAction::triggered, this,
+		[this]( bool checked ) { setSideBarOnRight( checked ); } );
+	m_viewMenu->addAction( sideBarRightAction );
 	sideBarRightAction->setCheckable( true );
 	sideBarRightAction->setChecked(
 		ConfigManager::inst()->value( "ui", "sidebaronright" ).toInt() );
 
 	m_viewMenu->addSeparator();
 
-	auto detachAllAction = m_viewMenu->addAction(embed::getIconPixmap("detach"),
-		tr("Detach all subwindows"),
-		this, [this](){ setAllSubWindowsDetached(true); },
-		QKeySequence{Qt::CTRL | Qt::SHIFT | Qt::Key_D}
-	);
-	auto attachAllAction = m_viewMenu->addAction(embed::getIconPixmap("detach"),
-		tr("Attach all subwindows"),
-		this, [this](){ setAllSubWindowsDetached(false); },
-		QKeySequence{Qt::CTRL | Qt::ALT | Qt::SHIFT | Qt::Key_D}
-	);
+	auto * detachAllAction = new QAction(
+		embed::getIconPixmap( "detach" ), tr( "Detach all subwindows" ), this );
+	detachAllAction->setShortcut(
+		QKeySequence{ Qt::CTRL | Qt::SHIFT | Qt::Key_D } );
+	connect( detachAllAction, &QAction::triggered, this,
+		[this]() { setAllSubWindowsDetached( true ); } );
+	m_viewMenu->addAction( detachAllAction );
+	auto * attachAllAction = new QAction(
+		embed::getIconPixmap( "detach" ), tr( "Attach all subwindows" ), this );
+	attachAllAction->setShortcut(
+		QKeySequence{ Qt::CTRL | Qt::ALT | Qt::SHIFT | Qt::Key_D } );
+	connect( attachAllAction, &QAction::triggered, this,
+		[this]() { setAllSubWindowsDetached( false ); } );
+	m_viewMenu->addAction( attachAllAction );
 
 	detachAllAction->setShortcutContext(Qt::ApplicationShortcut);
 	attachAllAction->setShortcutContext(Qt::ApplicationShortcut);

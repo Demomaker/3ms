@@ -346,7 +346,8 @@ void PianoView::pianoScrolled(int newPos)
 
 void PianoView::contextMenuEvent(QContextMenuEvent *me)
 {
-	if (me->pos().y() > PIANO_BASE || m_piano == nullptr ||
+	const QPoint mpos = me->pos();
+	if (mpos.y() > PIANO_BASE || m_piano == nullptr ||
 		m_piano->instrumentTrack()->keyRangeImport())
 	{
 		QWidget::contextMenuEvent(me);
@@ -355,7 +356,7 @@ void PianoView::contextMenuEvent(QContextMenuEvent *me)
 
 	// check which control element is closest to the mouse and open the appropriate menu
 	QString title;
-	IntModel *noteModel = getNearestMarker(getKeyFromMouse(me->pos()), &title);
+	IntModel *noteModel = getNearestMarker(getKeyFromMouse(mpos), &title);
 
 	CaptionMenu contextMenu(title);
 	AutomatableModelView amv(noteModel, &contextMenu);

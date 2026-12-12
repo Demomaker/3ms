@@ -86,7 +86,11 @@ void Draggable::mouseMoveEvent(QMouseEvent* me)
 {
 	updateInteractionState(me);
 
+#if QT_VERSION >= QT_VERSION_CHECK( 6, 0, 0 )
+	QPoint pPos = mapToParent( me->position().toPoint() );
+#else
 	QPoint pPos = mapToParent(me->pos());
+#endif
 	if (currentInteraction() == InteractionType::MouseDrag && pPos != m_lastMousePos)
 	{
 		float point = (directionOfManipulation() == DirectionOfManipulation::Vertical) ? pPos.y() : pPos.x();

@@ -221,11 +221,11 @@ void TrackView::mousePressEvent( QMouseEvent * me )
 	}
 	else if( me->button() == Qt::LeftButton )
 	{
-		if (me->x() > widgetTotal - ResizeGripWidth && me->x() <= widgetTotal)
+		if (pos.x() > widgetTotal - ResizeGripWidth && pos.x() <= widgetTotal)
 		{
 			m_action = Action::ResizeHorizontal;
 		}
-		else if (me->modifiers() & Qt::ShiftModifier || (me->y() > height() - ResizeGripWidth && me->x() <= widgetTotal))
+		else if (me->modifiers() & Qt::ShiftModifier || (pos.y() > height() - ResizeGripWidth && pos.x() <= widgetTotal))
 		{
 			m_action = Action::ResizeVertical;
 			QCursor::setPos(mapToGlobal(QPoint(pos.x(), height())));

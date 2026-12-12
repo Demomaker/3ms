@@ -628,10 +628,14 @@ void TrackContentWidget::contextMenuEvent( QContextMenuEvent * cme )
 	}
 
 	QMenu contextMenu( this );
-	QAction *pasteA = contextMenu.addAction( embed::getIconPixmap( "edit_paste" ),
-					tr( "Paste" ), [this, cme](){ contextMenuAction( cme, ContextMenuAction::Paste ); } );
+	auto * pasteA = new QAction( embed::getIconPixmap( "edit_paste" ),
+		tr( "Paste" ), this );
+	connect( pasteA, &QAction::triggered, this,
+		[this, cme](){ contextMenuAction( cme, ContextMenuAction::Paste ); } );
+	contextMenu.addAction( pasteA );
+	const int cmeX = cme->pos().x();
 	// If we can't paste in the current TCW for some reason, disable the action so the user knows
-	pasteA->setEnabled( canPasteSelection( getPosition( cme->x() ), getMimeData() ) ? true : false );
+	pasteA->setEnabled( canPasteSelection( getPosition( cmeX ), getMimeData() ) ? true : false );
 
 	contextMenu.exec( QCursor::pos() );
 }
@@ -645,7 +649,7 @@ void TrackContentWidget::contextMenuAction( QContextMenuEvent * cme, ContextMenu
 	{
 		case ContextMenuAction::Paste:
 		// Paste the selection on the TimePos of the context menu event
-		TimePos clipPos = getPosition( cme->x() );
+		TimePos clipPos = getPosition( cme->pos().x() );
 
 		pasteSelection( clipPos, getMimeData() );
 		break;

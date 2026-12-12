@@ -79,7 +79,8 @@ void ComboBox::selectPrevious()
 
 void ComboBox::contextMenuEvent( QContextMenuEvent * event )
 {
-	if( model() == nullptr || event->x() <= width() - CB_ARROW_BTN_WIDTH )
+	const int eventX = event->pos().x();
+	if( model() == nullptr || eventX <= width() - CB_ARROW_BTN_WIDTH )
 	{
 		QWidget::contextMenuEvent( event );
 		return;
