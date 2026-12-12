@@ -259,6 +259,15 @@ MainWindow::~MainWindow()
 		delete view;
 	}
 	// TODO: Close tools
+	// Stop every descendant timer before Engine::destroy()
+	// below: widgets destroyed later by the base-class
+	// teardown (mixer, toolbar meters, ...) must not fire
+	// timer callbacks into the already-freed engine
+	// (shutdown SIGSEGV in MixerChannelView loudness timer).
+	for( auto * timer : findChildren<QTimer *>() )
+	{
+		timer->stop();
+	}
 	// dependencies are such that the editors must be destroyed BEFORE Song is deletect in Engine::destroy
 	//   see issue #2015 on github
 	// The CAVA widget is reparented to this window's toolbar,

@@ -170,7 +170,14 @@ MixerChannelView::MixerChannelView(QWidget* parent, MixerView* mixerView, int ch
 
 		m_loudnessTimer = new QTimer( this );
 		connect( m_loudnessTimer, &QTimer::timeout, this, [this]() {
-			const auto v = Engine::audioEngine()->loudnessMeter().values();
+			// Engine may already be destroyed during shutdown
+			// (MainWindow teardown order); never dereference it.
+			auto * audioEngine = Engine::audioEngine();
+			if( !audioEngine )
+			{
+				return;
+			}
+			const auto v = audioEngine->loudnessMeter().values();
 			const auto fmt = []( float value ) {
 				return std::isfinite( value )
 					? QString::number( value, 'f', 1 )

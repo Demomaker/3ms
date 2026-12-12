@@ -90,6 +90,12 @@ void CPULoadWidget::paintEvent( QPaintEvent *  )
 
 void CPULoadWidget::updateCpuLoad()
 {
+	// Engine may already be destroyed during shutdown
+	// (MainWindow teardown order); never dereference it.
+	if( !Engine::audioEngine() )
+	{
+		return;
+	}
 	// Additional display smoothing for the main load-value. Stronger averaging
 	// cannot be used directly in the profiler: cpuLoad() must react fast enough
 	// to be useful as overload indicator in AudioEngine::criticalXRuns().
