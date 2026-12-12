@@ -73,6 +73,11 @@ public:
 	virtual void recalc();
 	virtual void envRecalc();
 	virtual void playNote();
+	virtual void resetState()
+	{
+		m_vcf.c0 = 0.f;
+		m_vcf.e = { 0.f, 0.f };
+	}
 	virtual sample_t process(sample_t samp) = 0;
 
 protected:
@@ -95,6 +100,11 @@ public:
 
 	void recalc() override;
 	void envRecalc() override;
+	void resetState() override
+	{
+		Lb302Filter::resetState();
+		m_iir2.d = { 0.f, 0.f };
+	}
 	sample_t process(sample_t samp) override;
 
 protected:
@@ -122,6 +132,12 @@ public:
 
 	void envRecalc() override;
 	void recalc() override;
+	void resetState() override
+	{
+		Lb302Filter::resetState();
+		m_ay = { 0.f, 0.f, 0.f };
+		m_lastin = 0.f;
+	}
 	sample_t process(sample_t samp) override;
 
 protected:
@@ -144,6 +160,7 @@ public:
 	Lb302Synth(InstrumentTrack*);
 	void play(SampleFrame* working_buffer) override;
 	void playNote(NotePlayHandle* nph, SampleFrame* working_buffer) override;
+	void resetState() override;
 	void deleteNotePluginData(NotePlayHandle* nph) override;
 	void saveSettings(QDomDocument& doc, QDomElement& el) override;
 	void loadSettings(const QDomElement& el) override;

@@ -495,6 +495,39 @@ void Lb302Synth::process(SampleFrame* outbuf, const f_cnt_t size)
 }
 
 
+void Lb302Synth::resetState()
+{
+	// Deterministic restart between playbacks/exports (#7234):
+	// zero oscillator, filter, VCA and slide state, drain any
+	// queued notes from the previous session, and let the next
+	// note re-trigger the envelope from scratch.
+	m_vcoInc = 0.f;
+	m_vcoK = 0.f;
+	m_vcoC = 0.f;
+	m_newFreq = false;
+	m_trueFreq = 0.f;
+	m_slide = 0.f;
+	m_slideInc = 0.f;
+	m_slideBase = 0.f;
+	for( auto & filter : m_vcfs )
+	{
+		if( filter )
+		{
+			filter->resetState();
+		}
+	}
+	m_vcfEnvPos = s_envInc;
+	m_releaseFrame = 0;
+	m_vca = 0.f;
+	m_vcaMode = VcaMode::NeverPlayed;
+	m_playingNote = nullptr;
+
+	const auto writeCommitted = m_notesWriteCommitted.load( std::memory_order_acquire );
+	m_notesReadSeq.store( writeCommitted, std::memory_order_release );
+}
+
+
+
 void Lb302Synth::playNote(NotePlayHandle* nph, SampleFrame*)
 {
 	if (nph->isMasterNote() || (nph->hasParent() && nph->isReleased())) { return; }

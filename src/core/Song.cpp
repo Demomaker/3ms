@@ -42,6 +42,8 @@
 #include "MixerView.h"
 #include "GuiApplication.h"
 #include "ExportFilter.h"
+#include "Instrument.h"
+#include "lmms_math.h"
 #include "InstrumentTrack.h"
 #include "Keymap.h"
 #include "NotePlayHandle.h"
@@ -501,8 +503,41 @@ int Song::getExportProgress() const
 	return (float)pos/(float)m_exportEffectiveLength*100.0f;
 }
 
+namespace
+{
+
+// Reset persistent synth state on every instrument so
+// playbacks and exports start deterministically (#7234).
+// Called from playSong() (GUI thread) and startExport()
+// (render thread, before the file device starts; the live
+// device has already been stopped by setAudioDevice()).
+void resetAllInstrumentStates( Song * song )
+{
+	auto resetTrack = []( Track * track ) {
+		auto * it = dynamic_cast<InstrumentTrack *>( track );
+		if( it && it->instrument() )
+		{
+			it->instrument()->resetState();
+		}
+	};
+	for( auto * track : song->tracks() )
+	{
+		resetTrack( track );
+	}
+	for( auto * track : Engine::patternStore()->tracks() )
+	{
+		resetTrack( track );
+	}
+}
+
+} // namespace
+
+
+
 void Song::playSong()
 {
+	resetAllInstrumentStates( this );
+
 	m_recording = false;
 
 	if( isStopped() == false )
@@ -721,6 +756,16 @@ void Song::stop()
 void Song::startExport()
 {
 	stop();
+
+	resetAllInstrumentStates( this );
+
+	// Deterministic exports: instruments using the global
+	// rand() (e.g. Kicker's noise oscillator, seeded from
+	// time/pid in main()) otherwise render differently on
+	// every export. Reseeding here makes them reproducible;
+	// live playback is unaffected (export runs offline).
+	std::srand( 1 );
+	fastRandReset();
 
 	m_exporting = true;
 	updateLength();

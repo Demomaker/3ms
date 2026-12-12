@@ -391,6 +391,15 @@ gui::PluginView* OpulenzInstrument::instantiateView( QWidget * _parent )
 }
 
 
+void OpulenzInstrument::resetState()
+{
+	// Fresh chip state for deterministic playback/export
+	// (same reinit as the sample-rate-change path).
+	reloadEmulator();
+}
+
+
+
 void OpulenzInstrument::play( SampleFrame* _working_buffer )
 {
 	emulatorMutex.lock();

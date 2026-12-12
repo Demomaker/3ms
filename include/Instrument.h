@@ -86,6 +86,15 @@ public:
 	{
 	}
 
+	//! @brief Reset per-playback synth state (oscillator phase,
+	//! filter/envelope state) so repeated playbacks/exports are
+	//! deterministic. Called by Song at playback/export start.
+	//! Default implementation does nothing (stateless or
+	//! note-local instruments need no reset).
+	virtual void resetState()
+	{
+	}
+
 	// needed for deleting plugin-specific-data of a note - plugin has to
 	// cast void-ptr so that the plugin-data is deleted properly
 	// (call of dtor if it's a class etc.)

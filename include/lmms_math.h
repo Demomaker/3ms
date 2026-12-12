@@ -83,13 +83,32 @@ inline auto absFraction(std::floating_point auto x) noexcept
 }
 
 
+namespace detail
+{
+inline unsigned long & fastRandState() noexcept
+{
+	thread_local unsigned long s_next = 1;
+	return s_next;
+}
+} // namespace detail
+
 //! @brief Returns a pseudorandom integer within [0, 32768).
 //! @returns A pseudorandom integer greater than or equal to 0 and less than 32767.
 inline int fastRand() noexcept
 {
-	thread_local unsigned long s_next = 1;
+	unsigned long & s_next = detail::fastRandState();
 	s_next = s_next * 1103515245 + 12345;
 	return s_next / 65536 % 32768;
+}
+
+
+
+//! @brief Reseeds fastRand() on the current thread, making
+//! noise-based rendering deterministic across exports
+//! (called from Song::startExport on the render thread).
+inline void fastRandReset() noexcept
+{
+	detail::fastRandState() = 1;
 }
 
 
