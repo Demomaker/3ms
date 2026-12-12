@@ -40,6 +40,13 @@ AudioEngineProfiler::AudioEngineProfiler() :
 
 void AudioEngineProfiler::finishPeriod( sample_rate_t sampleRate, f_cnt_t framesPerPeriod )
 {
+	// A not-yet-negotiated device can report a zero sample rate;
+	// never divide by it (SIGFPE on the audio thread).
+	if( sampleRate == 0 || framesPerPeriod == 0 )
+	{
+		return;
+	}
+
 	// Time taken to process all data and fill the audio buffer.
 	const unsigned int periodElapsed = m_periodTimer.elapsed();
 	// Maximum time the processing can take before causing buffer underflow. Convert to us.

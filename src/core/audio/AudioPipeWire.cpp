@@ -792,7 +792,7 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 	{
 		m_inputBox->setCurrentIndex( inputIdx );
 	}
-	form->addRow( tr( "Recording input device (restart required)" ), m_inputBox );
+	form->addRow( tr( "Recording input device" ), m_inputBox );
 
 	m_quantumBox = new QComboBox( this );
 	for( int quantum : { 256, 512, 1024, 2048 } )
@@ -800,7 +800,7 @@ AudioPipeWire::setupWidget::setupWidget( QWidget * _parent ) :
 		m_quantumBox->addItem( QString::number( quantum ), quantum );
 	}
 	m_quantumBox->setCurrentIndex( m_quantumBox->findData( pipeWireQuantum() ) );
-	form->addRow( tr( "Quantum (frames, restart required)" ), m_quantumBox );
+	form->addRow( tr( "Quantum (frames)" ), m_quantumBox );
 }
 
 

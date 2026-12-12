@@ -421,6 +421,15 @@ void AudioEngine::doSetAudioDevice( AudioDevice * _dev )
 	// ProjectRenderer, and after ProjectRenderer calls this function,
 	// it does not access the old device anymore.
 	if( m_audioDev != m_oldAudioDev ) {delete m_audioDev;}
+	// Clear the pointer before a replacement device is constructed
+	// below: AudioDevice's constructor seeds its sample rate from
+	// outputSampleRate(), which dereferences m_audioDev while it
+	// is non-null. Left dangling after the delete, the new device
+	// inherits whatever rate the freed object happened to hold
+	// (observed as 0 on a live device swap, crashing the profiler
+	// with SIGFPE). Null makes outputSampleRate() fall back to
+	// m_baseSampleRate, as it does at startup.
+	m_audioDev = nullptr;
 
 	if( _dev )
 	{

@@ -673,8 +673,6 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 
 	setSampleRate(m_sampleRate);
 
-	connect(m_sampleRateSlider, &QSlider::valueChanged, this, &SetupDialog::showRestartWarning);
-
 	connect(m_sampleRateSlider, &QSlider::valueChanged, this,
 		[setSampleRate](int value) { setSampleRate(SUPPORTED_SAMPLERATES[value]); });
 
@@ -695,8 +693,6 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 
 	connect(m_bufferSizeSlider, SIGNAL(valueChanged(int)),
 			this, SLOT(setBufferSize(int)));
-	connect(m_bufferSizeSlider, SIGNAL(valueChanged(int)),
-			this, SLOT(showRestartWarning()));
 	bufferSizeSubLayout->addWidget(m_bufferSizeSlider, 1);
 
 	auto bufferSize_reset_btn = new QPushButton(embed::getIconPixmap("reload"), "", bufferSizeBox);
@@ -1056,6 +1052,25 @@ void SetupDialog::accept()
 	from taking mouse input, rendering the application unusable. */
 	QDialog::accept();
 
+	// Snapshot the audio-engine settings that are consumed when
+	// an audio device is constructed, before anything overwrites
+	// them. If they differ after saving, the device (and its
+	// streams, e.g. the PipeWire recording input) is recreated
+	// live below instead of requiring an app restart.
+	const QStringList audioKeys{
+		QStringLiteral( "audiodev" ),
+		QStringLiteral( "samplerate" ),
+		QStringLiteral( "framesperaudiobuffer" ),
+		QStringLiteral( "pipewireinput" ),
+		QStringLiteral( "pipewirequantum" ),
+	};
+	QMap<QString, QString> oldAudioValues;
+	for( const auto & key : audioKeys )
+	{
+		oldAudioValues[key] =
+			ConfigManager::inst()->value( "audioengine", key );
+	}
+
 	ConfigManager::inst()->setValue("tooltips", "disabled",
 					QString::number(!m_tooltips));
 	ConfigManager::inst()->setValue("ui", "displaywaveform",
@@ -1181,6 +1196,35 @@ void SetupDialog::accept()
 		it.value()->saveSettings();
 	}
 	ConfigManager::inst()->saveConfigFile();
+
+	// Apply audio-device changes immediately: recreate the
+	// device from the just-saved config (setAudioDevice(nullptr)
+	// goes through tryAudioDevices()). This picks up a changed
+	// interface, sample rate, buffer size and the PipeWire
+	// recording input / quantum without an app restart; the old
+	// device is stopped and deleted by setAudioDevice().
+	bool audioChanged = false;
+	for( auto it = oldAudioValues.constBegin();
+		it != oldAudioValues.constEnd(); ++it )
+	{
+		if( ConfigManager::inst()->value( "audioengine", it.key() )
+				!= it.value() )
+		{
+			audioChanged = true;
+			break;
+		}
+	}
+	if( audioChanged && Engine::audioEngine()
+		&& !Engine::getSong()->isExporting() )
+	{
+		Engine::audioEngine()->setAudioDevice( nullptr, true );
+		// The output sample rate may have changed; regenerate
+		// the CAVA feed config to match.
+		if( auto * mw = getGUI()->mainWindow() )
+		{
+			mw->applyCavaSettings();
+		}
+	}
 }
 
 
