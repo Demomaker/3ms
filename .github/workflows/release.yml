@@ -262,7 +262,7 @@ jobs:
         # upload-artifact v7 with archive:false names artifacts
         # by file name (3ms-*-linux-*.AppImage), so a name
         # pattern would miss them; download everything merged.
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
