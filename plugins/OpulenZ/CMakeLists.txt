@@ -14,3 +14,6 @@ build_plugin(opulenz
 	EMBEDDED_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.png"
 )
 target_link_libraries(opulenz adplug)
+# The wrapper includes vendored adplug headers; treat like the
+# adplug library itself so their warnings don't fail WERROR builds.
+set_target_properties(opulenz PROPERTIES SYSTEM TRUE)

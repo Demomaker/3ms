@@ -42,6 +42,12 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	if(USE_WERROR)
 		list(APPEND COMPILE_ERROR_FLAGS
 			"-Werror" # Treat warnings as errors
+			# Newer GCCs deprecate arithmetic on unscoped enums;
+			# vendored plugin code (e.g. game-music-emu) uses it
+			# pervasively. Demote to warnings instead of failing
+			# the whole build (same rationale as -Wno-array-bounds).
+			"-Wno-error=deprecated-enum-enum-conversion"
+			"-Wno-error=deprecated-enum-float-conversion"
 		)
 	endif()
 elseif(MSVC)

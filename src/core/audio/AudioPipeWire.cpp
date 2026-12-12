@@ -50,6 +50,32 @@ namespace lmms
 static constexpr int CONNECT_TIMEOUT_MS = 5000;
 static constexpr int CONNECT_POLL_MS = 10;
 
+// spa_format_audio_parse/build exist only since PipeWire 0.3.65;
+// older headers (e.g. Ubuntu 22.04's 0.3.48) provide the _raw_
+// variants instead, and PipeWire >= 1.0 removed the _raw_ ones.
+// Our pods are always raw audio, for which both produce identical
+// results, so branch at compile time on the header version.
+static int parseAudioFormat( const struct spa_pod * pod,
+	struct spa_audio_info * info )
+{
+#if PW_CHECK_VERSION( 0, 3, 65 )
+	return spa_format_audio_parse( pod, info );
+#else
+	return spa_format_audio_raw_parse( pod, &info->info.raw );
+#endif
+}
+
+static const struct spa_pod * buildAudioFormat(
+	struct spa_pod_builder * builder, uint32_t id,
+	struct spa_audio_info * info )
+{
+#if PW_CHECK_VERSION( 0, 3, 65 )
+	return spa_format_audio_build( builder, id, info );
+#else
+	return spa_format_audio_raw_build( builder, id, &info->info.raw );
+#endif
+}
+
 //! Configured PipeWire quantum in frames. Smaller = lower latency
 //! and smoother playhead updates (position arrives per period),
 //! larger = more scheduling slack on loaded/timeshared systems.
@@ -197,8 +223,8 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 		// this round-trip and send Format directly, but pw-media-session
 		// based setups need these two steps.)
 		struct spa_audio_info info = {};
-		// spa_format_audio_parse returns >= 0 on success, negative on error
-		if( spa_format_audio_parse( param, &info ) >= 0 && stream )
+		// parseAudioFormat returns >= 0 on success, negative on error
+		if( parseAudioFormat( param, &info ) >= 0 && stream )
 		{
 			if( cb->capture )
 			{
@@ -208,11 +234,19 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 			spa_pod_builder_init( &builder, self->m_podBuffer,
 				sizeof( self->m_podBuffer ) );
 			const struct spa_pod * formatPod =
-				spa_format_audio_build( &builder, 0, &info );
+				buildAudioFormat( &builder, 0, &info );
 			if( formatPod )
 			{
-				pw_stream_set_param( stream,
-					SPA_PARAM_Format, formatPod );
+				// pw_stream_set_param only exists since
+				// PipeWire 0.3.71+; pw_stream_update_params
+				// is the portable equivalent present in
+				// every version we support. The built pod
+				// already carries the SPA_PARAM_Format id
+				// (built with id 0 objects carry their type;
+				// update_params sets it as the Format param
+				// during negotiation).
+				const struct spa_pod * params[] = { formatPod };
+				pw_stream_update_params( stream, params, 1 );
 			}
 		}
 	}
@@ -221,7 +255,7 @@ void AudioPipeWire::onStreamParamChanged( void * userdata, uint32_t id,
 		if( cb->capture && param )
 		{
 			struct spa_audio_info info = {};
-			if( spa_format_audio_parse( param, &info ) >= 0 )
+			if( parseAudioFormat( param, &info ) >= 0 )
 			{
 				self->m_captureChannels = info.info.raw.channels;
 			}
@@ -304,7 +338,7 @@ bool AudioPipeWire::connectStream()
 	struct spa_pod_builder builder;
 	spa_pod_builder_init( &builder, m_podBuffer, sizeof( m_podBuffer ) );
 	const struct spa_pod * params[1];
-	params[0] = spa_format_audio_build( &builder, SPA_PARAM_EnumFormat, &info );
+	params[0] = buildAudioFormat( &builder, SPA_PARAM_EnumFormat, &info );
 	if( !params[0] )
 	{
 		qCritical( "Building PipeWire format pod failed" );
@@ -402,7 +436,7 @@ bool AudioPipeWire::connectCaptureStream()
 	struct spa_pod_builder builder;
 	spa_pod_builder_init( &builder, m_podBuffer, sizeof( m_podBuffer ) );
 	const struct spa_pod * params[1];
-	params[0] = spa_format_audio_build( &builder, SPA_PARAM_EnumFormat, &info );
+	params[0] = buildAudioFormat( &builder, SPA_PARAM_EnumFormat, &info );
 	if( !params[0] )
 	{
 		qWarning( "Building PipeWire capture format pod failed - "
