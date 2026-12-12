@@ -135,7 +135,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: 3ms-linux-x86_64
-          archive: false
           path: build/3ms-*.AppImage
   linux-arm64:
     name: linux-arm64
@@ -231,7 +230,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: 3ms-linux-arm64
-          archive: false
           path: build/3ms-*.AppImage
   sbom:
     name: sbom
@@ -262,7 +260,10 @@ jobs:
         # download-artifact's merged download proved flaky on
         # the ~155 MB AppImages (failed after internal retries
         # while the small SBOM succeeded). Download each
-        # artifact separately with gh + shell retries.
+        # artifact separately with gh + shell retries. The
+        # uploads use the default zipped archives named by
+        # the `name:` input (archive:false would store raw
+        # files that gh cannot extract).
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -279,8 +280,8 @@ jobs:
             echo "ERROR: could not download '$pattern' after 3 attempts"
             return 1
           }
-          download_with_retry '3ms-*-linux-x86_64.AppImage'
-          download_with_retry '3ms-*-linux-aarch64.AppImage'
+          download_with_retry '3ms-linux-x86_64'
+          download_with_retry '3ms-linux-arm64'
           download_with_retry 'sbom-*'
           ls -la dist
       - name: Generate checksums
