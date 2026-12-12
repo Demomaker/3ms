@@ -198,6 +198,15 @@ public:
 	SongEditor* m_editor;
 	void syncEditMode();
 
+	//! @brief Start recording via the transport (used by the
+	//! control server; equivalent to pressing Record).
+	void startRecording();
+
+	//! @brief Select the record-target sample track by name
+	//! (used by the control server).
+	//! @return true if a sample track with that name exists.
+	bool selectRecordTrackByName( const QString & name );
+
 protected:
 	void resizeEvent( QResizeEvent * event ) override;
 	void changeEvent( QEvent * ) override;

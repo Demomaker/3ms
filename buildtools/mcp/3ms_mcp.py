@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Minimal MCP (Model Context Protocol) stdio server for 3MS.
+
+Bridges MCP tool calls to the in-app control socket started with
+`3ms --control <socket>` (see src/gui/ControlServer.cpp), so AI
+agents can launch 3MS, inspect its UI/state, drive playback and
+recording, screenshot it, and render projects headlessly.
+
+No third-party dependencies: speaks newline-delimited JSON-RPC 2.0
+(MCP revision 2024-11-05) on stdin/stdout. Diagnostics go to stderr.
+
+Configuration via environment:
+  3MS_BINARY          Path to the 3ms binary (default: $PATH lookup,
+                      then build-host/build/3ms relative to cwd)
+  3MS_CONTROL_SOCKET  Socket path to use (default: a temp file)
+"""
+
+import base64
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+SERVER_NAME = "3ms-control"
+SERVER_VERSION = "0.1.0"
+PROTOCOL_VERSION = "2024-11-05"
+
+SOCKET_PATH = os.environ.get(
+    "3MS_CONTROL_SOCKET",
+    os.path.join(tempfile.gettempdir(), f"3ms-mcp-{os.getpid()}.sock"),
+)
+_env_binary = os.environ.get("3MS_BINARY", "")
+
+_process = None
+_log_file = None
+
+
+def log(*args):
+    print(f"[{SERVER_NAME}]", *args, file=sys.stderr, flush=True)
+
+
+def find_binary(explicit=""):
+    if explicit:
+        return explicit
+    if _env_binary:
+        return _env_binary
+    found = shutil.which("3ms")
+    if found:
+        return found
+    candidate = os.path.join(os.getcwd(), "build-host", "build", "3ms")
+    return candidate
+
+
+def control_call(cmd, timeout=30):
+    """Send one JSON command to the 3MS control socket."""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        sock.connect(SOCKET_PATH)
+        sock.sendall((json.dumps(cmd) + "\n").encode())
+        data = b""
+        while b"\n" not in data:
+            chunk = sock.recv(1 << 20)
+            if not chunk:
+                break
+            data += chunk
+    finally:
+        sock.close()
+    if not data:
+        raise RuntimeError("no response from 3MS control socket")
+    reply = json.loads(data.split(b"\n")[0])
+    if not reply.get("ok"):
+        raise RuntimeError(reply.get("error", "unknown control error"))
+    return reply.get("result", {})
+
+
+def launch(binary="", project="", offscreen=True, extra_args=None):
+    global _process, _log_file
+    if _process and _process.poll() is None:
+        raise RuntimeError("3MS is already running under this server")
+    binary = find_binary(binary)
+    argv = [binary, "--control", SOCKET_PATH]
+    if project:
+        argv.append(project)
+    if extra_args:
+        argv += list(extra_args)
+    env = dict(os.environ)
+    if offscreen:
+        env["QT_QPA_PLATFORM"] = "offscreen"
+    if os.path.exists(SOCKET_PATH):
+        os.unlink(SOCKET_PATH)
+    _log_file = open(os.path.join(tempfile.gettempdir(), "3ms-mcp-3ms.log"), "ab")
+    _process = subprocess.Popen(
+        argv, env=env, stdin=subprocess.DEVNULL,
+        stdout=_log_file, stderr=_log_file, start_new_session=True,
+    )
+    deadline = time.time() + 30
+    last_error = None
+    while time.time() < deadline:
+        if _process.poll() is not None:
+            raise RuntimeError(
+                f"3MS exited immediately with code {_process.returncode}; "
+                f"see {tempfile.gettempdir()}/3ms-mcp-3ms.log")
+        try:
+            result = control_call({"cmd": "ping"}, timeout=2)
+            return {"launched": binary, "pid": _process.pid, **result}
+        except Exception as exc:  # socket not up yet
+            last_error = exc
+            time.sleep(0.25)
+    raise RuntimeError(f"3MS did not answer on the control socket: {last_error}")
+
+
+def stop():
+    global _process
+    if not _process or _process.poll() is not None:
+        return {"stopped": True, "was_running": False}
+    try:
+        control_call({"cmd": "quit"}, timeout=3)
+    except Exception:
+        pass
+    try:
+        _process.wait(timeout=6)
+    except subprocess.TimeoutExpired:
+        _process.terminate()
+        try:
+            _process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            _process.kill()
+            _process.wait(timeout=3)
+    _process = None
+    return {"stopped": True, "was_running": True}
+
+
+TOOLS = [
+    {
+        "name": "launch_3ms",
+        "description": "Launch 3MS (offscreen by default) with its control "
+                       "socket enabled and wait until it answers ping.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "binary": {"type": "string", "description": "Path to the 3ms binary (optional)"},
+                "project": {"type": "string", "description": "Project file to open on launch (optional)"},
+                "offscreen": {"type": "boolean", "description": "Run with QT_QPA_PLATFORM=offscreen (default true)", "default": True},
+            },
+        },
+    },
+    {
+        "name": "stop_3ms",
+        "description": "Quit the launched 3MS instance (graceful quit, then terminate/kill if needed).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "ping",
+        "description": "Ping the running 3MS instance via its control socket.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "status",
+        "description": "Playback engine status: playing/recording, tempo, position, "
+                       "length, sample rate, audio device, CPU load, loudness meter values.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "screenshot",
+        "description": "Grab a PNG screenshot of a window (main, songeditor, pianoroll) "
+                       "and return it as an image.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string", "enum": ["main", "songeditor", "pianoroll"], "default": "main"},
+            },
+        },
+    },
+    {
+        "name": "ui_tree",
+        "description": "Dump the main-window widget tree (class, name, text, geometry, "
+                       "visibility) for semantic UI inspection.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "budget": {"type": "integer", "description": "Maximum number of widgets to include", "default": 3000},
+            },
+        },
+    },
+    {
+        "name": "project_info",
+        "description": "Current project: tempo, length, and every track with its clips "
+                       "(start/length in ticks, mute state, sample record-arm).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "play",
+        "description": "Start (or toggle pause) song playback.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "stop_playback",
+        "description": "Stop playback and finish any recording take.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "record",
+        "description": "Start recording audio input onto a sample track (creates/arms a clip automatically).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string", "description": "Sample track name to record onto (optional)"},
+            },
+        },
+    },
+    {
+        "name": "render",
+        "description": "Start rendering the open project to a WAV file (async; poll render_status).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Output WAV path (required)"},
+            },
+        },
+    },
+    {
+        "name": "render_status",
+        "description": "Poll the state/progress of a render started with render.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "config_get",
+        "description": "Read one config value (group + key, e.g. audioengine/samplerate).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["group", "key"],
+            "properties": {
+                "group": {"type": "string"},
+                "key": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "config_set",
+        "description": "Write one config value; known live-apply keys (audio device settings, "
+                       "background artwork, CAVA, tooltips, layer alphas) take effect immediately.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["group", "key", "value"],
+            "properties": {
+                "group": {"type": "string"},
+                "key": {"type": "string"},
+                "value": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "open_project",
+        "description": "Open a project file (.mmp/.mmpz) in the running instance.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {"path": {"type": "string"}},
+        },
+    },
+]
+
+
+def text_content(obj):
+    return {"type": "text", "text": json.dumps(obj, indent=2)}
+
+
+def call_tool(name, arguments):
+    arguments = arguments or {}
+    if name == "launch_3ms":
+        return [text_content(launch(
+            binary=arguments.get("binary", ""),
+            project=arguments.get("project", ""),
+            offscreen=arguments.get("offscreen", True),
+        ))]
+    if name == "stop_3ms":
+        return [text_content(stop())]
+    if name == "ping":
+        return [text_content(control_call({"cmd": "ping"}))]
+    if name == "status":
+        return [text_content(control_call({"cmd": "status"}))]
+    if name == "screenshot":
+        result = control_call({"cmd": "screenshot", "target": arguments.get("target", "main")})
+        with open(result["path"], "rb") as fh:
+            data = base64.b64encode(fh.read()).decode()
+        return [
+            {"type": "image", "data": data, "mimeType": "image/png"},
+            text_content(result),
+        ]
+    if name == "ui_tree":
+        return [text_content(control_call(
+            {"cmd": "ui_tree", "budget": arguments.get("budget", 3000)}))]
+    if name == "project_info":
+        return [text_content(control_call({"cmd": "project_info"}))]
+    if name == "play":
+        return [text_content(control_call({"cmd": "play"}))]
+    if name == "stop_playback":
+        return [text_content(control_call({"cmd": "stop"}))]
+    if name == "record":
+        cmd = {"cmd": "record"}
+        if arguments.get("track"):
+            cmd["track"] = arguments["track"]
+        return [text_content(control_call(cmd))]
+    if name == "render":
+        return [text_content(control_call({"cmd": "render", "path": arguments.get("path", "")}))]
+    if name == "render_status":
+        return [text_content(control_call({"cmd": "render_status"}))]
+    if name == "config_get":
+        return [text_content(control_call(
+            {"cmd": "config_get", "group": arguments.get("group", ""), "key": arguments.get("key", "")}))]
+    if name == "config_set":
+        return [text_content(control_call({
+            "cmd": "config_set",
+            "group": arguments.get("group", ""),
+            "key": arguments.get("key", ""),
+            "value": arguments.get("value", ""),
+        }))]
+    if name == "open_project":
+        return [text_content(control_call({"cmd": "open_project", "path": arguments.get("path", "")}))]
+    raise RuntimeError(f"unknown tool: {name}")
+
+
+def handle(request):
+    method = request.get("method", "")
+    req_id = request.get("id")
+    params = request.get("params") or {}
+
+    def result(payload):
+        return {"jsonrpc": "2.0", "id": req_id, "result": payload}
+
+    def error(code, message):
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+    if method == "initialize":
+        return result({
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+        })
+    if method == "ping":
+        return result({})
+    if method == "tools/list":
+        return result({"tools": TOOLS})
+    if method == "tools/call":
+        try:
+            content = call_tool(params.get("name", ""), params.get("arguments"))
+            return result({"content": content, "isError": False})
+        except Exception as exc:
+            log("tool error:", params.get("name"), exc)
+            return result({
+                "content": [{"type": "text", "text": str(exc)}],
+                "isError": True,
+            })
+    if req_id is None:
+        return None  # notification, no reply
+    return error(-32601, f"method not found: {method}")
+
+
+def main():
+    log("listening on stdio, socket:", SOCKET_PATH)
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        reply = handle(request)
+        if reply is not None:
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+    stop()
+
+
+if __name__ == "__main__":
+    main()

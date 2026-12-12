@@ -74,6 +74,7 @@
 #include "embed.h"
 #include "Engine.h"
 #include "GuiApplication.h"
+#include "ControlServer.h"
 #include "Hardware.h"
 #include "ImportFilter.h"
 #include "MainWindow.h"
@@ -277,6 +278,9 @@ void printHelp()
 		"      --diagnostics <file>       Write diagnostic information to <file>\n"
 		"                                   and exit. Review before sharing: it\n"
 		"                                   contains local paths.\n"
+		"      --control <socket>         Listen on a local control socket\n"
+		"                                   (JSON lines) for scripts/agents.\n"
+		"                                   Also via $3MS_CONTROL_SOCKET.\n"
 		"  -h, --help                     Show this usage information and exit.\n"
 		"  -v, --version                  Show version information and exit.\n"
 		"\nOptions if no action is given:\n"
@@ -473,7 +477,7 @@ int main( int argc, char * * argv )
 	bool renderLoop = false;
 	bool renderTracks = false;
 	QString fileToLoad, fileToImport, renderOut, profilerOutputFile, configFile,
-		diagnosticsFile;
+		diagnosticsFile, controlSocketPath;
 
 	// first of two command-line parsing stages
 	for (int i = 1; i < argc; ++i)
@@ -502,6 +506,13 @@ int main( int argc, char * * argv )
 		else if (arg == "--diagnostics")
 		{
 			coreOnly = true;
+		}
+		else if (arg == "--control")
+		{
+			if (i + 1 < argc)
+			{
+				controlSocketPath = argv[++i];
+			}
 		}
 		else if (arg == "--allowroot")
 		{
@@ -885,6 +896,17 @@ int main( int argc, char * * argv )
 
 			diagnosticsFile = QString::fromLocal8Bit( argv[i] );
 		}
+		else if( arg == "--control" )
+		{
+			++i;
+
+			if( i == argc )
+			{
+				return usageError( "No control socket path specified" );
+			}
+
+			controlSocketPath = QString::fromLocal8Bit( argv[i] );
+		}
 		else
 		{
 			if( argv[i][0] == '-' )
@@ -1012,7 +1034,18 @@ int main( int argc, char * * argv )
 	{
 		using namespace lmms::gui;
 
-		new GuiApplication();
+		auto * guiApp = new GuiApplication();
+
+		// Local control socket for scripts/AI agents (opt-in only;
+		// started before the recovery dialog so automation works
+		// even while it is up).
+		const QString controlPath = controlSocketPath.isEmpty()
+			? qEnvironmentVariable( "3MS_CONTROL_SOCKET" ) : controlSocketPath;
+		if( !controlPath.isEmpty() )
+		{
+			auto * controlServer = new ControlServer( controlPath, guiApp );
+			controlServer->start();
+		}
 
 		// re-intialize RNG - shared libraries might have srand() or
 		// srandom() calls in their init procedure

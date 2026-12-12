@@ -1597,6 +1597,29 @@ void SongEditorWindow::ensureRecordClip()
 
 
 
+void SongEditorWindow::startRecording()
+{
+	record();
+}
+
+
+
+bool SongEditorWindow::selectRecordTrackByName( const QString & name )
+{
+	for( auto * track : m_editor->m_song->tracks() )
+	{
+		auto * sampleTrack = dynamic_cast<SampleTrack *>( track );
+		if( sampleTrack && sampleTrack->name() == name )
+		{
+			setRecordTarget( sampleTrack );
+			return true;
+		}
+	}
+	return false;
+}
+
+
+
 void SongEditorWindow::record()
 {
 	ensureRecordClip();
