@@ -1216,16 +1216,10 @@ void MainWindow::setTabbedLayout( bool tabbed )
 
 void MainWindow::resetWindowLayout()
 {
-	SubWindow * songEditorWin = nullptr;
-	for( auto * genericWin : m_workspace->subWindowList() )
-	{
-		auto * win = qobject_cast<SubWindow *>( genericWin );
-		if( win && win->widget() == getGUI()->songEditor() )
-		{
-			songEditorWin = win;
-			break;
-		}
-	}
+	// Via the editor widget's parent so this also finds the
+	// Song Editor after its tab was closed (removed from area)
+	auto * songEditorWin = qobject_cast<SubWindow *>(
+		getGUI()->songEditor()->parentWidget() );
 
 	if( !songEditorWin )
 	{
@@ -1234,18 +1228,16 @@ void MainWindow::resetWindowLayout()
 
 	if( m_workspace->viewMode() == QMdiArea::TabbedView )
 	{
-		// Tabbed mode: never hide editors (Qt disables hidden
-		// subwindows' tabs). Show all so every tab is clickable,
-		// then activate the Song Editor; the area displays only it.
-		for( auto * genericWin : m_workspace->subWindowList() )
+		// Tidy start: only the Song Editor tab initially; other
+		// editors join the tray when first opened (their
+		// subwindows reattach on show).
+		removeAllSubWindowsExcept( songEditorWin );
+		liftSubWindowConstraints( songEditorWin );
+		if( !songEditorWin->mdiArea() )
 		{
-			auto * win = qobject_cast<SubWindow *>( genericWin );
-			if( win && !win->isDetached() )
-			{
-				liftSubWindowConstraints( win );
-				win->show();
-			}
+			m_workspace->addSubWindow( songEditorWin );
 		}
+		songEditorWin->show();
 		songEditorWin->showMaximized();
 		m_workspace->setActiveSubWindow( songEditorWin );
 
@@ -1276,54 +1268,58 @@ void MainWindow::resetWindowLayout()
 }
 
 
+void MainWindow::removeAllSubWindowsExcept( QMdiSubWindow * keep )
+{
+	for( auto * genericWin : m_workspace->subWindowList() )
+	{
+		auto * win = qobject_cast<SubWindow *>( genericWin );
+		if( !win || win == keep || win->isDetached() )
+		{
+			continue;
+		}
+		m_workspace->removeSubWindow( win );
+		if( win->widget() )
+		{
+			win->widget()->hide();
+		}
+		win->hide();
+	}
+	syncTabOrder();
+}
+
+
+
 void MainWindow::settleActiveTabbedSubWindow()
 {
-	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
-	{
-		qWarning() << "settleActive ENTER viewMode=" << m_workspace->viewMode()
-			<< "active=" << ( m_workspace->activeSubWindow() && m_workspace->activeSubWindow()->widget()
-				? m_workspace->activeSubWindow()->widget()->metaObject()->className() : "none" );
-	}
 	if( m_workspace->viewMode() != QMdiArea::TabbedView )
 	{
 		return;
 	}
 
-	auto * active = m_workspace->activeSubWindow();
-	if( !active )
-	{
-		for( auto * genericWin : m_workspace->subWindowList() )
-		{
-			auto * win = qobject_cast<SubWindow *>( genericWin );
-			if( win && win->widget() == getGUI()->songEditor() )
-			{
-				active = win;
-				break;
-			}
-		}
-	}
-	if( !active )
+	// Startup in tabbed mode: only the Song-Editor tab initially;
+	// other editors join the tray when first opened.
+	auto * songEditorWin = qobject_cast<SubWindow *>(
+		getGUI()->songEditor()->parentWidget() );
+	if( !songEditorWin || songEditorWin->isDetached() )
 	{
 		return;
 	}
 
+	removeAllSubWindowsExcept( songEditorWin );
+
 	// Same activation sequence as a tab click (see
 	// connectWorkspaceTabBar): session restore alone can leave the
 	// first-shown page blank/capped until the user switches tabs.
-	liftSubWindowConstraints( active );
-	active->show();
-	m_workspace->setActiveSubWindow( active );
-	active->showMaximized();
-
-	scheduleHideOtherSubWindows( active );
-
-	if( qEnvironmentVariableIsSet( "LMMS_DEBUG_SUBWINDOW" ) )
+	liftSubWindowConstraints( songEditorWin );
+	if( !songEditorWin->mdiArea() )
 	{
-		qWarning() << "settleActive:" << ( active->widget() ? active->widget()->metaObject()->className() : "null" )
-			<< "subGeom=" << active->geometry() << "visible=" << active->isVisible()
-			<< "widgetGeom=" << ( active->widget() ? active->widget()->geometry() : QRect() )
-			<< "widgetVisible=" << ( active->widget() && active->widget()->isVisible() );
+		m_workspace->addSubWindow( songEditorWin );
 	}
+	songEditorWin->show();
+	m_workspace->setActiveSubWindow( songEditorWin );
+	songEditorWin->showMaximized();
+
+	scheduleHideOtherSubWindows( songEditorWin );
 }
 
 

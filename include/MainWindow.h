@@ -199,6 +199,9 @@ public:
 	//! shown after startup can come up blank until switched away
 	//! and back. No-op in sub-window mode.
 	void settleActiveTabbedSubWindow();
+	//! @brief Take every subwindow except @p keep out of the
+	//! workspace area (tabs removed; windows reappear on show).
+	void removeAllSubWindowsExcept( QMdiSubWindow * keep );
 
 	bool eventFilter(QObject* watched, QEvent* event) override;
 
