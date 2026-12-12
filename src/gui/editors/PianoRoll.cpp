@@ -2439,6 +2439,16 @@ void PianoRoll::mouseReleaseEvent( QMouseEvent * me )
 
 		if( m_action == Action::MoveNote || m_action == Action::ResizeNote )
 		{
+			// Notify view bound to this clip (e.g. BB step
+			// sequencer): drags mutate notes in place and
+			// rearrangeAllNotes() does not emit dataChanged,
+			// leaving other views stale (#1681). Keyboard
+			// shift/transpose already emit it below.
+			if( m_midiClip )
+			{
+				m_midiClip->dataChanged();
+			}
+
 			// if we only moved one note, deselect it so we can
 			// edit the notes in the note edit area
 			if( selectionCount() == 1 )
