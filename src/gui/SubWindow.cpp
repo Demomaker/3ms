@@ -138,15 +138,19 @@ void SubWindow::paintEvent( QPaintEvent * )
 
 	p.fillPath(path, isActive ? activeColor() : p.pen().brush());
 
-	//Border
-	p.fillRect(0, m_titleBarHeight, width(), height() - m_titleBarHeight, borderColor());
-	//Main window body below the titlebar
-	//With a workspace background image configured, leave the body
-	//transparent so it shows through the editor layers (which
-	//are dimmed translucent fills in that mode).
+	//Border + main window body below the titlebar.
+	//With a workspace background image configured, draw only the
+	//border outline and leave the body transparent so the image
+	//shows through the dimmed editor layers.
 	if( ConfigManager::inst()->backgroundPicFile().isEmpty() )
 	{
+		p.fillRect(0, m_titleBarHeight, width(), height() - m_titleBarHeight, borderColor());
 		p.fillRect(1, m_titleBarHeight, width() - 2, height() - m_titleBarHeight - 1, m_backgroundColor);
+	}
+	else
+	{
+		p.setPen( QPen( borderColor() ) );
+		p.drawRect( 0, m_titleBarHeight, width() - 1, height() - m_titleBarHeight - 1 );
 	}
 
 	// window icon
