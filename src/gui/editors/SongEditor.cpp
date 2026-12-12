@@ -49,6 +49,7 @@
 #include "ComboBox.h"
 #include "ConfigManager.h"
 #include "CPULoadWidget.h"
+#include "CavaVisualizerWidget.h"
 #include "DeprecationHelper.h"
 #include "embed.h"
 #include "GuiApplication.h"
@@ -258,6 +259,14 @@ SongEditor::SongEditor( Song * song ) :
 	vcw_layout->addStretch();
 
 	getGUI()->mainWindow()->addWidgetToToolBar( vc_w );
+
+	// CAVA spectrum visualizer after the CPU monitor (external
+	// cava process; hidden when disabled or unavailable)
+	m_cavaWidget = new CavaVisualizerWidget( tb );
+	getGUI()->mainWindow()->addWidgetToToolBar( m_cavaWidget );
+	m_cavaWidget->setVisible(
+		CavaVisualizerWidget::cavaAvailable()
+		&& ConfigManager::inst()->value( "ui", "cavaenabled", "1" ).toInt() );
 
 	static_cast<QVBoxLayout *>( layout() )->insertWidget( 0, m_timeLine );
 

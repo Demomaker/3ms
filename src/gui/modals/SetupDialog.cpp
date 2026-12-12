@@ -40,6 +40,7 @@
 #include "Engine.h"
 #include "FileDialog.h"
 #include "GuiApplication.h"
+#include "CavaVisualizerWidget.h"
 #include "MainWindow.h"
 #include "MidiSetupWidget.h"
 #include "ProjectJournal.h"
@@ -109,6 +110,9 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 			"ui", "sidebaronright").toInt()),
 	m_sideBarVisible(ConfigManager::inst()->value(
 			"ui", "sidebarvisible", "1").toInt()),
+	m_cavaEnabled(ConfigManager::inst()->value(
+			"ui", "cavaenabled",
+			CavaVisualizerWidget::cavaAvailable() ? "1" : "0").toInt()),
 	m_letPreviewsFinish(ConfigManager::inst()->value(
 			"ui", "letpreviewsfinish").toInt()),
 	m_soloLegacyBehavior(ConfigManager::inst()->value(
@@ -243,6 +247,8 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 		m_tooltips, SLOT(toggleTooltips(bool)), true);
 	addCheckBox(tr("Enable master oscilloscope by default"), guiGroupBox, guiGroupLayout,
 		m_displayWaveform, SLOT(toggleDisplayWaveform(bool)), true);
+	addCheckBox(tr("Enable CAVA visualizer"), guiGroupBox, guiGroupLayout,
+		m_cavaEnabled, SLOT(toggleCavaEnabled(bool)), false);
 	addCheckBox(tr("Enable all note labels in piano roll"), guiGroupBox, guiGroupLayout,
 		m_printNoteLabels, SLOT(toggleNoteLabels(bool)), false);
 	addCheckBox(tr("Show fader ticks"), guiGroupBox, guiGroupLayout,
@@ -292,6 +298,33 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 			tr("Piano-Roll layer opacity"), "bgalpha_piano");
 		m_bgAlphaAutomation = addAlphaSlider(
 			tr("Automation layer opacity"), "bgalpha_automation");
+	}
+
+	{
+		auto addCavaSlider = [guiGroupBox, guiGroupLayout, this](
+				const QString & label, const char * cfgKey,
+				int lo, int hi, int fallback ) {
+			auto * row = new QWidget{guiGroupBox};
+			auto * layout = new QHBoxLayout{row};
+			layout->setContentsMargins(0, 0, 0, 0);
+			layout->addWidget(new QLabel{label, guiGroupBox});
+			auto * slider = new QSlider{Qt::Horizontal, guiGroupBox};
+			slider->setRange(lo, hi);
+			slider->setValue(qBound(lo, ConfigManager::inst()->value(
+				"ui", cfgKey, QString::number(fallback)).toInt(), hi));
+			layout->addWidget(slider, 1);
+			auto * value = new QLabel{guiGroupBox};
+			value->setFixedWidth(48);
+			value->setText(QString::number(slider->value()));
+			layout->addWidget(value);
+			connect(slider, &QSlider::valueChanged, value,
+				[value](int v) { value->setText(QString::number(v)); });
+			guiGroupLayout->addWidget(row);
+			return slider;
+		};
+		m_cavaBars = addCavaSlider(tr("CAVA bars"), "cavabars", 4, 96, 24);
+		m_cavaSensitivity = addCavaSlider(
+			tr("CAVA sensitivity"), "cavasensitivity", 1, 400, 100);
 	}
 
 	m_detachBehaviorComboBox = new QComboBox{guiGroupBox};
@@ -1054,9 +1087,22 @@ void SetupDialog::accept()
 		ConfigManager::inst()->setValue( "ui", "bgalpha_automation",
 			QString::number( m_bgAlphaAutomation->value() ) );
 	}
+	ConfigManager::inst()->setValue( "ui", "cavaenabled",
+		QString::number( m_cavaEnabled ) );
+	if( m_cavaBars )
+	{
+		ConfigManager::inst()->setValue( "ui", "cavabars",
+			QString::number( m_cavaBars->value() ) );
+	}
+	if( m_cavaSensitivity )
+	{
+		ConfigManager::inst()->setValue( "ui", "cavasensitivity",
+			QString::number( m_cavaSensitivity->value() ) );
+	}
 	if( auto * mw = getGUI()->mainWindow() )
 	{
 		mw->refreshSubWindowBackgrounds();
+		mw->applyCavaSettings();
 	}
 	ConfigManager::inst()->setValue("ui", "letpreviewsfinish",
 					QString::number(m_letPreviewsFinish));
@@ -1185,6 +1231,12 @@ void SetupDialog::toggleSideBarOnRight(bool enabled)
 void SetupDialog::toggleSideBarVisible(bool enabled)
 {
 	m_sideBarVisible = enabled;
+}
+
+
+void SetupDialog::toggleCavaEnabled(bool enabled)
+{
+	m_cavaEnabled = enabled;
 }
 
 

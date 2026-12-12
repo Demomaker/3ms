@@ -50,6 +50,7 @@
 #include "FileDialog.h"
 #include "Metronome.h"
 #include "MixerView.h"
+#include "CavaVisualizerWidget.h"
 #include "GuiApplication.h"
 #include "ImportFilter.h"
 #include "InstrumentTrackView.h"
@@ -904,6 +905,25 @@ void MainWindow::applyWorkspaceBackground()
 			}
 		}
 		refreshSubWindowBackgrounds();
+	}
+}
+
+
+
+void MainWindow::applyCavaSettings()
+{
+	auto * se = getGUI() ? getGUI()->songEditor() : nullptr;
+	auto * cava = se && se->m_editor ? se->m_editor->cavaWidget() : nullptr;
+	if( !cava )
+	{
+		return;
+	}
+	const bool enabled = CavaVisualizerWidget::cavaAvailable()
+		&& ConfigManager::inst()->value( "ui", "cavaenabled", "1" ).toInt();
+	cava->setVisible( enabled );
+	if( enabled )
+	{
+		cava->restartProcess();
 	}
 }
 

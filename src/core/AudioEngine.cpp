@@ -304,6 +304,15 @@ void AudioEngine::renderStageEffects()
 
 
 
+void AudioEngine::setMasterTap(
+	std::function<void( std::span<const SampleFrame> )> tap )
+{
+	const std::lock_guard lock( m_masterTapMutex );
+	m_masterTap = std::move( tap );
+}
+
+
+
 void AudioEngine::renderStageMix()
 {
 	AudioEngineProfiler::Probe profilerProbe(m_profiler, AudioEngineProfiler::DetailType::Mixing);
@@ -316,6 +325,19 @@ void AudioEngine::renderStageMix()
 	// BS.1770 loudness measurement on the final master mix (post-gain,
 	// exactly what reaches the output device).
 	m_loudnessMeter.process( { m_outputBufferWrite.get(), m_framesPerPeriod } );
+
+	// Optional master tap (e.g. CAVA visualizer feed), same point.
+	{
+		std::function<void( std::span<const SampleFrame> )> tap;
+		{
+			const std::lock_guard lock( m_masterTapMutex );
+			tap = m_masterTap;
+		}
+		if( tap )
+		{
+			tap( { m_outputBufferWrite.get(), m_framesPerPeriod } );
+		}
+	}
 
 	emit nextAudioBuffer(m_outputBufferRead.get());
 

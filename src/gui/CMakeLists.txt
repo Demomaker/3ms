@@ -103,6 +103,7 @@ SET(LMMS_SRCS
 	gui/widgets/BarModelEditor.cpp
 	gui/widgets/CPULoadWidget.cpp
 	gui/widgets/CaptionMenu.cpp
+	gui/widgets/CavaVisualizerWidget.cpp
 	gui/widgets/ComboBox.cpp
 	gui/widgets/Draggable.cpp
 	gui/widgets/Fader.cpp

@@ -45,6 +45,7 @@ namespace gui
 
 class ActionGroup;
 class AutomatableSlider;
+class CavaVisualizerWidget;
 class ComboBox;
 class LcdSpinBox;
 class MeterDialog;
@@ -79,6 +80,7 @@ public:
 
 	TimeLineWidget* timeLine() const { return m_timeLine; }
 	PositionLine* positionLine() const { return m_positionLine; }
+	CavaVisualizerWidget* cavaWidget() const { return m_cavaWidget; }
 
 public slots:
 	void scrolled( int new_pos );
@@ -142,6 +144,7 @@ private:
 
 	TimeLineWidget* m_timeLine;
 	PositionLine* m_positionLine;
+	CavaVisualizerWidget* m_cavaWidget = nullptr;
 
 	MeterDialog * m_timeSigDisplay;
 	AutomatableSlider * m_masterVolumeSlider;

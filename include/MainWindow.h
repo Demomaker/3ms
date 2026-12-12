@@ -85,6 +85,9 @@ public:
 	//! @brief (Re)apply the configured workspace background image
 	//! (paths/backgroundtheme), scaled to fill the viewport.
 	void applyWorkspaceBackground();
+	//! @brief Apply CAVA visualizer settings (visibility from
+	//! ui/cavaenabled, bars/sensitivity regenerated on restart).
+	void applyCavaSettings();
 	//! @brief Make @p widget (and its track-container surfaces)
 	//! transparent so the workspace background image shows
 	//! through dimmed editor layers (saved for restore).

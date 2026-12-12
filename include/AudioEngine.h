@@ -25,6 +25,7 @@
 #ifndef LMMS_AUDIO_ENGINE_H
 #define LMMS_AUDIO_ENGINE_H
 
+#include <functional>
 #include <mutex>
 
 #include <QThread>
@@ -240,6 +241,11 @@ public:
 	//! renderStageMix(); safe to query from the GUI thread.
 	LoudnessMeter & loudnessMeter() { return m_loudnessMeter; }
 
+	//! @brief Register a callback receiving the final master mix
+	//! (post-gain, same tap as the loudness meter) on the audio
+	//! thread, once per period. Pass an empty function to unregister.
+	void setMasterTap( std::function<void( std::span<const SampleFrame> )> tap );
+
 	/**
 	 * @returns The buffer size used by the configured @ref AudioDevice "output audio device". It is in the range
 	 * of @ref MINIMUM_BUFFER_SIZE and @ref MAXIMUM_BUFFER_SIZE.
@@ -390,6 +396,8 @@ private:
 	float m_masterGain;
 
 	LoudnessMeter m_loudnessMeter;
+	std::mutex m_masterTapMutex;
+	std::function<void( std::span<const SampleFrame> )> m_masterTap;
 
 	// audio device stuff
 	void doSetAudioDevice( AudioDevice *_dev );
