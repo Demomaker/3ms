@@ -269,24 +269,26 @@ jobs:
         run: |
           mkdir -p dist
           download_with_retry() {
-            local pattern="$1"
+            local name="$1"
             for attempt in 1 2 3; do
-              if gh run download "$GITHUB_RUN_ID" -p "$pattern" -D dist; then
+              if gh run download "$GITHUB_RUN_ID" -n "$name" -D dist; then
                 return 0
               fi
-              echo "download of '$pattern' failed (attempt $attempt), retrying in 15s"
+              echo "download of '$name' failed (attempt $attempt), retrying in 15s"
               sleep 15
             done
-            echo "ERROR: could not download '$pattern' after 3 attempts"
+            echo "ERROR: could not download '$name' after 3 attempts"
             return 1
           }
           download_with_retry '3ms-linux-x86_64'
           download_with_retry '3ms-linux-arm64'
-          download_with_retry 'sbom-*'
+          download_with_retry 'sbom-cyclonedx'
           ls -la dist
       - name: Generate checksums
         run: |
           cd dist
+          # Flatten any per-artifact subdirectories gh created
+          find . -mindepth 2 -type f -exec mv -t . {} + 2>/dev/null || true
           ls -la
           shopt -s nullglob
           appimages=( *.AppImage )
