@@ -866,24 +866,13 @@ void MainWindow::applyWorkspaceBackground()
 		return;
 	}
 
-	QPixmap pixmap = QPixmap::fromImage( m_backgroundImage );
-	const QSize viewSize = m_workspace->viewport()->size();
-	if( viewSize.isValid() && !viewSize.isEmpty() )
-	{
-		// Scale to cover the viewport, then center-crop overflow
-		pixmap = pixmap.scaled( viewSize, Qt::KeepAspectRatioByExpanding,
-			Qt::SmoothTransformation );
-		const int x = ( pixmap.width() - viewSize.width() ) / 2;
-		const int y = ( pixmap.height() - viewSize.height() ) / 2;
-		pixmap = pixmap.copy( x, y, viewSize.width(), viewSize.height() );
-	}
-	m_workspace->setBackground( QBrush( pixmap ) );
-
-	// Tiled brush for editor surfaces (palette Window role is
-	// inherited by inner widgets and used by their background
-	// fills, e.g. Piano-Roll/Automation canvases)
+	// One shared pixmap for every surface (workspace, track
+	// rows, scroll viewports, Piano-Roll/Automation canvases):
+	// same photo at the same scale everywhere, tiled from each
+	// surface's top-left.
 	m_backgroundPixmap = QPixmap::fromImage( m_backgroundImage.scaled(
 		QSize( 1920, 1080 ), Qt::KeepAspectRatio, Qt::SmoothTransformation ) );
+	m_workspace->setBackground( QBrush( m_backgroundPixmap ) );
 	for( auto * sub : m_workspace->subWindowList() )
 	{
 		if( sub->widget() )
@@ -916,18 +905,16 @@ void MainWindow::applyBackgroundBrush( QWidget * widget )
 	setBrush( widget );
 
 	// Inner editor surfaces paint over the window palette: brush
-	// the track container directly (Piano-Roll/Automation
-	// canvases fill with the palette Window brush), and give the
-	// scroll viewport a stylesheet background-image (the area
-	// below the tracks; palette brushes don't reach it).
+	// the track container and its scroll viewport directly
+	// (Piano-Roll/Automation canvases fill with the palette
+	// Window brush; the viewport shows below the tracks and
+	// needs autofill to paint its palette background).
 	if( auto * tcv = widget->findChild<TrackContainerView *>() )
 	{
 		setBrush( tcv );
 		auto * viewport = tcv->contentWidget()->viewport();
 		viewport->setAutoFillBackground( true );
-		viewport->setStyleSheet(
-			QStringLiteral( "background-image: url(\"%1\");" )
-				.arg( QUrl::fromLocalFile( m_backgroundPath ).toLocalFile() ) );
+		setBrush( viewport );
 	}
 }
 
