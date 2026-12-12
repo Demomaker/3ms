@@ -41,6 +41,12 @@ Versions prior to this changelog were documented in the GitHub release notes
 - Nightly headless render smoke test (`tests/scripted/render-smoke`) that
   renders a bundled demo project with `3ms --render` and verifies the
   output WAV is not silent.
+- Alternative AnyLinux (quick-sharun) AppImage packaging
+  (`buildtools/make-quick-sharun-appimage.sh`), selectable in the
+  release workflow via the `packaging` dispatch input. Bundles its
+  own libc/dynamic linker (no FUSE needed, runs on any distro);
+  verified `--version` and headless demo renders from the produced
+  AppImage. The default LinuxDeploy packaging is unchanged.
 - Persistent log file (`3ms.log` in the working directory, rotated at
   5 MiB) on all platforms; Qt messages are mirrored to stderr and the log.
 - `--diagnostics <file>` command-line option that writes version, platform,
