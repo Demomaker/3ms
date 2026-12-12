@@ -15,6 +15,10 @@ permissions:
 jobs:
   analyze:
     name: analyze (cpp)
+    # Dependabot-triggered runs get a read-only token, so the
+    # SARIF upload (security-events: write) always fails there.
+    # Skip those; main/push/schedule/dispatch runs are unaffected.
+    if: ${{ github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-24.04
     permissions:
       security-events: write
