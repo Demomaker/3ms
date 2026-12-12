@@ -221,6 +221,7 @@ public slots:
 	bool saveProjectAs();
 	bool saveProjectAsNewVersion();
 	void saveProjectAsDefaultTemplate();
+	void removeMissingPlugins();
 	void showSettingsDialog();
 	void aboutLMMS();
 	void help();

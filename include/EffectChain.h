@@ -61,6 +61,7 @@ public:
 
 	void appendEffect( Effect * _effect );
 	void removeEffect( Effect * _effect );
+	const std::vector<Effect*> & effects() const { return m_effects; }
 	void moveDown( Effect * _effect );
 	void moveUp( Effect * _effect );
 	bool processAudioBuffer(AudioBuffer& buffer);

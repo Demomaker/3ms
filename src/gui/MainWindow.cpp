@@ -44,7 +44,14 @@
 #include "ControllerRackView.h"
 #include "DeprecationHelper.h"
 #include "embed.h"
+#include "DummyEffect.h"
+#include "DummyInstrument.h"
+#include "EffectChain.h"
 #include "Engine.h"
+#include "InstrumentTrack.h"
+#include "Mixer.h"
+#include "PatternStore.h"
+#include "SampleTrack.h"
 #include "ExportProjectDialog.h"
 #include "FileBrowser.h"
 #include "FileDialog.h"
@@ -330,6 +337,9 @@ void MainWindow::finalize()
 
 	project_menu->addAction(embed::getIconPixmap("project_save"), tr("Save as default template"),
 		this, &MainWindow::saveProjectAsDefaultTemplate);
+
+	project_menu->addAction(tr("Remove &missing plugins…"),
+		this, &MainWindow::removeMissingPlugins);
 
 	project_menu->addSeparator();
 
@@ -1676,6 +1686,94 @@ void MainWindow::saveProjectAsDefaultTemplate()
 	}
 
 	Engine::getSong()->saveProjectFile( defaultTemplate );
+}
+
+
+
+
+void MainWindow::removeMissingPlugins()
+{
+	// Collect every effect chain that can hold placeholders:
+	// instrument/sample tracks (song + pattern store) and all
+	// mixer channels (including master sends' destinations).
+	QVector<EffectChain *> chains;
+	int dummyInstruments = 0;
+
+	auto collectTrack = [&chains, &dummyInstruments]( Track * track ) {
+		if( auto * it = dynamic_cast<InstrumentTrack *>( track ) )
+		{
+			if( dynamic_cast<DummyInstrument *>( it->instrument() ) )
+			{
+				++dummyInstruments;
+			}
+			chains.append( it->audioBusHandle()->effects() );
+		}
+		else if( auto * st = dynamic_cast<SampleTrack *>( track ) )
+		{
+			chains.append( st->audioBusHandle()->effects() );
+		}
+	};
+
+	for( auto * track : Engine::getSong()->tracks() )
+	{
+		collectTrack( track );
+	}
+	for( auto * track : Engine::patternStore()->tracks() )
+	{
+		collectTrack( track );
+	}
+	for( int i = 0; i < Engine::mixer()->numChannels(); ++i )
+	{
+		chains.append( &Engine::mixer()->mixerChannel( i )->m_fxChain );
+	}
+
+	QVector<QPair<EffectChain *, Effect *>> missing;
+	for( auto * chain : chains )
+	{
+		for( auto * effect : chain->effects() )
+		{
+			if( dynamic_cast<DummyEffect *>( effect ) )
+			{
+				missing.append( { chain, effect } );
+			}
+		}
+	}
+
+	if( missing.isEmpty() && dummyInstruments == 0 )
+	{
+		QMessageBox::information( this, tr( "Missing plugins" ),
+			tr( "No missing plugins found in this project." ) );
+		return;
+	}
+
+	QString text = tr( "Remove %1 missing effect(s) from this project?" )
+		.arg( missing.size() );
+	if( dummyInstruments > 0 )
+	{
+		// Instruments cannot be unloaded to a null state (the
+		// track invariant is an instrument instance, at worst
+		// the silent placeholder), so they are only reported.
+		text += QStringLiteral( "\n\n" ) + tr(
+			"%1 instrument track(s) also use missing instruments. "
+			"They keep their silent placeholder instrument and "
+			"can be deleted manually if unwanted." )
+			.arg( dummyInstruments );
+	}
+	if( QMessageBox::question( this, tr( "Remove missing plugins?" ),
+			text, QMessageBox::Yes, QMessageBox::No ) != QMessageBox::Yes )
+	{
+		return;
+	}
+
+	for( const auto & [chain, effect] : missing )
+	{
+		chain->removeEffect( effect );
+		effect->deleteLater();
+	}
+
+	TextFloat::displayMessage( tr( "Missing plugins removed" ),
+		tr( "Removed %1 missing effect(s)." ).arg( missing.size() ),
+		embed::getIconPixmap( "whatsthis", 24, 24 ), 3000 );
 }
 
 
