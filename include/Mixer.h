@@ -61,6 +61,9 @@ public:
 	BoolModel m_muteModel;
 	BoolModel m_soloModel;
 	FloatModel m_volumeModel;
+	// Channel pan (post-fader balance, applied in
+	// doProcessing after the FX chain; see issue #1974)
+	FloatModel m_panningModel;
 	QString m_name;
 	QMutex m_lock;
 	bool m_queued; // are we queued up for rendering yet?

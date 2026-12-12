@@ -94,6 +94,11 @@ MixerChannelView::MixerChannelView(QWidget* parent, MixerView* mixerView, int ch
 	m_sendKnob = new Knob{KnobType::Bright26, this, tr("Channel send amount")};
 	retainSizeWhenHidden(m_sendKnob);
 
+	m_panKnob = new Knob{KnobType::Bright26, this, tr("Channel pan")};
+	m_panKnob->setModel(&Engine::mixer()->mixerChannel(channelIndex)->m_panningModel);
+	m_panKnob->setToolTip(tr("Pan this channel"));
+	retainSizeWhenHidden(m_panKnob);
+
 	m_sendArrow = new QLabel{};
 	m_sendArrow->setPixmap(embed::getIconPixmap("send_bg_arrow"));
 	retainSizeWhenHidden(m_sendArrow);
@@ -159,6 +164,7 @@ MixerChannelView::MixerChannelView(QWidget* parent, MixerView* mixerView, int ch
 	mainLayout->addWidget(m_channelNumberLcd, 0, Qt::AlignHCenter);
 	mainLayout->addWidget(m_renameLineEditView, 0, Qt::AlignHCenter);
 	mainLayout->addLayout(soloMuteLayout);
+	mainLayout->addWidget(m_panKnob, 0, Qt::AlignHCenter);
 	mainLayout->addWidget(m_peakIndicator);
 
 	if (isMasterChannel())

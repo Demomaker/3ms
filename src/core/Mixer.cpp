@@ -70,6 +70,7 @@ MixerChannel::MixerChannel( int idx, Model * _parent ) :
 	m_muteModel( false, _parent ),
 	m_soloModel( false, _parent ),
 	m_volumeModel(1.f, 0.f, 2.f, 0.001f, _parent),
+	m_panningModel(0.f, PanningLeft, PanningRight, 1.f, _parent),
 	m_name(),
 	m_lock(),
 	m_queued( false ),
@@ -215,6 +216,22 @@ void MixerChannel::doProcessing()
 		const float v = m_volumeModel.value();
 
 		m_stillRunning = m_fxChain.processAudioBuffer(m_buffer);
+
+		// Channel pan (linear balance law, same as
+		// AudioBusHandle track pan). Applied post-FX so
+		// receivers/master see the panned signal.
+		const float pan = m_panningModel.value() * 0.01f;
+		if( pan != 0.f )
+		{
+			const float gl = ( pan <= 0.f ) ? 1.f : 1.f - pan;
+			const float gr = ( pan >= 0.f ) ? 1.f : 1.f + pan;
+			auto frames = m_buffer.interleavedBuffer().asSampleFrames();
+			for( f_cnt_t f = 0; f < fpp; ++f )
+			{
+				frames[f][0] *= gl;
+				frames[f][1] *= gr;
+			}
+		}
 
 		const auto peakSamples = SampleFrame{m_buffer.absPeakValue(0), m_buffer.absPeakValue(1)};
 		m_peakLeft = std::max(m_peakLeft, peakSamples[0] * v);
@@ -684,10 +701,12 @@ void Mixer::clearChannel(mix_ch_t index)
 	MixerChannel * ch = m_mixerChannels[index];
 	ch->m_fxChain.clear();
 	ch->m_volumeModel.setValue( 1.0f );
+	ch->m_panningModel.setValue( 0.0f );
 	ch->m_muteModel.setValue( false );
 	ch->m_soloModel.setValue( false );
 	ch->m_name = ( index == 0 ) ? tr( "Master" ) : tr( "Channel %1" ).arg( index );
 	ch->m_volumeModel.setDisplayName( ch->m_name + ">" + tr( "Volume" ) );
+	ch->m_panningModel.setDisplayName( ch->m_name + ">" + tr( "Pan" ) );
 	ch->m_muteModel.setDisplayName( ch->m_name + ">" + tr( "Mute" ) );
 	ch->m_soloModel.setDisplayName( ch->m_name + ">" + tr( "Solo" ) );
 	ch->setColor(std::nullopt);
@@ -724,6 +743,7 @@ void Mixer::saveSettings( QDomDocument & _doc, QDomElement & _this )
 
 		ch->m_fxChain.saveState( _doc, mixch );
 		ch->m_volumeModel.saveSettings( _doc, mixch, "volume" );
+		ch->m_panningModel.saveSettings( _doc, mixch, "pan" );
 		ch->m_muteModel.saveSettings( _doc, mixch, "muted" );
 		ch->m_soloModel.saveSettings( _doc, mixch, "soloed" );
 		mixch.setAttribute("mutedBeforeSolo", static_cast<int>(ch->m_muteBeforeSolo));
@@ -773,6 +793,7 @@ void Mixer::loadSettings( const QDomElement & _this )
 		allocateChannelsTo( num );
 
 		m_mixerChannels[num]->m_volumeModel.loadSettings( mixch, "volume" );
+		m_mixerChannels[num]->m_panningModel.loadSettings( mixch, "pan" );
 		m_mixerChannels[num]->m_muteModel.loadSettings( mixch, "muted" );
 		m_mixerChannels[num]->m_soloModel.loadSettings( mixch, "soloed" );
 		// Older projects don't have this attribute. Assume the channel wasn't muted before the solo
