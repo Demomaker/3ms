@@ -988,7 +988,7 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 	searchLayout->addWidget(new QLabel(tr("Search settings:"), searchRow));
 	m_searchEdit = new QLineEdit(searchRow);
 	m_searchEdit->setPlaceholderText(
-		tr("e.g. autosave, silence, gains, theme..."));
+		tr("e.g. autosave, theme…"));
 	m_searchEdit->setClearButtonEnabled(true);
 	searchLayout->addWidget(m_searchEdit, 1);
 	settingsLayout->insertWidget(0, searchRow);

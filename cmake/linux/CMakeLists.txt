@@ -1,6 +1,7 @@
 install(DIRECTORY icons/ DESTINATION "${DATA_DIR}/icons/hicolor")
 install(FILES 3ms.desktop DESTINATION "${DATA_DIR}/applications")
 install(FILES 3ms.xml DESTINATION "${DATA_DIR}/mime/packages")
+install(FILES 3ms.appdata.xml DESTINATION "${DATA_DIR}/metainfo")
 
 # Preserve old CPack behavior
 if(WANT_CPACK_TARBALL)

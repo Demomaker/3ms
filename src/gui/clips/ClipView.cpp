@@ -441,10 +441,20 @@ void ClipView::paintTextLabel(QString const & text, QPainter & painter)
 	const int textLeft = BORDER_WIDTH + 3;
 
 	QFontMetrics fontMetrics(labelFont);
-	QString elidedClipName = fontMetrics.elidedText(text, Qt::ElideMiddle, width() - 2 * textLeft);
+	// Leave breathing room on the right so adjacent clips'
+	// labels don't visually merge into one string at small
+	// clip widths/zooms.
+	QString elidedClipName = fontMetrics.elidedText(text, Qt::ElideMiddle,
+		std::max( 0, width() - 2 * textLeft - 12 ) );
 
 	if (elidedClipName.length() < 2)
 	{
+		// Clip too narrow for even an elided label; drawing
+		// the full name would spill over neighbouring clips.
+		if (text.trimmed().length() > 2)
+		{
+			return;
+		}
 		elidedClipName = text.trimmed();
 	}
 

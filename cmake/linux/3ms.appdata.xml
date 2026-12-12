@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>3ms</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+
+  <name>3MS</name>
+  <summary>Modern, Linux-first music production workspace</summary>
+  <description>
+    <p>3MS is a digital audio workstation for composing, arranging and
+    mixing music, with a Piano Roll, Beat Editor, Song Editor and Mixer,
+    track-based automation, and support for VST2, LV2, LADSPA,
+    SoundFont2/GIG and MIDI.</p>
+    <p>Highlights: a native PipeWire backend with microphone recording
+    onto sample tracks, a tabbed workspace with background artwork, a
+    CAVA spectrum visualizer fed by the master output, BS.1770 loudness
+    metering, free clip/note placement without grid snapping, and
+    settings that apply live without restarting. Existing LMMS projects
+    open unchanged.</p>
+  </description>
+
+  <developer id="io.github.Demomaker">
+    <name>Demomaker</name>
+  </developer>
+
+  <launchable type="desktop-id">3ms.desktop</launchable>
+  <icon type="stock">3ms</icon>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Midi</category>
+  </categories>
+  <keywords>
+    <keyword>daw</keyword>
+    <keyword>music</keyword>
+    <keyword>midi</keyword>
+    <keyword>sequencer</keyword>
+    <keyword>lmms</keyword>
+  </keywords>
+
+  <provides>
+    <binary>3ms</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/Demomaker/3ms</url>
+  <url type="bugtracker">https://github.com/Demomaker/3ms/issues</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://demomaker.github.io/3ms/img/hero.jpg</image>
+    </screenshot>
+  </screenshots>
+</component>
