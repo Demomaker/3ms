@@ -60,7 +60,7 @@ jobs:
             meson ninja-build libgtk2.0-dev libgtk-3-dev
           git clone https://gitlab.com/lv2/lv2.git lv2-src
           git -C lv2-src checkout v1.18.10
-          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
+          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu
           /usr/bin/ninja -C lv2-src/build
           sudo /usr/bin/ninja -C lv2-src/build install
           # The runner image may carry a stale lv2.pc earlier in
@@ -75,7 +75,7 @@ jobs:
         run: |
           git clone https://gitlab.com/lv2/suil.git suil-src
           git -C suil-src checkout v0.10.26
-          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=$(uname -m)-linux-gnu \
+          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu \
             -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
             -Ddocs=disabled -Dtests=disabled
           /usr/bin/ninja -C suil-src/build
@@ -172,7 +172,7 @@ jobs:
             meson ninja-build libgtk2.0-dev libgtk-3-dev
           git clone https://gitlab.com/lv2/lv2.git lv2-src
           git -C lv2-src checkout v1.18.10
-          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
+          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu
           /usr/bin/ninja -C lv2-src/build
           sudo /usr/bin/ninja -C lv2-src/build install
           # The runner image may carry a stale lv2.pc earlier in
@@ -187,7 +187,7 @@ jobs:
         run: |
           git clone https://gitlab.com/lv2/suil.git suil-src
           git -C suil-src checkout v0.10.26
-          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=$(uname -m)-linux-gnu \
+          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu \
             -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
             -Ddocs=disabled -Dtests=disabled
           /usr/bin/ninja -C suil-src/build
