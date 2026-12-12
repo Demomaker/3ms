@@ -51,6 +51,26 @@ jobs:
           sudo apt-get install -y --install-recommends g++-multilib gcc-multilib winehq-devel wine-devel-dev
           sudo apt-get install -y --install-recommends \
             $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Build suil with Qt6 wrappers
+        # Distro suil predates Qt6 wrappers (jammy ships only
+        # qt5 modules, noble's package lacks qt6 ones), and
+        # current suil needs lv2 >= 1.18.4. Build both from
+        # source so the AppImage contains libsuil_x11_in_qt6.
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            meson ninja-build libgtk2.0-dev libgtk-3-dev
+          git clone https://gitlab.com/lv2/lv2.git lv2-src
+          git -C lv2-src checkout v1.18.10
+          meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
+          ninja -C lv2-src/build
+          sudo ninja -C lv2-src/build install
+          git clone https://gitlab.com/lv2/suil.git suil-src
+          git -C suil-src checkout v0.10.26
+          meson setup suil-src/build suil-src --prefix=/usr --libdir=$(uname -m)-linux-gnu \
+            -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
+            -Ddocs=disabled -Dtests=disabled
+          ninja -C suil-src/build
+          sudo ninja -C suil-src/build install
       - name: Cache ccache data
         uses: actions/cache@v6
         with:
@@ -134,6 +154,24 @@ jobs:
             $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
           sudo apt-get install -y --install-recommends \
             $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Build suil with Qt6 wrappers
+        # See the linux-x86_64 job: distro suil lacks Qt6
+        # wrappers, so build lv2 + suil from source.
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            meson ninja-build libgtk2.0-dev libgtk-3-dev
+          git clone https://gitlab.com/lv2/lv2.git lv2-src
+          git -C lv2-src checkout v1.18.10
+          meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
+          ninja -C lv2-src/build
+          sudo ninja -C lv2-src/build install
+          git clone https://gitlab.com/lv2/suil.git suil-src
+          git -C suil-src checkout v0.10.26
+          meson setup suil-src/build suil-src --prefix=/usr --libdir=$(uname -m)-linux-gnu \
+            -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
+            -Ddocs=disabled -Dtests=disabled
+          ninja -C suil-src/build
+          sudo ninja -C suil-src/build install
       - name: Cache ccache data
         uses: actions/cache@v6
         with:
