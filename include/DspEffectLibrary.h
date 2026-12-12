@@ -329,10 +329,19 @@ namespace lmms::DspEffectLibrary
 
 		void nextSample( sample_t& inLeft, sample_t& inRight )
 		{
+			// Mid/Side widening: scale only the Side component.
+			// The previous matrix ([1, s; -s, 1]) rotated the
+			// stereo image instead, mixing Mid into Side --
+			// mono material came out with one channel boosted
+			// and the other cut (and vanished at width=180).
+			// Width 0..180 maps to side gain 1..2, so 0 is
+			// transparent and mono content is always preserved.
 			constexpr float toRad = std::numbers::pi_v<float> / 180.f;
-			const sample_t tmp = inLeft;
-			inLeft += inRight * std::sin(m_wideCoeff * toRad * .5f);
-			inRight -= tmp * std::sin(m_wideCoeff * toRad * .5f);
+			const sample_t mid = ( inLeft + inRight ) * .5f;
+			const sample_t side = ( inLeft - inRight ) * .5f;
+			const float sideGain = 1.f + std::sin( m_wideCoeff * toRad * .5f );
+			inLeft = mid + side * sideGain;
+			inRight = mid - side * sideGain;
 		}
 
 	private:

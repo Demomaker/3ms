@@ -249,7 +249,12 @@ private:
 	const float & m_ext_phaseOffset;
 	Oscillator * m_subOsc;
 	float m_phaseOffset;
-	float m_phase;
+	// Double: float32 accumulation drifts audibly between
+	// oscillators over long notes (e.g. octave-stacked
+	// TripleOscillator oscs slowly phase-drift apart,
+	// issue #2047). The value is wrapped to [0,1) every
+	// block, so double cost is negligible.
+	double m_phase;
 	std::shared_ptr<const SampleBuffer> m_userWave = SampleBuffer::emptyBuffer();
 	std::shared_ptr<const OscillatorConstants::waveform_t> m_userAntiAliasWaveTable;
 	bool m_useWaveTable;
