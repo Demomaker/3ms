@@ -37,6 +37,7 @@
 #include "Instrument.h"
 #include "AudioEngine.h"
 #include "Engine.h"
+#include "Song.h"
 #include "InstrumentPlayHandle.h"
 #include "InstrumentTrack.h"
 
@@ -393,6 +394,28 @@ gui::PluginView* OpulenzInstrument::instantiateView( QWidget * _parent )
 void OpulenzInstrument::play( SampleFrame* _working_buffer )
 {
 	emulatorMutex.lock();
+
+	// Song stopped: sounding voices were truncated without
+	// noteOff events (silenceAllNotes() only drops handles),
+	// notably for live-played held notes. Key off every
+	// sounding voice or the emulator drones forever (#2529).
+	// Pausing keeps PlayMode::Song, so held notes survive it.
+	if( Engine::getSong()->playMode() == Song::PlayMode::None )
+	{
+		for( int voice = 0; voice < OPL2_VOICES; ++voice )
+		{
+			if( ( voiceNote[voice] & OPL2_VOICE_FREE ) == 0 )
+			{
+				const int key = voiceNote[voice] & ~OPL2_VOICE_FREE;
+				theEmulator->write( 0xA0 + voice, fnums[key] & 0xff );
+				theEmulator->write( 0xB0 + voice, ( fnums[key] & 0x1f00 ) >> 8 );
+				velocities[key] = 0;
+				voiceNote[voice] = OPL2_VOICE_FREE;
+				voiceLRU[voice] = voice;
+			}
+		}
+	}
+
 	theEmulator->update(renderbuffer, frameCount);
 
 	for( f_cnt_t frame = 0; frame < frameCount; ++frame )
