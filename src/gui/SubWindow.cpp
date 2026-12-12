@@ -564,7 +564,14 @@ void SubWindow::adjustTitleBar()
 
 	if( layout() )
 	{
-		layout()->setContentsMargins( decorationMargins() );
+		// QMdiSubWindow's internal layout already reserves the
+		// titlebar height above the child widget; adding our own
+		// titlebar-height top margin on top of that doubles the
+		// band (a ~40px mostly-empty strip above the editor).
+		// Keep only the frame width here - the painted custom
+		// titlebar occupies Qt's reserved band.
+		layout()->setContentsMargins(
+			frameWidth(), frameWidth(), frameWidth(), frameWidth() );
 	}
 
 	// Title adjustments
