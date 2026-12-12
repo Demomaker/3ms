@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>3ms</id>
+  <id>io.github.demomaker.3ms</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0-or-later</project_license>
 
@@ -19,11 +19,11 @@
     open unchanged.</p>
   </description>
 
-  <developer id="io.github.Demomaker">
+  <developer id="io.github.demomaker">
     <name>Demomaker</name>
   </developer>
 
-  <launchable type="desktop-id">3ms.desktop</launchable>
+  <launchable type="desktop-id">io.github.demomaker.3ms.desktop</launchable>
   <icon type="stock">3ms</icon>
 
   <categories>
