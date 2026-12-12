@@ -272,6 +272,10 @@ private:
 	//! Whether the tangent being dragged is the InTangent or OutTangent
 	bool m_draggedOutTangent;
 
+	//! Bezier handle being dragged: -1 none, 0 = C1 of segment
+	//! starting at m_draggedTangentTick, 1 = its C2
+	int m_draggedBezierHandle = -1;
+
 	EditMode m_editMode;
 
 	bool m_mouseDownLeft;
@@ -366,6 +370,7 @@ private:
 	QAction* m_discreteAction;
 	QAction* m_linearAction;
 	QAction* m_cubicHermiteAction;
+	QAction* m_bezierAction;
 
 	QAction* m_flipYAction;
 	QAction* m_flipXAction;

@@ -77,6 +77,7 @@ private:
 	QJsonObject cmdConfigSet( const QJsonObject & params );
 	QJsonObject cmdActivateWindow( const QJsonObject & params );
 	QJsonObject cmdOpenPianoRoll( const QJsonObject & params );
+	QJsonObject cmdOpenAutomation( const QJsonObject & params );
 	QJsonObject cmdOpenSettings();
 	QJsonObject cmdClickButton( const QJsonObject & params );
 	bool activateWindowByTitle( const QString & titleSubstring, QString & outTitle );

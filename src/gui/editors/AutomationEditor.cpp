@@ -414,6 +414,7 @@ void AutomationEditor::mousePressEvent( QMouseEvent* mouseEvent )
 		{
 			// Unlock the tangents from that node
 			node.value().setLockedTangents(false);
+			node.value().resetBezierControls();
 			// Recalculate the tangents
 			m_clip->generateTangents(node, 1);
 			Engine::getSong()->setModified();
@@ -615,6 +616,47 @@ void AutomationEditor::mousePressEvent( QMouseEvent* mouseEvent )
 
 				m_clip->addJournalCheckPoint();
 
+				// Bezier: grab a control point if one is under
+				// the cursor (within ~10px), else fall through
+				// to the slope-based tangent handling below.
+				if( m_clip->progressionType() == AutomationClip::ProgressionType::Bezier
+					&& m_mouseDownLeft )
+				{
+					double bestDist2 = 100.0;
+					int bestHandle = -1;
+					int bestTick = 0;
+					for( auto it2 = tm.begin(); std::next(it2) != tm.end(); ++it2 )
+					{
+						auto nx = std::next(it2);
+						const auto c = m_clip->bezierControlsAt(it2);
+						const QPointF handles[2] = {
+							QPointF( xCoordOfTick( POS(it2) + qRound(c.c1x) ),
+								yCoordOfLevel( OUTVAL(it2) + c.c1y ) ),
+							QPointF( xCoordOfTick( POS(nx) + qRound(c.c2x) ),
+								yCoordOfLevel( INVAL(nx) + c.c2y ) ) };
+						for( int h = 0; h < 2; ++h )
+						{
+							const double dx = handles[h].x() - pos.x();
+							const double dy = handles[h].y() - pos.y();
+							const double d2 = dx*dx + dy*dy;
+							if( d2 < bestDist2 )
+							{
+								bestDist2 = d2;
+								bestHandle = h;
+								bestTick = POS(it2);
+							}
+						}
+					}
+					if( bestHandle >= 0 )
+					{
+						m_draggedBezierHandle = bestHandle;
+						m_draggedTangentTick = bestTick;
+						m_action = Action::MoveTangent;
+						break;
+					}
+				}
+				m_draggedBezierHandle = -1;
+
 				// Gets the closest node to the mouse click
 				timeMap::iterator node = getClosestNode(pos.x());
 
@@ -684,6 +726,7 @@ void AutomationEditor::mouseDoubleClickEvent(QMouseEvent * mouseEvent)
 
 void AutomationEditor::mouseReleaseEvent(QMouseEvent * mouseEvent )
 {
+	m_draggedBezierHandle = -1;
 	bool mustRepaint = false;
 
 	if (mouseEvent->button() == Qt::LeftButton)
@@ -875,23 +918,53 @@ void AutomationEditor::mouseMoveEvent(QMouseEvent * mouseEvent )
 						return;
 					}
 
-					// Calculate new tangent
-					float y = m_draggedOutTangent
-						? yCoordOfLevel(OUTVAL(it))
-						: yCoordOfLevel(INVAL(it));
-					float dy = m_draggedOutTangent
-						? (y - pos.y()) / m_y_delta
-						: (pos.y() - y) / m_y_delta;
-					float dx = std::abs(posTicks - POS(it));
-					float newTangent = dy / std::max(dx, 1.0f);
-
-					if (m_draggedOutTangent)
+					if( m_draggedBezierHandle >= 0
+						&& m_clip->progressionType() == AutomationClip::ProgressionType::Bezier )
 					{
-						it.value().setOutTangent(newTangent);
+						auto nx = std::next(it);
+						if( nx != tm.end() )
+						{
+							const int segLen = POS(nx) - POS(it);
+							if( m_draggedBezierHandle == 0 )
+							{
+								const float level = OUTVAL(it)
+									+ ( yCoordOfLevel( OUTVAL(it) ) - pos.y() ) / m_y_delta;
+								it.value().setBezierC1(
+									std::clamp( static_cast<float>( posTicks - POS(it) ),
+										0.f, static_cast<float>( segLen ) ),
+									level - OUTVAL(it) );
+							}
+							else
+							{
+								const float level = INVAL(nx)
+									+ ( yCoordOfLevel( INVAL(nx) ) - pos.y() ) / m_y_delta;
+								it.value().setBezierC2(
+									std::clamp( static_cast<float>( posTicks - POS(nx) ),
+										static_cast<float>( -segLen ), 0.f ),
+									level - INVAL(nx) );
+							}
+						}
 					}
 					else
 					{
-						it.value().setInTangent(newTangent);
+						// Calculate new tangent
+						float y = m_draggedOutTangent
+							? yCoordOfLevel(OUTVAL(it))
+							: yCoordOfLevel(INVAL(it));
+						float dy = m_draggedOutTangent
+							? (y - pos.y()) / m_y_delta
+							: (pos.y() - y) / m_y_delta;
+						float dx = std::abs(posTicks - POS(it));
+						float newTangent = dy / std::max(dx, 1.0f);
+
+						if (m_draggedOutTangent)
+						{
+							it.value().setOutTangent(newTangent);
+						}
+						else
+						{
+							it.value().setInTangent(newTangent);
+						}
 					}
 				}
 				else if (m_mouseDownRight && m_action == Action::ResetTangents)
@@ -979,6 +1052,31 @@ inline void AutomationEditor::drawAutomationPoint(QPainter & p, timeMap::iterato
 
 inline void AutomationEditor::drawAutomationTangents(QPainter& p, timeMap::iterator it)
 {
+	if( m_clip->progressionType() == AutomationClip::ProgressionType::Bezier )
+	{
+		auto nx = std::next(it);
+		if( nx == m_clip->getTimeMap().end() )
+		{
+			return;
+		}
+		const auto c = m_clip->bezierControlsAt(it);
+		const int x1 = xCoordOfTick( POS(it) + qRound(c.c1x) );
+		const int y1 = yCoordOfLevel( OUTVAL(it) + c.c1y );
+		const int x2 = xCoordOfTick( POS(nx) + qRound(c.c2x) );
+		const int y2 = yCoordOfLevel( INVAL(nx) + c.c2y );
+
+		p.setPen(QPen(m_nodeTangentLineColor));
+		p.setBrush(QBrush(m_nodeTangentLineColor));
+		p.drawLine(xCoordOfTick(POS(it)), yCoordOfLevel(OUTVAL(it)), x1, y1);
+		p.setBrush(QBrush(m_nodeTangentLineColor.darker(200)));
+		p.drawEllipse(x1 - 3, y1 - 3, 6, 6);
+		p.setBrush(QBrush(m_nodeTangentLineColor));
+		p.drawLine(x2, y2, xCoordOfTick(POS(nx)), yCoordOfLevel(INVAL(nx)));
+		p.setBrush(QBrush(m_nodeTangentLineColor.darker(200)));
+		p.drawEllipse(x2 - 3, y2 - 3, 6, 6);
+		return;
+	}
+
 	int x = xCoordOfTick(POS(it));
 
 	// The tangent value correlates the variation in the node value related to the increase
@@ -1360,7 +1458,7 @@ void AutomationEditor::paintEvent(QPaintEvent * pe )
 			// Draw circle
 			drawAutomationPoint(p, it);
 			// Draw tangents if necessary (only for manually edited tangents)
-			if (m_clip->canEditTangents() && LOCKEDTAN(it)) { drawAutomationTangents(p, it); }
+			if (m_clip->canEditTangents() && (LOCKEDTAN(it) || it->hasBezierControls())) { drawAutomationTangents(p, it); }
 
 			++it;
 		}
@@ -2069,6 +2167,8 @@ AutomationEditorWindow::AutomationEditorWindow() :
 				embed::getIconPixmap("progression_linear"), tr("Linear progression"));
 	m_cubicHermiteAction = progression_type_group->addAction(
 				embed::getIconPixmap("progression_cubic_hermite"), tr( "Cubic Hermite progression"));
+	m_bezierAction = progression_type_group->addAction(
+				embed::getIconPixmap("progression_cubic_hermite"), tr( "Bezier progression"));
 
 	connect(progression_type_group, SIGNAL(triggered(int)), this, SLOT(setProgressionType(int)));
 
@@ -2083,6 +2183,7 @@ AutomationEditorWindow::AutomationEditorWindow() :
 	interpolationActionsToolBar->addAction(m_discreteAction);
 	interpolationActionsToolBar->addAction(m_linearAction);
 	interpolationActionsToolBar->addAction(m_cubicHermiteAction);
+	interpolationActionsToolBar->addAction(m_bezierAction);
 	interpolationActionsToolBar->addSeparator();
 	interpolationActionsToolBar->addWidget( new QLabel( tr("Tension: "), interpolationActionsToolBar ));
 	interpolationActionsToolBar->addWidget( m_tensionKnob );
@@ -2206,6 +2307,10 @@ void AutomationEditorWindow::setCurrentClip(AutomationClip* clip)
 	case AutomationClip::ProgressionType::CubicHermite:
 		m_cubicHermiteAction->setChecked(true);
 		m_tensionKnob->setEnabled(true);
+		break;
+	case AutomationClip::ProgressionType::Bezier:
+		m_bezierAction->setChecked(true);
+		m_tensionKnob->setEnabled(false);
 		break;
 	}
 

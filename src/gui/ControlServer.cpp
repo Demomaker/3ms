@@ -51,6 +51,8 @@
 #include "GuiApplication.h"
 #include "LoudnessMeter.h"
 #include "MainWindow.h"
+#include "AutomationClip.h"
+#include "AutomationEditor.h"
 #include "MidiClip.h"
 #include "OutputSettings.h"
 #include "PatternStore.h"
@@ -317,6 +319,10 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	{
 		return cmdOpenPianoRoll( request );
 	}
+	if( cmd == QStringLiteral( "open_automation" ) )
+	{
+		return cmdOpenAutomation( request );
+	}
 	if( cmd == QStringLiteral( "open_settings" ) )
 	{
 		return cmdOpenSettings();
@@ -348,7 +354,7 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	return errorResult( QStringLiteral(
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
-		"open_project, activate_window, open_piano_roll, open_settings, "
+		"open_project, activate_window, open_piano_roll, open_automation, open_settings, "
 		"click_button, resize, quit)" ).arg( cmd ) );
 }
 
@@ -817,6 +823,60 @@ QJsonObject ControlServer::cmdOpenPianoRoll( const QJsonObject & params )
 	pr->show();
 	QString tabTitle;
 	activateWindowByTitle( QStringLiteral( "Piano" ), tabTitle );
+
+	QJsonObject result;
+	result["track"] = foundTrack;
+	result["clip"] = found->name();
+	result["tab"] = tabTitle;
+	return okResult( result );
+}
+
+
+
+QJsonObject ControlServer::cmdOpenAutomation( const QJsonObject & params )
+{
+	const QString trackName = params.value( QStringLiteral( "track" ) ).toString();
+	const int clipIndex = params.value( QStringLiteral( "clipIndex" ) ).toInt();
+
+	AutomationClip * found = nullptr;
+	QString foundTrack;
+	int seen = 0;
+	for( auto * track : Engine::getSong()->tracks() )
+	{
+		for( auto * clip : track->getClips() )
+		{
+			auto * autoClip = dynamic_cast<AutomationClip *>( clip );
+			if( !autoClip )
+			{
+				continue;
+			}
+			if( !trackName.isEmpty()
+				&& track->name().compare( trackName, Qt::CaseInsensitive ) != 0 )
+			{
+				continue;
+			}
+			if( seen == clipIndex )
+			{
+				found = autoClip;
+				foundTrack = track->name();
+			}
+			++seen;
+		}
+		if( found )
+		{
+			break;
+		}
+	}
+	if( !found )
+	{
+		return errorResult( QStringLiteral(
+			"no AutomationClip found (track '%1', clipIndex %2)" )
+			.arg( trackName ).arg( clipIndex ) );
+	}
+
+	getGUI()->automationEditor()->setCurrentClip( found );
+	QString tabTitle;
+	activateWindowByTitle( QStringLiteral( "Automation" ), tabTitle );
 
 	QJsonObject result;
 	result["track"] = foundTrack;

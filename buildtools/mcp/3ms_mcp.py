@@ -289,6 +289,17 @@ TOOLS = [
         },
     },
     {
+        "name": "open_automation",
+        "description": "Open an automation clip in the Automation Editor (by track name, clip index).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string", "description": "Automation track name (optional)"},
+                "clipIndex": {"type": "integer", "description": "Index among matching AutomationClips (default 0)", "default": 0},
+            },
+        },
+    },
+    {
         "name": "resize",
         "description": "Resize the main window (useful before screenshots).",
         "inputSchema": {
@@ -374,6 +385,8 @@ def call_tool(name, arguments):
         return [text_content(control_call({"cmd": "open_settings"}))]
     if name == "click_button":
         return [text_content(control_call({"cmd": "click_button", "text": arguments.get("text", "")}))]
+    if name == "open_automation":
+        return [text_content(control_call({"cmd": "open_automation", "track": arguments.get("track", ""), "clipIndex": arguments.get("clipIndex", 0)}))]
     if name == "resize":
         return [text_content(control_call(
             {"cmd": "resize", "width": arguments.get("width", 0), "height": arguments.get("height", 0)}))]
