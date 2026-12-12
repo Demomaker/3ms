@@ -123,7 +123,8 @@ void AutomationClip::setProgressionType(
 
 	if ( _new_progression_type == ProgressionType::Discrete ||
 		_new_progression_type == ProgressionType::Linear ||
-		_new_progression_type == ProgressionType::CubicHermite )
+		_new_progression_type == ProgressionType::CubicHermite ||
+		_new_progression_type == ProgressionType::Bezier )
 	{
 		m_progressionType = _new_progression_type;
 		emit dataChanged();
@@ -386,6 +387,7 @@ void AutomationClip::resetTangents(const int tick0, const int tick1)
 		if (it != m_timeMap.end())
 		{
 			it.value().setLockedTangents(false);
+			it.value().resetBezierControls();
 			generateTangents(it, 1);
 		}
 		return;
@@ -397,6 +399,7 @@ void AutomationClip::resetTangents(const int tick0, const int tick1)
 	for (auto it = m_timeMap.lowerBound(start), endIt = m_timeMap.upperBound(end); it != endIt; ++it)
 	{
 		it.value().setLockedTangents(false);
+		it.value().resetBezierControls();
 		generateTangents(it, 1);
 	}
 }
@@ -555,6 +558,37 @@ float AutomationClip::valueAt( const TimePos & _time ) const
 
 
 
+AutomationClip::BezierControls AutomationClip::bezierControlsAt(
+	timeMap::const_iterator v ) const
+{
+	auto const nv = std::next( v );
+	BezierControls controls;
+	if( nv == m_timeMap.end() )
+	{
+		return controls;
+	}
+
+	if( v->hasBezierControls() )
+	{
+		controls.c1x = v->bezierC1X();
+		controls.c1y = v->bezierC1Y();
+		controls.c2x = v->bezierC2X();
+		controls.c2y = v->bezierC2Y();
+		return controls;
+	}
+
+	// Straight-line thirds: renders identically to Linear.
+	const float len = static_cast<float>( POS(nv) - POS(v) );
+	const float dy = INVAL(nv) - OUTVAL(v);
+	controls.c1x = len / 3.f;
+	controls.c1y = dy / 3.f;
+	controls.c2x = -len / 3.f;
+	controls.c2y = -dy / 3.f;
+	return controls;
+}
+
+
+
 // This method will get the value at an offset from a node, so we use the outValue of
 // that node and the inValue of the next node for the calculations.
 float AutomationClip::valueAt( timeMap::const_iterator v, int offset ) const
@@ -577,6 +611,48 @@ float AutomationClip::valueAt( timeMap::const_iterator v, int offset ) const
 			/ (POS(nv) - POS(v));
 
 		return OUTVAL(v) + offset * slope;
+	}
+	else if( m_progressionType == ProgressionType::Bezier )
+	{
+		auto const nv = std::next(v);
+
+		const float len = static_cast<float>( POS(nv) - POS(v) );
+		if( len <= 0.f )
+		{
+			return OUTVAL(v);
+		}
+
+		const BezierControls c = bezierControlsAt( v );
+		const float p0y = OUTVAL(v);
+		const float p3y = INVAL(nv);
+		const float p1x = std::clamp( c.c1x, 0.f, len );
+		const float p1y = p0y + c.c1y;
+		const float p2x = len + std::clamp( c.c2x, -len, 0.f );
+		const float p2y = p3y + c.c2y;
+
+		const auto cubic = []( float a, float b, float cc, float d, float t ) {
+			const float u = 1.f - t;
+			return u*u*u*a + 3.f*u*u*t*b + 3.f*u*t*t*cc + t*t*t*d;
+		};
+
+		// Control x coordinates are clamped into [0, len],
+		// so x(t) is monotonic non-decreasing: bisect for
+		// the t whose x matches the requested offset.
+		float lo = 0.f, hi = 1.f;
+		float t = std::clamp( static_cast<float>( offset ) / len, 0.f, 1.f );
+		for( int i = 0; i < 16; ++i )
+		{
+			if( cubic( 0.f, p1x, p2x, len, t ) < offset )
+			{
+				lo = t;
+			}
+			else
+			{
+				hi = t;
+			}
+			t = ( lo + hi ) * .5f;
+		}
+		return cubic( p0y, p1y, p2y, p3y, t );
 	}
 	else /* ProgressionType::CubicHermite */
 	{
@@ -768,6 +844,13 @@ void AutomationClip::saveSettings( QDomDocument & _doc, QDomElement & _this )
 		element.setAttribute("inTan", INTAN(it));
 		element.setAttribute("outTan", OUTTAN(it));
 		element.setAttribute("lockedTan", static_cast<int>(LOCKEDTAN(it)));
+		if( it->hasBezierControls() )
+		{
+			element.setAttribute("bezC1X", it->bezierC1X());
+			element.setAttribute("bezC1Y", it->bezierC1Y());
+			element.setAttribute("bezC2X", it->bezierC2X());
+			element.setAttribute("bezC2Y", it->bezierC2Y());
+		}
 		_this.appendChild( element );
 	}
 
@@ -831,6 +914,18 @@ void AutomationClip::loadSettings( const QDomElement & _this )
 				m_timeMap[timeMapPos].setInTangent(inTan);
 				m_timeMap[timeMapPos].setOutTangent(outTan);
 				m_timeMap[timeMapPos].setLockedTangents(lockedTan);
+			}
+
+			// Load Bezier control points if present (Bezier
+			// progression clips saved by this version)
+			if (element.hasAttribute("bezC1X"))
+			{
+				m_timeMap[timeMapPos].setBezierC1(
+					LocaleHelper::toFloat(element.attribute("bezC1X")),
+					LocaleHelper::toFloat(element.attribute("bezC1Y")));
+				m_timeMap[timeMapPos].setBezierC2(
+					LocaleHelper::toFloat(element.attribute("bezC2X")),
+					LocaleHelper::toFloat(element.attribute("bezC2Y")));
 			}
 			else
 			{
@@ -1113,6 +1208,12 @@ void AutomationClip::generateTangents()
 // outTangent values of the node will be the same too.
 void AutomationClip::generateTangents(timeMap::iterator it, int numToGenerate)
 {
+	// Hermite slopes are meaningless for Bezier segments.
+	if( m_progressionType == ProgressionType::Bezier )
+	{
+		return;
+	}
+
 	QMutexLocker m(&m_clipMutex);
 
 	for (int i = 0; i < numToGenerate && it != m_timeMap.end(); ++i, ++it)

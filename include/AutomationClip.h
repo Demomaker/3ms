@@ -56,7 +56,8 @@ public:
 	{
 		Discrete,
 		Linear,
-		CubicHermite
+		CubicHermite,
+		Bezier
 	} ;
 
 	using timeMap = QMap<int, AutomationNode>;
@@ -192,8 +193,19 @@ public:
 	static bool supportsTangentEditing(ProgressionType pType)
 	{
 		// Update function if we have new progression types that support tangent editing
-		return pType == ProgressionType::CubicHermite;
+		return pType == ProgressionType::CubicHermite
+			|| pType == ProgressionType::Bezier;
 	}
+
+	//! Resolved Bezier control-point offsets for the segment
+	//! starting at @p v (defaults to straight-line thirds when
+	//! the node has no explicit controls). c1 is relative to
+	//! (pos(v), outValue(v)); c2 is relative to the next node.
+	struct BezierControls
+	{
+		float c1x = 0, c1y = 0, c2x = 0, c2y = 0;
+	};
+	BezierControls bezierControlsAt( TimemapIterator v ) const;
 
 	inline bool canEditTangents() const
 	{

@@ -105,6 +105,24 @@ public:
 	//! @param tangent A `float` with the tangent for the outValue side
 	inline void setOutTangent(float tangent) { m_outTangent = tangent; }
 
+	//! Bezier control points for the segment starting at this
+	//! node (ProgressionType::Bezier). Stored as offsets:
+	//! C1 from (pos, outValue), C2 from (nextPos, nextInValue).
+	inline bool hasBezierControls() const { return m_hasBezier; }
+	inline float bezierC1X() const { return m_bezierC1X; }
+	inline float bezierC1Y() const { return m_bezierC1Y; }
+	inline float bezierC2X() const { return m_bezierC2X; }
+	inline float bezierC2Y() const { return m_bezierC2Y; }
+	inline void setBezierC1(float x, float y)
+	{
+		m_bezierC1X = x; m_bezierC1Y = y; m_hasBezier = true;
+	}
+	inline void setBezierC2(float x, float y)
+	{
+		m_bezierC2X = x; m_bezierC2Y = y; m_hasBezier = true;
+	}
+	inline void resetBezierControls() { m_hasBezier = false; }
+
 	//! @brief Checks if the tangents from the node are locked
 	inline const bool lockedTangents() const { return m_lockedTangents; }
 
@@ -134,6 +152,15 @@ private:
 	//! If the tangents were edited manually, this will be true. That way the tangents from this node will not be
 	//! recalculated. It's set back to false if the tangents are reset.
 	bool m_lockedTangents;
+
+	//! Bezier control-point offsets for the outgoing segment;
+	//! only meaningful when m_hasBezier is true (otherwise the
+	//! straight-line defaults at segment thirds are used).
+	float m_bezierC1X = 0.f;
+	float m_bezierC1Y = 0.f;
+	float m_bezierC2X = 0.f;
+	float m_bezierC2Y = 0.f;
+	bool m_hasBezier = false;
 };
 
 } // namespace lmms
