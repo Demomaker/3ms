@@ -29,7 +29,6 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QMenu>
-#include <QScrollBar>
 #include <QPainter>
 
 #include <algorithm>
@@ -130,14 +129,21 @@ void TrackContentWidget::updateBackground()
 	pmp.fillRect( m_background.rect(), Qt::transparent );
 	pmp.setCompositionMode( QPainter::CompositionMode_SourceOver );
 
-	// With a workspace background image configured, leave the
-	// pixmap transparent so the image shows between grid lines
-	// (the alternating bar shading would hide it entirely).
-	if( ConfigManager::inst()->backgroundPicFile().isEmpty() )
+	// With a workspace background image configured, dim the
+	// fills so the image shows through the layer underneath.
+	QBrush darker = darkerColor();
+	QBrush lighter = lighterColor();
+	if( !ConfigManager::inst()->backgroundPicFile().isEmpty() )
 	{
-		pmp.fillRect( 0, 0, w, h, darkerColor() );
-		pmp.fillRect( w, 0, w , h, lighterColor() );
+		QColor d = darker.color();
+		d.setAlpha( 110 );
+		darker = QBrush( d );
+		QColor l = lighter.color();
+		l.setAlpha( 110 );
+		lighter = QBrush( l );
 	}
+	pmp.fillRect( 0, 0, w, h, darker );
+	pmp.fillRect( w, 0, w , h, lighter );
 
 	// draw lines
 	// draw fine grid
@@ -569,24 +575,6 @@ void TrackContentWidget::paintEvent( QPaintEvent * pe )
 		const QPoint offset(
 			tcv->currentPosition().getTicks() * ppb / TimePos::ticksPerBar(),
 			m_trackView->y() );
-		// Workspace background image underneath the grid lines
-		// (grid pixmap is transparent when an image is configured).
-		// Anchored to the scroll viewport origin (same pixmap and
-		// origin as the viewport brush below the tracks) so the
-		// picture reads continuous across rows and the empty area.
-		const QPixmap & bg = getGUI()->mainWindow()->backgroundPixmap();
-		if( !bg.isNull() )
-		{
-			const auto * scrollArea = tcv->contentWidget();
-			const int bgOffsetX = tcv->trackHeadWidth()
-				- scrollArea->horizontalScrollBar()->value();
-			const int bgOffsetY = m_trackView->y()
-				- scrollArea->verticalScrollBar()->value();
-			const QPoint bgOffset(
-				( bgOffsetX % bg.width() + bg.width() ) % bg.width(),
-				( bgOffsetY % bg.height() + bg.height() ) % bg.height() );
-			p.drawTiledPixmap( rect(), bg, bgOffset );
-		}
 		p.drawTiledPixmap( rect(), m_background, offset );
 	}
 }

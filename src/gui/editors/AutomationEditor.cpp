@@ -1029,20 +1029,24 @@ void AutomationEditor::paintEvent(QPaintEvent * pe )
 	QStyleOption opt;
 	opt.initFrom( this );
 	QPainter p( this );
-	style()->drawPrimitive( QStyle::PE_Widget, &opt, &p, this );
+
+	// With a workspace background image, this canvas is a dimmed
+	// layer over it: skip the opaque style fill and fill with a
+	// translucent version of the theme window color instead.
+	const bool hasBgImage = !getGUI()->mainWindow()->backgroundPixmap().isNull();
+	if( !hasBgImage )
+	{
+		style()->drawPrimitive( QStyle::PE_Widget, &opt, &p, this );
+	}
 
 	// get foreground color
 	QColor fgColor = p.pen().brush().color();
-	// get background color and fill background
-	QBrush bgColor = p.background();
-	p.fillRect( 0, 0, width(), height(), bgColor );
-
-	// Workspace background image under the automation grid
-	const QPixmap & bgPixmap = getGUI()->mainWindow()->backgroundPixmap();
-	if( !bgPixmap.isNull() )
+	QColor bgColor = QApplication::palette().color( QPalette::Window );
+	if( hasBgImage )
 	{
-		p.drawTiledPixmap( rect(), bgPixmap );
+		bgColor.setAlpha( 110 );
 	}
+	p.fillRect( 0, 0, width(), height(), QBrush( bgColor ) );
 
 	p.setFont(adjustedToPixelSize(p.font(), DEFAULT_FONT_SIZE));
 

@@ -31,6 +31,7 @@
 
 #include "TrackContainer.h"
 #include "AudioEngine.h"
+#include "ConfigManager.h"
 #include "DataFile.h"
 #include "MainWindow.h"
 #include "FileBrowser.h"
@@ -369,9 +370,18 @@ void TrackContainerView::setMaxTrackHeadWidth(int maxWidth)
 
 void TrackContainerView::refreshTrackBackgrounds()
 {
+	// The theme paints content widgets opaque
+	// (lmms--gui--TrackView > QWidget); replace that with a
+	// transparent widget stylesheet while a background image
+	// is configured so the dimmed grid layer shows it through.
+	const bool hasImage = !ConfigManager::inst()->backgroundPicFile().isEmpty();
 	for( auto * trackView : m_trackViews )
 	{
-		trackView->getTrackContentWidget()->updateBackground();
+		auto * content = trackView->getTrackContentWidget();
+		content->setStyleSheet( hasImage
+			? QStringLiteral( "background-color: transparent;" )
+			: QString() );
+		content->updateBackground();
 	}
 }
 

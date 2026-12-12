@@ -85,9 +85,10 @@ public:
 	//! @brief (Re)apply the configured workspace background image
 	//! (paths/backgroundtheme), scaled to fill the viewport.
 	void applyWorkspaceBackground();
-	//! @brief Apply the current background pixmap as @p widget's
-	//! palette Window brush (saved for restore when cleared).
-	void applyBackgroundBrush( QWidget * widget );
+	//! @brief Make @p widget (and its track-container surfaces)
+	//! transparent so the workspace background image shows
+	//! through dimmed editor layers (saved for restore).
+	void applyBackgroundTransparency( QWidget * widget );
 	const QPixmap & backgroundPixmap() const { return m_backgroundPixmap; }
 	//! @brief Rebuild track grid backgrounds in all editor
 	//! containers (background image set/cleared).
@@ -284,7 +285,14 @@ private:
 	QString m_backgroundPath;
 	QImage m_backgroundImage;
 	QPixmap m_backgroundPixmap;
-	QMap<QPointer<QWidget>, QBrush> m_savedWindowBrushes;
+	QSize m_lastCoverSize;
+	bool m_bgTransparencyApplied = false;
+	struct SavedWidgetBg
+	{
+		QBrush windowBrush;
+		bool autoFill = false;
+	};
+	QMap<QPointer<QWidget>, SavedWidgetBg> m_savedWindowBrushes;
 	QAction * m_tabbedLayoutAction = nullptr;
 	QAction * m_subwindowLayoutAction = nullptr;
 	int m_tabBarConnectRetries = 0;

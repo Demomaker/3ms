@@ -3342,22 +3342,22 @@ void PianoRoll::paintEvent(QPaintEvent * pe )
 	QStyleOption opt;
 	opt.initFrom( this );
 	QPainter p( this );
-	style()->drawPrimitive( QStyle::PE_Widget, &opt, &p, this );
 
-	QBrush bgColor = p.background();
-
-	// fill with bg color
-	p.fillRect( 0, 0, width(), height(), bgColor );
-
-	// Workspace background image under the note grid (origin at
-	// the widget's top-left, like the other editor surfaces)
-	const QPixmap & bgPixmap = getGUI()->mainWindow()->backgroundPixmap();
-	if( !bgPixmap.isNull() )
+	// With a workspace background image, this canvas is a dimmed
+	// layer over it: skip the opaque style fill and fill with a
+	// translucent version of the theme window color instead.
+	const bool hasBgImage = !getGUI()->mainWindow()->backgroundPixmap().isNull();
+	if( !hasBgImage )
 	{
-		p.drawTiledPixmap(
-			QRect( m_whiteKeyWidth, 0, width() - m_whiteKeyWidth, height() ),
-			bgPixmap, QPoint( m_whiteKeyWidth, 0 ) );
+		style()->drawPrimitive( QStyle::PE_Widget, &opt, &p, this );
 	}
+
+	QColor bgColor = QApplication::palette().color( QPalette::Window );
+	if( hasBgImage )
+	{
+		bgColor.setAlpha( 110 );
+	}
+	p.fillRect( 0, 0, width(), height(), QBrush( bgColor ) );
 
 	if (!hasValidMidiClip())
 	{

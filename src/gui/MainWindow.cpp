@@ -663,7 +663,7 @@ SubWindow* MainWindow::addWindowedWidget(QWidget *w, Qt::WindowFlags windowFlags
 		liftSubWindowConstraints( win );
 	}
 
-	applyBackgroundBrush( w );
+	applyBackgroundTransparency( w );
 
 	return win;
 }
@@ -838,83 +838,115 @@ void MainWindow::applyWorkspaceBackground()
 	{
 		m_workspace->setBackground( Qt::NoBrush );
 
-		// Restore editor/widget palette brushes saved on apply
-		for( auto it = m_savedWindowBrushes.begin();
-			it != m_savedWindowBrushes.end(); ++it )
+		if( m_bgTransparencyApplied )
 		{
-			if( it.key() )
+			// Restore editor/widget palettes saved on apply
+			for( auto it = m_savedWindowBrushes.begin();
+				it != m_savedWindowBrushes.end(); ++it )
 			{
-				QPalette pal = it.key()->palette();
-				pal.setBrush( QPalette::Window, it.value() );
-				it.key()->setPalette( pal );
-			}
-		}
-		m_savedWindowBrushes.clear();
-		m_backgroundPixmap = QPixmap();
-
-		for( auto * sub : m_workspace->subWindowList() )
-		{
-			if( sub->widget() )
-			{
-				if( auto * tcv = sub->widget()->findChild<TrackContainerView *>() )
+				if( it.key() )
 				{
-					tcv->contentWidget()->viewport()->setStyleSheet( QString() );
+					QPalette pal = it.key()->palette();
+					pal.setBrush( QPalette::Window, it.value().windowBrush );
+					it.key()->setPalette( pal );
+					it.key()->setAutoFillBackground( it.value().autoFill );
+				}
+			}
+			m_savedWindowBrushes.clear();
+			m_bgTransparencyApplied = false;
+			m_lastCoverSize = QSize();
+
+			for( auto * sub : m_workspace->subWindowList() )
+			{
+				if( sub->widget() )
+				{
+					if( auto * tcv = sub->widget()->findChild<TrackContainerView *>() )
+					{
+						tcv->contentWidget()->setStyleSheet( QString() );
+						tcv->contentWidget()->viewport()->setStyleSheet( QString() );
+					}
 				}
 			}
 		}
+		m_backgroundPixmap = QPixmap();
 		refreshSubWindowBackgrounds();
 		return;
 	}
 
-	// One shared pixmap for every surface (workspace, track
-	// rows, scroll viewports, Piano-Roll/Automation canvases):
-	// same photo at the same scale everywhere, tiled from each
-	// surface's top-left.
-	m_backgroundPixmap = QPixmap::fromImage( m_backgroundImage.scaled(
-		QSize( 1920, 1080 ), Qt::KeepAspectRatio, Qt::SmoothTransformation ) );
-	m_workspace->setBackground( QBrush( m_backgroundPixmap ) );
-	for( auto * sub : m_workspace->subWindowList() )
+	// The one background image, cover-scaled to the workspace.
+	// Editors paint dimmed layers (semi-transparent fills) over
+	// it; nothing else needs the pixmap itself.
+	const QSize viewSize = m_workspace->viewport()->size();
+	if( viewSize != m_lastCoverSize || m_backgroundPixmap.isNull() )
 	{
-		if( sub->widget() )
+		m_lastCoverSize = viewSize;
+		QPixmap pixmap = QPixmap::fromImage( m_backgroundImage );
+		if( viewSize.isValid() && !viewSize.isEmpty() )
 		{
-			applyBackgroundBrush( sub->widget() );
+			pixmap = pixmap.scaled( viewSize, Qt::KeepAspectRatioByExpanding,
+				Qt::SmoothTransformation );
+			const int x = ( pixmap.width() - viewSize.width() ) / 2;
+			const int y = ( pixmap.height() - viewSize.height() ) / 2;
+			pixmap = pixmap.copy( x, y, viewSize.width(), viewSize.height() );
 		}
+		m_backgroundPixmap = pixmap;
 	}
-	refreshSubWindowBackgrounds();
+	m_workspace->setBackground( QBrush( m_backgroundPixmap ) );
+
+	if( !m_bgTransparencyApplied )
+	{
+		m_bgTransparencyApplied = true;
+		for( auto * sub : m_workspace->subWindowList() )
+		{
+			if( sub->widget() )
+			{
+				applyBackgroundTransparency( sub->widget() );
+			}
+		}
+		refreshSubWindowBackgrounds();
+	}
 }
 
 
 
-void MainWindow::applyBackgroundBrush( QWidget * widget )
+void MainWindow::applyBackgroundTransparency( QWidget * widget )
 {
 	if( !widget || m_backgroundPixmap.isNull() )
 	{
 		return;
 	}
 
-	auto setBrush = [this]( QWidget * w ) {
+	auto setTransparent = [this]( QWidget * w ) {
 		if( !m_savedWindowBrushes.contains( w ) )
 		{
-			m_savedWindowBrushes[w] = w->palette().brush( QPalette::Window );
+			m_savedWindowBrushes[w] = {
+				w->palette().brush( QPalette::Window ),
+				w->autoFillBackground() };
 		}
 		QPalette pal = w->palette();
-		pal.setBrush( QPalette::Window, QBrush( m_backgroundPixmap ) );
+		pal.setBrush( QPalette::Window, QBrush( Qt::NoBrush ) );
 		w->setPalette( pal );
+		w->setAutoFillBackground( false );
 	};
 
-	setBrush( widget );
+	setTransparent( widget );
 
-	// Inner editor surfaces paint over the window palette: brush
-	// the track container and its scroll viewport directly
-	// (Piano-Roll/Automation canvases fill with the palette
-	// Window brush; the viewport shows below the tracks and
-	// needs autofill to paint its palette background).
+	// Track container + scroll area/viewport form the empty
+	// canvas surfaces inside editor windows; make them
+	// transparent too (their painted layers are dimmed fills).
 	if( auto * tcv = widget->findChild<TrackContainerView *>() )
 	{
-		setBrush( tcv );
-		auto * viewport = tcv->contentWidget()->viewport();
-		viewport->setAutoFillBackground( true );
-		setBrush( viewport );
+		setTransparent( tcv );
+		auto * scrollArea = tcv->contentWidget();
+		setTransparent( scrollArea );
+		// The theme paints QFrame descendants of the container
+		// opaque; widget stylesheets win over those rules.
+		scrollArea->setStyleSheet(
+			QStringLiteral( "background: transparent;" ) );
+		auto * viewport = scrollArea->viewport();
+		viewport->setStyleSheet(
+			QStringLiteral( "background: transparent;" ) );
+		setTransparent( viewport );
 	}
 }
 
