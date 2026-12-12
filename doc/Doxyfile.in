@@ -1,6 +1,6 @@
-PROJECT_NAME           = @CMAKE_PROJECT_NAME@
+PROJECT_NAME           = 3MS
 PROJECT_NUMBER         = @VERSION@
-PROJECT_BRIEF          = "Cross-platform music production software"
+PROJECT_BRIEF          = "A modern, Linux-first music production workspace"
 
 # TODO 5166: Update these paths
 PROJECT_LOGO           = @CMAKE_SOURCE_DIR@/../cmake/linux/icons/scalable/apps/lmms.svg

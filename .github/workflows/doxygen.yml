@@ -37,6 +37,14 @@ jobs:
           cmake -S doc -B build
       - name: Build docs
         run: cmake --build build --target doc
+      - name: Stage site
+        # Branded landing page at the root (doc/site/index.html),
+        # Doxygen API docs under /api/.
+        run: |
+          mkdir -p site/api site/img
+          cp -r build/doc/html/. site/api/
+          cp -r doc/site/. site/
+          cp cmake/linux/icons/256x256/apps/3ms.png site/img/icon.png
       - name: Setup Pages
         id: setup_pages
         continue-on-error: true
@@ -45,7 +53,7 @@ jobs:
         if: ${{ steps.setup_pages.outcome == 'success' }}
         uses: actions/upload-pages-artifact@v5
         with:
-          path: 'build/doc/html'
+          path: 'site'
       - name: Deploy to GitHub Pages
         if: ${{ steps.setup_pages.outcome == 'success' }}
         uses: actions/deploy-pages@v5

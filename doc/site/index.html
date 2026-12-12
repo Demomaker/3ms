@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3MS — a modern, Linux-first music production workspace</title>
+<meta name="description" content="3MS is a modernized LMMS fork: a Linux DAW with a native PipeWire backend, tabbed workspace, background artwork, CAVA visualizer, mic recording with track targeting, and production-grade hardening.">
+<link rel="icon" type="image/png" href="img/icon.png">
+<style>
+  :root {
+    --bg: #121519;
+    --panel: #1b2026;
+    --panel-2: #222931;
+    --line: #303842;
+    --text: #e8edf2;
+    --muted: #9aa7b4;
+    --accent: #4da3ff;
+    --accent-2: #37d67a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(18, 21, 25, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav {
+    display: flex; align-items: center; gap: 22px;
+    padding: 12px 0;
+  }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--text); }
+  nav .brand:hover { text-decoration: none; }
+  nav .brand img { width: 32px; height: 32px; }
+  nav .links { margin-left: auto; display: flex; gap: 18px; font-size: 0.95rem; }
+  nav .links a { color: var(--muted); }
+  nav .links a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { text-align: center; padding: 64px 0 8px; }
+  .hero img.logo { width: 96px; height: 96px; }
+  .hero h1 { font-size: 3.4rem; margin: 12px 0 4px; letter-spacing: 0.02em; }
+  .hero p.tagline { font-size: 1.25rem; color: var(--muted); margin: 0 auto 26px; max-width: 620px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 24px; border-radius: 999px;
+    font-weight: 600; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1520; }
+  .btn.primary:hover { background: #6db3ff; }
+
+  figure.shot {
+    margin: 40px auto 0; max-width: 920px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden; background: var(--panel);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  figure.shot img { display: block; width: 100%; height: auto; }
+  figure.shot figcaption { padding: 10px 16px; color: var(--muted); font-size: 0.9rem; text-align: left; }
+
+  section { padding: 56px 0 8px; }
+  section h2 { font-size: 1.7rem; margin: 0 0 8px; }
+  section .sub { color: var(--muted); margin: 0 0 24px; max-width: 700px; }
+
+  .grid {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  .card h3 .tick { color: var(--accent-2); margin-right: 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+  .dl-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .dl {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 22px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .dl h3 { margin: 0; }
+  .dl p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+  .dl .btn { align-self: flex-start; margin-top: 10px; }
+  code, pre {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: 0.9em;
+  }
+  pre {
+    background: #0b0e11; border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; color: #c9d6e3;
+  }
+  pre .c { color: #6b7a89; }
+
+  footer {
+    margin-top: 72px; border-top: 1px solid var(--line);
+    padding: 28px 0 40px; color: var(--muted); font-size: 0.9rem;
+  }
+  footer .cols { display: flex; gap: 40px; flex-wrap: wrap; }
+  footer h4 { color: var(--text); margin: 0 0 8px; font-size: 0.95rem; }
+  footer ul { list-style: none; margin: 0; padding: 0; }
+  footer li { margin: 4px 0; }
+  footer .fine { margin-top: 22px; font-size: 0.82rem; color: #71808f; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="./"><img src="img/icon.png" alt="">3MS</a>
+      <div class="links">
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#building">Building</a>
+        <a href="api/">API docs</a>
+        <a href="https://github.com/Demomaker/3ms">GitHub</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <img class="logo" src="img/icon.png" alt="3MS logo">
+    <h1>3MS</h1>
+    <p class="tagline">A modern, Linux-first music production workspace —
+      a modernized fork of LMMS with a native PipeWire backend and a
+      refreshed, resolutely un-2010s interface.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#download">Download for Linux</a>
+      <a class="btn" href="api/">Browse the API docs</a>
+      <a class="btn" href="https://github.com/Demomaker/3ms">View source</a>
+    </div>
+    <figure class="shot">
+      <img src="img/hero.jpg" alt="3MS main window: tabbed workspace with the Song-Editor, transport controls and a background artwork visible behind dimmed editor layers">
+      <figcaption>The tabbed workspace with the Song-Editor — transport, record-target chooser and your own artwork behind dimmed editor layers.</figcaption>
+    </figure>
+  </div>
+
+  <section id="features">
+    <h2>What's different</h2>
+    <p class="sub">Same proven engine and project format — existing LMMS projects
+      (<code>.mmp</code> / <code>.mmpz</code>) open unchanged — rebuilt around how
+      Linux audio actually works today.</p>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="tick">●</span>Native PipeWire backend</h3>
+        <p>Playback and microphone capture through PipeWire with session-manager
+          format negotiation, adjustable quantum, and selectable recording input
+          (mic or any sink monitor). Settings apply live — no restart.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tick">●</span>Tabbed workspace</h3>
+        <p>Editors live in reorderable tabs with per-layout window memory.
+          Optional workspace background artwork shines through dimmed editor
+          layers, with per-layer opacity sliders.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tick">●</span>Recording that lands where you aim</h3>
+        <p>Pick the exact sample track for mic/audio takes from the transport
+          chooser. 16 bars of clip headroom, no muted-clip silent failures.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tick">●</span>Free placement, everywhere</h3>
+        <p>Piano-Roll Free grid and Song-Editor Free snap: put notes and clips
+          anywhere and stretch them freely, no grid quantization required.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tick">●</span>Mastering-grade meters</h3>
+        <p>BS.1770 loudness (momentary, short-term, gated integrated, LRA,
+          true-peak) on the master strip, plus a CAVA spectrum visualizer
+          fed exclusively by 3MS's own master output.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tick">●</span>Production hardening</h3>
+        <p>Sanitizer + fuzz CI, SBOM per release, plugin crash blocklist,
+          rotating project backups, persistent logs and <code>--diagnostics</code>
+          reports. Qt6 by default, Linux-only AppImage releases.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>Download</h2>
+    <p class="sub">Portable AppImages for Linux — no installation, no dependencies
+      to chase. Every release ships checksums and a CycloneDX SBOM.</p>
+    <div class="dl-grid">
+      <div class="dl">
+        <h3>Linux x86_64</h3>
+        <p>For most Intel/AMD PCs. Requires a PipeWire or PulseAudio session
+          (ALSA/JACK also supported in-app).</p>
+        <a class="btn primary" href="https://github.com/Demomaker/3ms/releases">Get the AppImage</a>
+      </div>
+      <div class="dl">
+        <h3>Linux arm64</h3>
+        <p>For Raspberry Pi 5 and other ARM machines.</p>
+        <a class="btn primary" href="https://github.com/Demomaker/3ms/releases">Get the AppImage</a>
+      </div>
+    </div>
+    <pre><span class="c"># run it</span>
+chmod +x 3ms-*-linux-*.AppImage
+./3ms-*-linux-*.AppImage</pre>
+  </section>
+
+  <section id="building">
+    <h2>Build from source</h2>
+    <p class="sub">See <a href="https://github.com/Demomaker/3ms/blob/main/INSTALL.txt">INSTALL.txt</a>
+      for dependency details, or use the host-native helper on Debian/Ubuntu
+      (no root, builds into <code>build-host/</code>):</p>
+    <pre>git clone --recursive https://github.com/Demomaker/3ms.git
+cd 3ms
+./buildtools/build-native.sh</pre>
+    <p>Contributions are welcome — see
+      <a href="https://github.com/Demomaker/3ms/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>;
+      security reports go through the private process in
+      <a href="https://github.com/Demomaker/3ms/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h4>3MS</h4>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#download">Download</a></li>
+          <li><a href="api/">API documentation</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/Demomaker/3ms">GitHub repository</a></li>
+          <li><a href="https://github.com/Demomaker/3ms/issues">Report an issue</a></li>
+          <li><a href="https://github.com/Demomaker/3ms/blob/main/CONTRIBUTING.md">Contributing</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Upstream</h4>
+        <ul>
+          <li><a href="https://lmms.io">LMMS website</a></li>
+          <li><a href="https://github.com/LMMS/lmms">LMMS source</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="fine">3MS is free software under the GPL-2.0-or-later. It is based on
+      <a href="https://github.com/LMMS/lmms">LMMS</a> by Tobias Doerffel and contributors;
+      upstream copyright notices are preserved in the source tree. API documentation
+      generated with Doxygen.</p>
+  </div>
+</footer>
+
+</body>
+</html>
