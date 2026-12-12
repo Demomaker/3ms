@@ -79,6 +79,35 @@ jobs:
             g++-multilib gcc-multilib winehq-devel wine-devel-dev
           sudo apt-get install -y --install-recommends \
             $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Build lv2 from source
+        # Current suil needs lv2 >= 1.18.4 (jammy ships 1.18.2).
+        # Use apt's meson/ninja by absolute path: the runner
+        # image's pip-installed Meson 1.x can break lv2's build.
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            meson ninja-build libgtk2.0-dev libgtk-3-dev
+          git clone https://gitlab.com/lv2/lv2.git lv2-src
+          git -C lv2-src checkout v1.18.10
+          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu
+          /usr/bin/ninja -C lv2-src/build
+          sudo /usr/bin/ninja -C lv2-src/build install
+          # The runner image may carry a stale lv2.pc earlier in
+          # pkg-config's search path (e.g. /usr/local/lib/pkgconfig)
+          # shadowing the fresh install; pin our pkgconfig dir first
+          # for the suil build and the main configure below.
+          echo "PKG_CONFIG_PATH=/usr/lib/$(uname -m)-linux-gnu/pkgconfig:${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --modversion lv2
+      - name: Build suil with Qt6 wrappers
+        # Distro suil lacks Qt6 wrappers on both runners
+        # (22.04: qt5-only modules; 24.04's package: no qt6).
+        run: |
+          git clone https://gitlab.com/lv2/suil.git suil-src
+          git -C suil-src checkout v0.10.26
+          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu \
+            -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
+            -Ddocs=disabled -Dtests=disabled
+          /usr/bin/ninja -C suil-src/build
+          sudo /usr/bin/ninja -C suil-src/build install
       - name: Configure fltk
         run: |
           cmake -S fltk -B fltk/build -DFLTK_BUILD_SHARED_LIBS=ON \
@@ -146,6 +175,35 @@ jobs:
             $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
           sudo apt-get install -y --install-recommends \
             $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
+      - name: Build lv2 from source
+        # Current suil needs lv2 >= 1.18.4 (jammy ships 1.18.2).
+        # Use apt's meson/ninja by absolute path: the runner
+        # image's pip-installed Meson 1.x can break lv2's build.
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            meson ninja-build libgtk2.0-dev libgtk-3-dev
+          git clone https://gitlab.com/lv2/lv2.git lv2-src
+          git -C lv2-src checkout v1.18.10
+          /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu
+          /usr/bin/ninja -C lv2-src/build
+          sudo /usr/bin/ninja -C lv2-src/build install
+          # The runner image may carry a stale lv2.pc earlier in
+          # pkg-config's search path (e.g. /usr/local/lib/pkgconfig)
+          # shadowing the fresh install; pin our pkgconfig dir first
+          # for the suil build and the main configure below.
+          echo "PKG_CONFIG_PATH=/usr/lib/$(uname -m)-linux-gnu/pkgconfig:${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --modversion lv2
+      - name: Build suil with Qt6 wrappers
+        # Distro suil lacks Qt6 wrappers on both runners
+        # (22.04: qt5-only modules; 24.04's package: no qt6).
+        run: |
+          git clone https://gitlab.com/lv2/suil.git suil-src
+          git -C suil-src checkout v0.10.26
+          /usr/bin/meson setup suil-src/build suil-src --prefix=/usr --libdir=lib/$(uname -m)-linux-gnu \
+            -Dqt6=enabled -Dqt5=disabled -Dgtk2=enabled -Dgtk3=enabled \
+            -Ddocs=disabled -Dtests=disabled
+          /usr/bin/ninja -C suil-src/build
+          sudo /usr/bin/ninja -C suil-src/build install
       - name: Configure fltk
         run: |
           cmake -S fltk -B fltk/build -DFLTK_BUILD_SHARED_LIBS=ON \
@@ -201,19 +259,24 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
       - name: Download release artifacts
+        # upload-artifact v7 with archive:false names artifacts
+        # by file name (3ms-*-linux-*.AppImage), so a name
+        # pattern would miss them; download everything merged.
         uses: actions/download-artifact@v7
         with:
-          pattern: 3ms-linux-*
           path: dist
           merge-multiple: true
-      - name: Download SBOM
-        uses: actions/download-artifact@v7
-        with:
-          name: sbom-cyclonedx
-          path: dist
       - name: Generate checksums
         run: |
           cd dist
+          ls -la
+          shopt -s nullglob
+          appimages=( *.AppImage )
+          if [ ${#appimages[@]} -eq 0 ]; then
+            echo "ERROR: no AppImages found in dist"
+            find . -type f | head -50
+            exit 1
+          fi
           sha256sum *.AppImage sbom.cdx.json > SHA256SUMS
           cat SHA256SUMS
       - name: Sign artifacts (optional, GPG)
