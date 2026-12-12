@@ -259,13 +259,30 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
       - name: Download release artifacts
-        # upload-artifact v7 with archive:false names artifacts
-        # by file name (3ms-*-linux-*.AppImage), so a name
-        # pattern would miss them; download everything merged.
-        uses: actions/download-artifact@v7
-        with:
-          path: dist
-          merge-multiple: true
+        # download-artifact's merged download proved flaky on
+        # the ~155 MB AppImages (failed after internal retries
+        # while the small SBOM succeeded). Download each
+        # artifact separately with gh + shell retries.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          download_with_retry() {
+            local pattern="$1"
+            for attempt in 1 2 3; do
+              if gh run download "$GITHUB_RUN_ID" -p "$pattern" -D dist; then
+                return 0
+              fi
+              echo "download of '$pattern' failed (attempt $attempt), retrying in 15s"
+              sleep 15
+            done
+            echo "ERROR: could not download '$pattern' after 3 attempts"
+            return 1
+          }
+          download_with_retry '3ms-*-linux-x86_64.AppImage'
+          download_with_retry '3ms-*-linux-aarch64.AppImage'
+          download_with_retry 'sbom-*'
+          ls -la dist
       - name: Generate checksums
         run: |
           cd dist
