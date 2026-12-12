@@ -32,6 +32,7 @@
 #include <cerrno>
 #include <chrono>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QPainter>
@@ -274,7 +275,14 @@ void CavaVisualizerWidget::startProcess()
 
 void CavaVisualizerWidget::stopProcess()
 {
-	Engine::audioEngine()->setMasterTap( nullptr );
+	// During application shutdown the AudioEngine may already
+	// be destroyed (MainWindow teardown order); never touch it
+	// then. The engine stops its audio thread before dying, so
+	// a still-registered tap is safely discarded with it.
+	if( !QCoreApplication::closingDown() )
+	{
+		Engine::audioEngine()->setMasterTap( nullptr );
+	}
 
 	m_writerStop = true;
 	m_ringCv.notify_all();

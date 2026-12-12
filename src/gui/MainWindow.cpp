@@ -261,6 +261,15 @@ MainWindow::~MainWindow()
 	// TODO: Close tools
 	// dependencies are such that the editors must be destroyed BEFORE Song is deletect in Engine::destroy
 	//   see issue #2015 on github
+	// The CAVA widget is reparented to this window's toolbar,
+	// so deleting the song editor does not destroy it; without
+	// this it would be destroyed by the base-class
+	// deleteChildren AFTER Engine::destroy() below, calling
+	// into the freed AudioEngine (shutdown SIGSEGV).
+	if( auto * se = getGUI()->songEditor() )
+	{
+		delete se->m_editor->cavaWidget();
+	}
 	delete getGUI()->automationEditor();
 	delete getGUI()->pianoRoll();
 	delete getGUI()->songEditor();
