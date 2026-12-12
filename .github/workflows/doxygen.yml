@@ -17,6 +17,8 @@ jobs:
   deploy:
     name: Deploy Doxygen docs to Github Pages
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     steps:
       - name: Check out
         uses: actions/checkout@v7
