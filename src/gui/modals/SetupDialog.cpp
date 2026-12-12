@@ -23,6 +23,7 @@
  */
 
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFileDialog>
@@ -32,6 +33,7 @@
 #include <QLayout>
 #include <QLineEdit>
 #include <QScrollArea>
+#include <QToolTip>
 
 #include <algorithm>
 
@@ -43,7 +45,10 @@
 #include "CavaVisualizerWidget.h"
 #include "MainWindow.h"
 #include "MidiSetupWidget.h"
+#include "Oscilloscope.h"
 #include "ProjectJournal.h"
+#include "TrackContainerView.h"
+#include "TrackView.h"
 #include "SetupDialog.h"
 #include "TabBar.h"
 #include "TabButton.h"
@@ -244,9 +249,9 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 	QVBoxLayout * guiGroupLayout = new QVBoxLayout(guiGroupBox);
 
 	addCheckBox(tr("Enable tooltips"), guiGroupBox, guiGroupLayout,
-		m_tooltips, SLOT(toggleTooltips(bool)), true);
+		m_tooltips, SLOT(toggleTooltips(bool)), false);
 	addCheckBox(tr("Enable master oscilloscope by default"), guiGroupBox, guiGroupLayout,
-		m_displayWaveform, SLOT(toggleDisplayWaveform(bool)), true);
+		m_displayWaveform, SLOT(toggleDisplayWaveform(bool)), false);
 	addCheckBox(tr("Enable CAVA visualizer"), guiGroupBox, guiGroupLayout,
 		m_cavaEnabled, SLOT(toggleCavaEnabled(bool)), false);
 	addCheckBox(tr("Enable all note labels in piano roll"), guiGroupBox, guiGroupLayout,
@@ -254,13 +259,13 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 	addCheckBox(tr("Show fader ticks"), guiGroupBox, guiGroupLayout,
 		m_showFaderTicks, SLOT(toggleShowFaderTicks(bool)), false);
 	addCheckBox(tr("Use compact track buttons by default"), guiGroupBox, guiGroupLayout,
-		m_compactTrackButtons, SLOT(toggleCompactTrackButtons(bool)), true);
+		m_compactTrackButtons, SLOT(toggleCompactTrackButtons(bool)), false);
 	addCheckBox(tr("Enable one instrument-track-window mode"), guiGroupBox, guiGroupLayout,
-		m_oneInstrumentTrackWindow, SLOT(toggleOneInstrumentTrackWindow(bool)), true);
+		m_oneInstrumentTrackWindow, SLOT(toggleOneInstrumentTrackWindow(bool)), false);
 	addCheckBox(tr("Show sidebar"), guiGroupBox, guiGroupLayout,
-		m_sideBarVisible, SLOT(toggleSideBarVisible(bool)), true);
+		m_sideBarVisible, SLOT(toggleSideBarVisible(bool)), false);
 	addCheckBox(tr("Show sidebar on the right-hand side"), guiGroupBox, guiGroupLayout,
-		m_sideBarOnRight, SLOT(toggleSideBarOnRight(bool)), true);
+		m_sideBarOnRight, SLOT(toggleSideBarOnRight(bool)), false);
 	addCheckBox(tr("Let sample previews continue when mouse is released"), guiGroupBox, guiGroupLayout,
 		m_letPreviewsFinish, SLOT(toggleLetPreviewsFinish(bool)), false);
 	addCheckBox(tr("Mute automation tracks during solo"), guiGroupBox, guiGroupLayout,
@@ -373,7 +378,7 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 	QVBoxLayout * projectsGroupLayout = new QVBoxLayout(projectsGroupBox);
 
 	addCheckBox(tr("Compress project files by default"), projectsGroupBox, projectsGroupLayout,
-		m_MMPZ, SLOT(toggleMMPZ(bool)), true);
+		m_MMPZ, SLOT(toggleMMPZ(bool)), false);
 	addCheckBox(tr("Create a backup file when saving a project"), projectsGroupBox, projectsGroupLayout,
 		m_disableBackup, SLOT(toggleDisableBackup(bool)), false);
 	addCheckBox(tr("Reopen last project on startup"), projectsGroupBox, projectsGroupLayout,
@@ -693,6 +698,11 @@ SetupDialog::SetupDialog(ConfigTab tab_to_open) :
 
 	connect(m_bufferSizeSlider, SIGNAL(valueChanged(int)),
 			this, SLOT(setBufferSize(int)));
+	// Buffer size resizes period buffers allocated at engine
+	// construction; unlike the other audio settings it cannot
+	// be applied live without reallocating under live handles.
+	connect(m_bufferSizeSlider, SIGNAL(valueChanged(int)),
+			this, SLOT(showRestartWarning()));
 	bufferSizeSubLayout->addWidget(m_bufferSizeSlider, 1);
 
 	auto bufferSize_reset_btn = new QPushButton(embed::getIconPixmap("reload"), "", bufferSizeBox);
@@ -1057,10 +1067,11 @@ void SetupDialog::accept()
 	// them. If they differ after saving, the device (and its
 	// streams, e.g. the PipeWire recording input) is recreated
 	// live below instead of requiring an app restart.
+	// (Buffer size is excluded: it sizes period buffers allocated
+	// at engine construction and still requires a restart.)
 	const QStringList audioKeys{
 		QStringLiteral( "audiodev" ),
 		QStringLiteral( "samplerate" ),
-		QStringLiteral( "framesperaudiobuffer" ),
 		QStringLiteral( "pipewireinput" ),
 		QStringLiteral( "pipewirequantum" ),
 	};
@@ -1070,6 +1081,15 @@ void SetupDialog::accept()
 		oldAudioValues[key] =
 			ConfigManager::inst()->value( "audioengine", key );
 	}
+
+	// Snapshot the UI settings applied live at the end of
+	// accept() when they changed.
+	const bool oldTooltipsDisabled =
+		ConfigManager::inst()->value( "tooltips", "disabled" ).toInt();
+	const bool oldDisplayWaveform =
+		ConfigManager::inst()->value( "ui", "displaywaveform" ).toInt();
+	const bool oldCompactTrackButtons =
+		ConfigManager::inst()->value( "ui", "compacttrackbuttons" ).toInt();
 
 	ConfigManager::inst()->setValue("tooltips", "disabled",
 					QString::number(!m_tooltips));
@@ -1223,6 +1243,55 @@ void SetupDialog::accept()
 		if( auto * mw = getGUI()->mainWindow() )
 		{
 			mw->applyCavaSettings();
+		}
+	}
+
+	// Apply the remaining restart-warning settings live when
+	// they changed, mirroring what the constructors do at
+	// startup.
+	if( auto * mw = getGUI()->mainWindow() )
+	{
+		// Tooltips: MainWindow blocks QEvent::ToolTip via an
+		// application event filter while disabled.
+		const bool tooltipsDisabled =
+			ConfigManager::inst()->value( "tooltips", "disabled" ).toInt();
+		if( tooltipsDisabled != oldTooltipsDisabled )
+		{
+			if( tooltipsDisabled )
+			{
+				qApp->installEventFilter( mw );
+			}
+			else
+			{
+				qApp->removeEventFilter( mw );
+			}
+			QToolTip::hideText();
+		}
+
+		// Master oscilloscope visibility.
+		const bool displayWaveform =
+			ConfigManager::inst()->value( "ui", "displaywaveform" ).toInt();
+		if( displayWaveform != oldDisplayWaveform )
+		{
+			if( auto * osc = mw->findChild<Oscilloscope *>() )
+			{
+				osc->setActive( displayWaveform );
+			}
+		}
+
+		// Compact track heads on every track container. Only
+		// on change: a customized head width must not be
+		// stomped by unrelated settings saves.
+		const bool compactTrackButtons =
+			ConfigManager::inst()->value( "ui", "compacttrackbuttons" ).toInt();
+		if( compactTrackButtons != oldCompactTrackButtons )
+		{
+			const int width = compactTrackButtons
+				? COMPACT_TRACK_WIDTH : DEFAULT_TRACK_WIDTH;
+			for( auto * tcv : mw->findChildren<TrackContainerView *>() )
+			{
+				tcv->setTrackHeadWidth( width );
+			}
 		}
 	}
 }

@@ -437,6 +437,14 @@ void AudioEngine::doSetAudioDevice( AudioDevice * _dev )
 	}
 	else
 	{
+		// Re-read the configured base rate so a live swap honors
+		// a sample-rate change: the member is otherwise only
+		// initialized from config at startup, and the new
+		// device seeds its rate from it (m_audioDev is null).
+		m_baseSampleRate = std::max(
+			ConfigManager::inst()->value( "audioengine", "samplerate" ).toInt(),
+			SUPPORTED_SAMPLERATES.front() );
+
 		printf( "param _dev == NULL in AudioEngine::setAudioDevice(...). "
 					"Trying any working audio-device\n" );
 		m_audioDev = tryAudioDevices();
