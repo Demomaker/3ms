@@ -1,4 +1,7 @@
 ---
+# Only GitHub Actions versions are tracked. Submodule bumps are
+# done manually (a blind submodule bump, e.g. Carla, can break
+# the build and floods the Actions queue with queued runs).
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -10,8 +13,3 @@ updates:
       actions:
         patterns:
           - "*"
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: weekly
-      day: monday
