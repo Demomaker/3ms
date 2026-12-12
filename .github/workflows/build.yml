@@ -63,6 +63,12 @@ jobs:
           /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
           /usr/bin/ninja -C lv2-src/build
           sudo /usr/bin/ninja -C lv2-src/build install
+          # The runner image may carry a stale lv2.pc earlier in
+          # pkg-config's search path (e.g. /usr/local/lib/pkgconfig)
+          # shadowing the fresh install; pin our pkgconfig dir first
+          # for the suil build and the main configure below.
+          echo "PKG_CONFIG_PATH=/usr/lib/$(uname -m)-linux-gnu/pkgconfig:${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --modversion lv2
       - name: Build suil with Qt6 wrappers
         # Distro suil lacks Qt6 wrappers on both runners
         # (22.04: qt5-only modules; 24.04's package: no qt6).
@@ -169,6 +175,12 @@ jobs:
           /usr/bin/meson setup lv2-src/build lv2-src --prefix=/usr --libdir=$(uname -m)-linux-gnu
           /usr/bin/ninja -C lv2-src/build
           sudo /usr/bin/ninja -C lv2-src/build install
+          # The runner image may carry a stale lv2.pc earlier in
+          # pkg-config's search path (e.g. /usr/local/lib/pkgconfig)
+          # shadowing the fresh install; pin our pkgconfig dir first
+          # for the suil build and the main configure below.
+          echo "PKG_CONFIG_PATH=/usr/lib/$(uname -m)-linux-gnu/pkgconfig:${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --modversion lv2
       - name: Build suil with Qt6 wrappers
         # Distro suil lacks Qt6 wrappers on both runners
         # (22.04: qt5-only modules; 24.04's package: no qt6).
