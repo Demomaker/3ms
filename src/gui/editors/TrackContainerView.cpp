@@ -27,6 +27,7 @@
 
 #include <QLayout>
 #include <QScrollBar>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include "TrackContainer.h"
@@ -161,7 +162,11 @@ TrackView * TrackContainerView::addTrackView( TrackView * _tv )
 	m_scrollLayout->addWidget( _tv );
 	connect(this, &TrackContainerView::positionChanged,
 		_tv->getTrackContentWidget(), &TrackContentWidget::changePosition);
-	refreshTrackBackgrounds();
+	// Deferred: addTrackView runs inside the TrackView base-class
+	// constructor, before subclass ctors create their label
+	// buttons - a synchronous refresh would miss the new track's
+	// head styles (only fixed on the next refresh).
+	QTimer::singleShot( 0, this, [this]() { refreshTrackBackgrounds(); } );
 	realignTracks();
 	return( _tv );
 }
