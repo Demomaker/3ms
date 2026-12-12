@@ -121,6 +121,14 @@ void TrackContentWidget::updateBackground()
 	m_background = QPixmap( w * 2, height() );
 	QPainter pmp( &m_background );
 
+	// QPixmap contents are uninitialized by default; clear first
+	// so the transparent case below is really transparent. A plain
+	// fillRect with an alpha-0 brush blends (no-op), leaving the
+	// garbage in place - Source composition replaces pixels.
+	pmp.setCompositionMode( QPainter::CompositionMode_Source );
+	pmp.fillRect( m_background.rect(), Qt::transparent );
+	pmp.setCompositionMode( QPainter::CompositionMode_SourceOver );
+
 	// With a workspace background image configured, leave the
 	// pixmap transparent so the image shows between grid lines
 	// (the alternating bar shading would hide it entirely).
