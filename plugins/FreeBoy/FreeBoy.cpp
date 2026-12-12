@@ -405,6 +405,9 @@ void FreeBoyInstrument::playNote(NotePlayHandle* nph, SampleFrame* workingBuffer
 		}
 		framesLeft -= count;
 	}
+
+	applyFadeIn( workingBuffer, nph );
+	applyRelease( workingBuffer, nph );
 }
 
 
