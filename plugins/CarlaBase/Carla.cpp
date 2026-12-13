@@ -187,6 +187,17 @@ CarlaInstrument::CarlaInstrument(InstrumentTrack* const instrumentTrack, const D
     std::memset(&fTimeInfo, 0, sizeof(NativeTimeInfo));
     fTimeInfo.bbt.valid = true; // always valid
 
+    // A stale dummy-stub libcarla_native-plugin.so (from weak-Carla
+    // builds) interposing these getters returns nullptr here;
+    // fail soft (silent instrument) instead of crashing on load
+    if (fDescriptor == nullptr)
+    {
+        qWarning( "CarlaInstrument: null native plugin descriptor "
+                  "(broken or stub libcarla_native-plugin.so loaded); "
+                  "instrument will stay silent" );
+        return;
+    }
+
     fHandle = fDescriptor->instantiate(&fHost);
     Q_ASSERT(fHandle != nullptr);
 
@@ -483,7 +494,11 @@ void CarlaInstrument::loadSettings(const QDomElement& elem)
     if (fHandle == nullptr || fDescriptor->set_state == nullptr)
         return;
 
-    QDomDocument carlaDoc("carla");
+    // The saved state root is <CARLA-PROJECT>; pass it unwrapped.
+    // (Wrapping it in a <carla> document root makes Carla >= 2.5
+    // reject the state: loadProjectInternal requires the document
+    // element to be "carla-project"/"carla-preset".)
+    QDomDocument carlaDoc;
     carlaDoc.appendChild(carlaDoc.importNode(elem.firstChildElement(), true ));
 
     fDescriptor->set_state(fHandle, carlaDoc.toString(0).toUtf8().constData());
@@ -593,6 +608,10 @@ gui::PluginView* CarlaInstrument::instantiateView(QWidget* parent)
 
 void CarlaInstrument::sampleRateChanged()
 {
+    if (fDescriptor == nullptr || fHandle == nullptr)
+    {
+        return;
+    }
     fDescriptor->dispatcher(fHandle, NATIVE_PLUGIN_OPCODE_SAMPLE_RATE_CHANGED, 0, 0, nullptr, handleGetSampleRate());
 }
 
