@@ -64,6 +64,8 @@ public:
 
 		void reset( OperationMode _opMode );
 
+		void resetBatchCount() { m_batchCount = 0; }
+
 		void addJob( ThreadableJob * _job );
 
 		void run();
@@ -74,6 +76,12 @@ public:
 		std::atomic_size_t m_writeIndex;
 		std::atomic_size_t m_itemsDone;
 		OperationMode m_opMode;
+		//! Monotonic counter bumped by every reset() (i.e. once per
+		//! job batch). Combined with the job's queue index it seeds
+		//! the claiming thread's fastRand() state in run(), making
+		//! noise generation independent of thread scheduling.
+		//! Reset to zero at export start (Song::startExport).
+		std::atomic_size_t m_batchCount{0};
 	} ;
 
 
@@ -81,6 +89,10 @@ public:
 	~AudioEngineWorkerThread() override;
 
 	virtual void quit();
+
+	//! Clear the quit flag and restart the thread after quit()
+	//! (used to resume workers suspended during export).
+	void resume();
 
 	static void resetJobQueue( JobQueue::OperationMode _opMode =
 													JobQueue::OperationMode::Static )
@@ -107,6 +119,11 @@ public:
 	}
 
 	static void startAndWaitForJobs();
+
+	//! Zeroes the per-job RNG seed counter (see JobQueue::m_batchCount).
+	//! Called at export start so every export seeds jobs identically
+	//! regardless of preceding live playback.
+	static void resetDeterminismCounter();
 
 
 private:

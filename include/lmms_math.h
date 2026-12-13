@@ -103,12 +103,27 @@ inline int fastRand() noexcept
 
 
 
+//! @brief Reseeds fastRand() on the current thread with a scrambled
+//! version of @p seed, making noise-based rendering deterministic
+//! regardless of which worker thread processes a job. Adjacent seeds
+//! (e.g. consecutive job indices) are decorrelated by the scramble so
+//! concurrent noise sources don't produce correlated streams.
+inline void fastRandReset( unsigned long seed ) noexcept
+{
+	seed ^= seed >> 33;
+	seed *= 0xff51afd7ed558ccdUL;
+	seed ^= seed >> 33;
+	seed *= 0xc4ceb9fe1a85ec53UL;
+	seed ^= seed >> 33;
+	detail::fastRandState() = seed ? seed : 1;
+}
+
 //! @brief Reseeds fastRand() on the current thread, making
 //! noise-based rendering deterministic across exports
 //! (called from Song::startExport on the render thread).
 inline void fastRandReset() noexcept
 {
-	detail::fastRandState() = 1;
+	fastRandReset( 1 );
 }
 
 

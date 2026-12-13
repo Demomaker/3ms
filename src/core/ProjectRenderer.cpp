@@ -151,6 +151,13 @@ void ProjectRenderer::run()
 {
 	PerfLogTimer perfLog("Project Render");
 
+	// The file device replaced the live device in the ctor (which
+	// stopped it), so no audio thread is dispatching jobs now.
+	// Suspend the workers: all jobs then run inline on this thread
+	// in queue order, making rand()-based plugin DSP reproducible
+	// across exports. Resumed at the end of run().
+	Engine::audioEngine()->suspendWorkerThreads();
+
 	Engine::getSong()->startExport();
 	// Skip first empty buffer.
 	Engine::audioEngine()->renderNextPeriod();
@@ -178,6 +185,8 @@ void ProjectRenderer::run()
 	Engine::audioEngine()->stopProcessing();
 
 	Engine::getSong()->stopExport();
+
+	Engine::audioEngine()->resumeWorkerThreads();
 
 	perfLog.end();
 

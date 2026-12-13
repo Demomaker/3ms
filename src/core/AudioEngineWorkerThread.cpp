@@ -30,6 +30,7 @@
 
 #include "AudioEngine.h"
 #include "Hardware.h"
+#include "lmms_math.h"
 #include "LmmsCommonMacros.h"
 #include "ThreadableJob.h"
 
@@ -46,6 +47,7 @@ void AudioEngineWorkerThread::JobQueue::reset( OperationMode _opMode )
 	m_writeIndex = 0;
 	m_itemsDone = 0;
 	m_opMode = _opMode;
+	++m_batchCount;
 }
 
 
@@ -72,6 +74,12 @@ void AudioEngineWorkerThread::JobQueue::addJob( ThreadableJob * _job )
 
 void AudioEngineWorkerThread::JobQueue::run()
 {
+	// Worker threads set FTZ/DAZ in their run() loop, but the thread
+	// calling startAndWaitForJobs() processes jobs inline without
+	// ever doing so. Denormal results then differ in the last bit
+	// depending on which thread claimed a job, breaking bit-exact
+	// exports. Normalize the inline thread here too (idempotent).
+	disableDenormals();
 	bool processedJob = true;
 	while (processedJob && m_itemsDone < m_writeIndex)
 	{
@@ -81,6 +89,13 @@ void AudioEngineWorkerThread::JobQueue::run()
 			ThreadableJob * job = m_items[i].exchange(nullptr);
 			if( job )
 			{
+				// Seed this thread's fastRand() from the batch and
+				// job index so noise-based DSP renders bit-identically
+				// regardless of which worker claims the job. The batch
+				// counter sequence is deterministic (resets happen on
+				// the audio thread between batches) and is zeroed at
+				// export start.
+				fastRandReset( m_batchCount * JOB_QUEUE_SIZE + i + 1 );
 				job->process();
 				processedJob = true;
 				++m_itemsDone;
@@ -138,6 +153,24 @@ void AudioEngineWorkerThread::quit()
 {
 	m_quit = true;
 	resetJobQueue();
+}
+
+
+
+
+void AudioEngineWorkerThread::resume()
+{
+	m_quit = false;
+	resetJobQueue();
+	start( QThread::TimeCriticalPriority );
+}
+
+
+
+
+void AudioEngineWorkerThread::resetDeterminismCounter()
+{
+	globalJobQueue.resetBatchCount();
 }
 
 

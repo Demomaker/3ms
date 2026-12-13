@@ -44,6 +44,7 @@
 #include "ExportFilter.h"
 #include "Instrument.h"
 #include "lmms_math.h"
+#include "AudioEngineWorkerThread.h"
 #include "InstrumentTrack.h"
 #include "Keymap.h"
 #include "NotePlayHandle.h"
@@ -766,6 +767,9 @@ void Song::startExport()
 	// live playback is unaffected (export runs offline).
 	std::srand( 1 );
 	fastRandReset();
+	// Zero the per-job seed counter so worker-thread job seeding in
+	// JobQueue::run() replays identically on every export.
+	AudioEngineWorkerThread::resetDeterminismCounter();
 
 	m_exporting = true;
 	updateLength();

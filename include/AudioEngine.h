@@ -352,6 +352,15 @@ private:
 	void startProcessing() { m_audioDev->startProcessing(); }
 	void stopProcessing() { m_audioDev->stopProcessing(); }
 
+	//! Stop all worker threads so job processing happens inline on
+	//! the calling thread only. Used during export: deterministic
+	//! job order makes global-RNG (rand()) consumers in plugins
+	//! reproducible too, which per-job fastRand seeding cannot fix.
+	//! The live audio device must already be stopped.
+	void suspendWorkerThreads();
+	//! Restart worker threads stopped by suspendWorkerThreads().
+	void resumeWorkerThreads();
+
 
 	AudioDevice * tryAudioDevices();
 	MidiClient * tryMidiClients();

@@ -466,6 +466,36 @@ void AudioEngine::setAudioDevice(AudioDevice* _dev, bool startNow)
 
 
 
+void AudioEngine::suspendWorkerThreads()
+{
+	qDebug() << "Suspending" << m_numWorkers << "worker threads for export";
+	for( int w = 0; w < m_numWorkers; ++w )
+	{
+		m_workers[w]->quit();
+	}
+	// Wake waiting workers so they observe the quit flag; the inline
+	// run also drains any (already stopped) queue.
+	AudioEngineWorkerThread::startAndWaitForJobs();
+	for( int w = 0; w < m_numWorkers; ++w )
+	{
+		m_workers[w]->wait();
+	}
+}
+
+
+
+
+void AudioEngine::resumeWorkerThreads()
+{
+	for( int w = 0; w < m_numWorkers; ++w )
+	{
+		m_workers[w]->resume();
+	}
+}
+
+
+
+
 void AudioEngine::storeAudioDevice()
 {
 	if( !m_oldAudioDev )
