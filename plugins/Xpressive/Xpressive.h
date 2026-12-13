@@ -147,12 +147,16 @@ namespace gui
 {
 
 
-class XpressiveView : public InstrumentViewFixedSize
+class XpressiveView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	XpressiveView( Instrument* _instrument,
 					QWidget* _parent );
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 560); }
+	QSize minimumSizeHint() const override { return QSize(600, 420); }
 
 protected:
 

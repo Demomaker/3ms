@@ -153,12 +153,16 @@ namespace gui
 {
 
 
-class OpulenzInstrumentView : public InstrumentViewFixedSize
+class OpulenzInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	OpulenzInstrumentView( Instrument * _instrument, QWidget * _parent );
 	~OpulenzInstrumentView() override;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 520); }
+	QSize minimumSizeHint() const override { return QSize(600, 400); }
 	LcdSpinBox *m_patch;
 	void modelChanged() override;
 

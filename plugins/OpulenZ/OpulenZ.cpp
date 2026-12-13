@@ -45,6 +45,10 @@
 #include <QFileInfo>
 #include <QByteArray>
 #include <QDomElement>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <cassert>
 #include <cmath>
 
@@ -710,88 +714,136 @@ void OpulenzInstrument::loadFile( const QString& file ) {
 namespace gui
 {
 
+
 OpulenzInstrumentView::OpulenzInstrumentView( Instrument * _instrument,
-                                                        QWidget * _parent ) :
-        InstrumentViewFixedSize( _instrument, _parent )
+														QWidget * _parent ) :
+		InstrumentView( _instrument, _parent )
 {
-
-#define KNOB_GEN(knobname, hinttext, hintunit,xpos,ypos) \
-	knobname = new Knob( KnobType::Styled, this );\
-	knobname->setHintText( tr(hinttext), hintunit );\
-	knobname->setFixedSize(22,22);\
-	knobname->setCenterPointX(11.0);\
-	knobname->setCenterPointY(11.0);\
-	knobname->setTotalAngle(270.0);\
-	knobname->move(xpos,ypos);
-
-#define BUTTON_GEN(buttname, tooltip, xpos, ypos) \
-	buttname = new PixmapButton( this, nullptr );\
-        buttname->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "led_on" ) );\
-        buttname->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "led_off" ) );\
-	buttname->setCheckable( true );\
-        buttname->setToolTip(tr(tooltip));\
-        buttname->move( xpos, ypos );
-
-#define WAVEBUTTON_GEN(buttname, tooltip, xpos, ypos, icon_on, icon_off, buttgroup) \
-	buttname = new PixmapButton( this, nullptr );\
-        buttname->setActiveGraphic( PLUGIN_NAME::getIconPixmap( icon_on ) ); \
-        buttname->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( icon_off ) ); \
-        buttname->setToolTip(tr(tooltip));\
-        buttname->move( xpos, ypos );\
-	buttgroup->addButton(buttname);
-
-
-	// OP1 knobs & buttons...
-	KNOB_GEN(op1_a_kn, "Attack", "", 6, 48);
-	KNOB_GEN(op1_d_kn, "Decay", "", 34, 48);
-	KNOB_GEN(op1_s_kn, "Sustain", "", 62, 48);
-	KNOB_GEN(op1_r_kn, "Release", "", 90, 48);
-	KNOB_GEN(op1_lvl_kn, "Level", "", 166, 48);
-	KNOB_GEN(op1_scale_kn, "Scale", "", 194, 48);
-	KNOB_GEN(op1_mul_kn, "Frequency multiplier", "", 222, 48);
-	BUTTON_GEN(op1_ksr_btn, "Keyboard scaling rate", 9, 87);
-	BUTTON_GEN(op1_perc_btn, "Percussive envelope", 36, 87);
-	BUTTON_GEN(op1_trem_btn, "Tremolo", 65, 87);
-	BUTTON_GEN(op1_vib_btn, "Vibrato", 93, 87);
-	KNOB_GEN(feedback_kn, "Feedback", "", 128, 48);
-
-	op1_waveform = new AutomatableButtonGroup( this );
-	WAVEBUTTON_GEN(op1_w0_btn,"Sine", 154, 86, "wave1_on", "wave1_off", op1_waveform);
-	WAVEBUTTON_GEN(op1_w1_btn,"Half sine", 178, 86, "wave2_on", "wave2_off", op1_waveform);
-	WAVEBUTTON_GEN(op1_w2_btn,"Absolute sine", 199, 86, "wave3_on", "wave3_off", op1_waveform);
-	WAVEBUTTON_GEN(op1_w3_btn,"Quarter sine", 220, 86, "wave4_on", "wave4_off", op1_waveform);
-
-
-	// And the same for OP2
-	KNOB_GEN(op2_a_kn, "Attack", "", 6, 138);
-	KNOB_GEN(op2_d_kn, "Decay", "", 34, 138);
-	KNOB_GEN(op2_s_kn, "Sustain", "", 62, 138);
-	KNOB_GEN(op2_r_kn, "Release", "", 90, 138);
-	KNOB_GEN(op2_lvl_kn, "Level", "", 166, 138);
-	KNOB_GEN(op2_scale_kn, "Scale", "", 194, 138);
-	KNOB_GEN(op2_mul_kn, "Frequency multiplier", "", 222, 138);
-	BUTTON_GEN(op2_ksr_btn, "Keyboard scaling rate", 9, 177);
-	BUTTON_GEN(op2_perc_btn, "Percussive envelope", 36, 177);
-	BUTTON_GEN(op2_trem_btn, "Tremolo", 65, 177);
-	BUTTON_GEN(op2_vib_btn, "Vibrato", 93, 177);
-
-	op2_waveform = new AutomatableButtonGroup( this );
-	WAVEBUTTON_GEN(op2_w0_btn,"Sine", 154, 176, "wave1_on", "wave1_off", op2_waveform);
-	WAVEBUTTON_GEN(op2_w1_btn,"Half sine", 178, 176, "wave2_on", "wave2_off", op2_waveform);
-	WAVEBUTTON_GEN(op2_w2_btn,"Absolute sine", 199, 176, "wave3_on", "wave3_off", op2_waveform);
-	WAVEBUTTON_GEN(op2_w3_btn,"Quarter Sine", 220, 176, "wave4_on", "wave4_off", op2_waveform);
-
-	BUTTON_GEN(fm_btn, "FM", 9, 220);
-	BUTTON_GEN(vib_depth_btn, "Vibrato depth", 65, 220);
-	BUTTON_GEN(trem_depth_btn, "Tremolo depth", 93, 220);
-
-
 	setAutoFillBackground( true );
-        QPalette pal;
-        pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap(
-                                                                "artwork" ) );
-        setPalette( pal );
+
+	auto makeKnob = [this]( const char * label, const char * hint ) {
+		auto * knob = new Knob( KnobType::Bright26, tr( label ), this, Knob::LabelRendering::LegacyFixedFontSize );
+		knob->setHintText( tr( hint ), "" );
+		knob->setToolTip( tr( hint ) );
+		return knob;
+	};
+	auto makeLed = [this]( const char * caption, const char * tip ) {
+		auto * wrap = new QWidget( this );
+		auto * lay = new QVBoxLayout( wrap );
+		lay->setContentsMargins( 0, 0, 0, 0 );
+		lay->setSpacing( 1 );
+		auto * btn = new PixmapButton( wrap, nullptr );
+		btn->setCheckable( true );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "led_on" ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "led_off" ) );
+		btn->setToolTip( tr( tip ) );
+		lay->addWidget( btn, 0, Qt::AlignHCenter );
+		auto * cap = new QLabel( tr( caption ), wrap );
+		cap->setAlignment( Qt::AlignHCenter );
+		lay->addWidget( cap );
+		return std::pair<PixmapButton*, QWidget*>{ btn, wrap };
+	};
+	auto makeWaveButton = [this]( AutomatableButtonGroup * grp, const char * iconOn, const char * iconOff, const char * tip ) {
+		auto * btn = new PixmapButton( this, nullptr );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( iconOn ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( iconOff ) );
+		btn->setToolTip( tr( tip ) );
+		grp->addButton( btn );
+		return btn;
+	};
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+
+	auto operatorGroup = [this, &mainLayout, &makeKnob, &makeLed, &makeWaveButton](
+			const QString & title, bool withFeedback,
+			Knob *& aKnob, Knob *& dKnob, Knob *& sKnob, Knob *& rKnob,
+			Knob *& lvlKnob, Knob *& scaleKnob, Knob *& mulKnob,
+			PixmapButton *& ksrBtn, PixmapButton *& percBtn, PixmapButton *& tremBtn, PixmapButton *& vibBtn,
+			PixmapButton *& w0Btn, PixmapButton *& w1Btn, PixmapButton *& w2Btn, PixmapButton *& w3Btn,
+			AutomatableButtonGroup *& waveform ) {
+		auto * grp = new QGroupBox( title, this );
+		auto * lay = new QVBoxLayout( grp );
+		lay->setSpacing( 6 );
+		mainLayout->addWidget( grp );
+
+		aKnob = makeKnob( "ATK", "Attack" );
+		dKnob = makeKnob( "DEC", "Decay" );
+		sKnob = makeKnob( "SUS", "Sustain" );
+		rKnob = makeKnob( "REL", "Release" );
+		lvlKnob = makeKnob( "LVL", "Level" );
+		scaleKnob = makeKnob( "SCALE", "Scale" );
+		mulKnob = makeKnob( "MUL", "Frequency multiplier" );
+
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		knobRow->addWidget( aKnob );
+		knobRow->addWidget( dKnob );
+		knobRow->addWidget( sKnob );
+		knobRow->addWidget( rKnob );
+		if( withFeedback )
+		{
+			feedback_kn = makeKnob( "FB", "Feedback" );
+			knobRow->addWidget( feedback_kn );
+		}
+		knobRow->addWidget( lvlKnob );
+		knobRow->addWidget( scaleKnob );
+		knobRow->addWidget( mulKnob );
+		knobRow->addStretch( 1 );
+		lay->addLayout( knobRow );
+
+		auto [b1, w1] = makeLed( "KSR", "Keyboard scaling rate" ); ksrBtn = b1;
+		auto [b2, w2] = makeLed( "PERC", "Percussive envelope" ); percBtn = b2;
+		auto [b3, w3] = makeLed( "TREM", "Tremolo" ); tremBtn = b3;
+		auto [b4, w4] = makeLed( "VIB", "Vibrato" ); vibBtn = b4;
+
+		waveform = new AutomatableButtonGroup( this );
+		w0Btn = makeWaveButton( waveform, "wave1_on", "wave1_off", "Sine" );
+		w1Btn = makeWaveButton( waveform, "wave2_on", "wave2_off", "Half sine" );
+		w2Btn = makeWaveButton( waveform, "wave3_on", "wave3_off", "Absolute sine" );
+		w3Btn = makeWaveButton( waveform, "wave4_on", "wave4_off", "Quarter sine" );
+
+		auto * btnRow = new QHBoxLayout;
+		btnRow->setSpacing( 8 );
+		btnRow->addWidget( w1 );
+		btnRow->addWidget( w2 );
+		btnRow->addWidget( w3 );
+		btnRow->addWidget( w4 );
+		btnRow->addSpacing( 16 );
+		btnRow->addWidget( new QLabel( tr( "Wave:" ), grp ) );
+		for( auto * btn : { w0Btn, w1Btn, w2Btn, w3Btn } )
+		{
+			btnRow->addWidget( btn );
+		}
+		btnRow->addStretch( 1 );
+		lay->addLayout( btnRow );
+	};
+
+	operatorGroup( tr( "Operator 1" ), true,
+		op1_a_kn, op1_d_kn, op1_s_kn, op1_r_kn, op1_lvl_kn, op1_scale_kn, op1_mul_kn,
+		op1_ksr_btn, op1_perc_btn, op1_trem_btn, op1_vib_btn,
+		op1_w0_btn, op1_w1_btn, op1_w2_btn, op1_w3_btn, op1_waveform );
+	operatorGroup( tr( "Operator 2" ), false,
+		op2_a_kn, op2_d_kn, op2_s_kn, op2_r_kn, op2_lvl_kn, op2_scale_kn, op2_mul_kn,
+		op2_ksr_btn, op2_perc_btn, op2_trem_btn, op2_vib_btn,
+		op2_w0_btn, op2_w1_btn, op2_w2_btn, op2_w3_btn, op2_waveform );
+
+	auto * globalGroup = new QGroupBox( tr( "Global" ), this );
+	auto * globalRow = new QHBoxLayout( globalGroup );
+	globalRow->setSpacing( 8 );
+	auto [fb1, fw1] = makeLed( "FM", "FM" ); fm_btn = fb1;
+	auto [fb2, fw2] = makeLed( "VIB DEPTH", "Vibrato depth" ); vib_depth_btn = fb2;
+	auto [fb3, fw3] = makeLed( "TREM DEPTH", "Tremolo depth" ); trem_depth_btn = fb3;
+	globalRow->addWidget( fw1 );
+	globalRow->addWidget( fw2 );
+	globalRow->addWidget( fw3 );
+	globalRow->addStretch( 1 );
+	mainLayout->addWidget( globalGroup );
+
+	mainLayout->addStretch( 1 );
 }
+
 OpulenzInstrumentView::~OpulenzInstrumentView() {
 	// Knobs are QWidgets and our children, so they're
 	// destroyed automagically

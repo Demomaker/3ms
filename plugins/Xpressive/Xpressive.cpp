@@ -25,7 +25,10 @@
 #include "Xpressive.h"
 
 #include <QDomElement>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QPlainTextEdit>
+#include <QVBoxLayout>
 
 #include "AudioEngine.h"
 #include "Engine.h"
@@ -276,99 +279,55 @@ namespace gui
 
 class XpressiveKnob: public Knob {
 public:
-	void setStyle()
-	{
-		setFixedSize(29, 29);
-		setCenterPointX(14.5);
-		setCenterPointY(14.5);
-		setInnerRadius(4);
-		setOuterRadius(9);
-		setTotalAngle(300.0);
-		setLineWidth(3);
-	}
 	XpressiveKnob(QWidget * _parent, const QString & _name) :
-		Knob(KnobType::Styled, _parent,_name) {
-		setStyle();
+		Knob(KnobType::Bright26, _name, _parent, Knob::LabelRendering::LegacyFixedFontSize) {
 	}
 	XpressiveKnob(QWidget * _parent) :
-		Knob(KnobType::Styled, _parent) {
-		setStyle();
+		Knob(KnobType::Bright26, _parent) {
 	}
 
 };
 
 
+
 XpressiveView::XpressiveView(Instrument * _instrument, QWidget * _parent) :
-	InstrumentViewFixedSize(_instrument, _parent)
-
+	InstrumentView(_instrument, _parent)
 {
-	const int COL_KNOBS = 191;
-	const int BASE_START = 2;
-	const int ROW_KNOBSA1 = BASE_START;
-	const int ROW_KNOBSA2 = BASE_START + 32;
-	const int ROW_KNOBSA3 = BASE_START + 64;
-	const int ROW_KNOBSP1 = BASE_START + 100;
-	const int ROW_KNOBSP2 = BASE_START + 100 + 32;
-	const int ROW_KNOBREL = BASE_START + 100 + 64;
-	const int ROW_BTN = BASE_START + 85;
-	const int ROW_WAVEBTN = BASE_START + 233 - 26;
-	const int EXPR_TEXT_Y = BASE_START + 102;
-	const int EXPR_TEXT_H = 90;
-
 	setAutoFillBackground(true);
-	QPalette pal;
 
-	pal.setBrush(backgroundRole(), PLUGIN_NAME::getIconPixmap("artwork"));
-	setPalette(pal);
+	auto makeSelectButton = [this]( const char * active, const char * inactive, const char * tip ) {
+		auto * btn = new PixmapButton(this, nullptr);
+		btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap(active));
+		btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap(inactive));
+		btn->setToolTip(tr(tip));
+		return btn;
+	};
+	auto makeWaveButton = [this]( const char * name, const char * activeName, const char * inactiveName ) {
+		auto * btn = new PixmapButton(this, tr(name));
+		btn->setActiveGraphic(embed::getIconPixmap(activeName));
+		btn->setInactiveGraphic(embed::getIconPixmap(inactiveName));
+		btn->setToolTip(tr(name));
+		return btn;
+	};
 
 	m_graph = new Graph(this, Graph::Style::Linear, 180, 81);
-	m_graph->move(3, BASE_START + 1);
+	m_graph->setMinimumSize(180, 81);
+	m_graph->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 	m_graph->setAutoFillBackground(true);
 	m_graph->setGraphColor(QColor(255, 255, 255));
 	m_graph->setEnabled(false);
-
 	m_graph->setToolTip(tr("Draw your own waveform here "
 			"by dragging your mouse on this graph."));
-
-	pal = QPalette();
+	QPalette pal;
 	pal.setBrush(backgroundRole(), PLUGIN_NAME::getIconPixmap("wavegraph"));
 	m_graph->setPalette(pal);
 
-	m_w1Btn = new PixmapButton(this, nullptr);
-	m_w1Btn->move(3, ROW_BTN);
-	m_w1Btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("w1_active"));
-	m_w1Btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("w1_inactive"));
-	m_w1Btn->setToolTip(tr("Select oscillator W1"));
-
-	m_w2Btn = new PixmapButton(this, nullptr);
-	m_w2Btn->move(26, ROW_BTN);
-	m_w2Btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("w2_active"));
-	m_w2Btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("w2_inactive"));
-	m_w2Btn->setToolTip(tr("Select oscillator W2"));
-
-	m_w3Btn = new PixmapButton(this, nullptr);
-	m_w3Btn->move(49, ROW_BTN);
-	m_w3Btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("w3_active"));
-	m_w3Btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("w3_inactive"));
-	m_w3Btn->setToolTip(tr("Select oscillator W3"));
-
-	m_o1Btn = new PixmapButton(this, nullptr);
-	m_o1Btn->move(79, ROW_BTN);
-	m_o1Btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("o1_active"));
-	m_o1Btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("o1_inactive"));
-	m_o1Btn->setToolTip(tr("Select output O1"));
-
-	m_o2Btn = new PixmapButton(this, nullptr);
-	m_o2Btn->move(101, ROW_BTN);
-	m_o2Btn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("o2_active"));
-	m_o2Btn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("o2_inactive"));
-	m_o2Btn->setToolTip(tr("Select output O2"));
-
-	m_helpBtn = new PixmapButton(this, nullptr);
-	m_helpBtn->move(133, ROW_BTN);
-	m_helpBtn->setActiveGraphic(PLUGIN_NAME::getIconPixmap("help_active"));
-	m_helpBtn->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("help_inactive"));
-	m_helpBtn->setToolTip(tr("Open help window"));
+	m_w1Btn = makeSelectButton("w1_active", "w1_inactive", "Select oscillator W1");
+	m_w2Btn = makeSelectButton("w2_active", "w2_inactive", "Select oscillator W2");
+	m_w3Btn = makeSelectButton("w3_active", "w3_inactive", "Select oscillator W3");
+	m_o1Btn = makeSelectButton("o1_active", "o1_inactive", "Select output O1");
+	m_o2Btn = makeSelectButton("o2_active", "o2_inactive", "Select output O2");
+	m_helpBtn = makeSelectButton("help_active", "help_inactive", "Open help window");
 
 	m_selectedGraphGroup = new AutomatableButtonGroup(this);
 	m_selectedGraphGroup->addButton(m_w1Btn);
@@ -380,110 +339,47 @@ XpressiveView::XpressiveView(Instrument * _instrument, QWidget * _parent) :
 	auto e = castModel<Xpressive>();
 	m_selectedGraphGroup->setModel(&e->selectedGraph());
 
-	m_sinWaveBtn = new PixmapButton(this, tr("Sine wave"));
-	m_sinWaveBtn->move(4, ROW_WAVEBTN);
-	m_sinWaveBtn->setActiveGraphic(embed::getIconPixmap("sin_wave_active"));
-	m_sinWaveBtn->setInactiveGraphic(embed::getIconPixmap("sin_wave_inactive"));
-	m_sinWaveBtn->setToolTip(tr("Sine wave"));
-
-	m_moogWaveBtn = new PixmapButton(this, tr("Moog-saw wave"));
-	m_moogWaveBtn->move(4, ROW_WAVEBTN-14);
-	m_moogWaveBtn->setActiveGraphic(
-		embed::getIconPixmap( "moog_saw_wave_active" ) );
-	m_moogWaveBtn->setInactiveGraphic(embed::getIconPixmap("moog_saw_wave_inactive"));
-	m_moogWaveBtn->setToolTip(tr("Moog-saw wave"));
-
-	m_expWaveBtn = new PixmapButton(this, tr("Exponential wave"));
-	m_expWaveBtn->move(4 +14, ROW_WAVEBTN-14);
-	m_expWaveBtn->setActiveGraphic(embed::getIconPixmap( "exp_wave_active" ) );
-	m_expWaveBtn->setInactiveGraphic(embed::getIconPixmap( "exp_wave_inactive" ) );
-	m_expWaveBtn->setToolTip(tr("Exponential wave"));
-
-	m_sawWaveBtn = new PixmapButton(this, tr("Saw wave"));
-	m_sawWaveBtn->move(4 + 14 * 2, ROW_WAVEBTN-14);
-	m_sawWaveBtn->setActiveGraphic(embed::getIconPixmap("saw_wave_active"));
-	m_sawWaveBtn->setInactiveGraphic(embed::getIconPixmap("saw_wave_inactive"));
-	m_sawWaveBtn->setToolTip(tr("Saw wave"));
-
-	m_usrWaveBtn = new PixmapButton(this, tr("User-defined wave"));
-	m_usrWaveBtn->move(4 + 14 * 3, ROW_WAVEBTN-14);
-	m_usrWaveBtn->setActiveGraphic(embed::getIconPixmap("usr_wave_active"));
-	m_usrWaveBtn->setInactiveGraphic(embed::getIconPixmap("usr_wave_inactive"));
-	m_usrWaveBtn->setToolTip(tr("User-defined wave"));
-
-	m_triangleWaveBtn = new PixmapButton(this, tr("Triangle wave"));
-	m_triangleWaveBtn->move(4 + 14, ROW_WAVEBTN);
-	m_triangleWaveBtn->setActiveGraphic(
-		embed::getIconPixmap("triangle_wave_active"));
-	m_triangleWaveBtn->setInactiveGraphic(
-			embed::getIconPixmap("triangle_wave_inactive"));
-	m_triangleWaveBtn->setToolTip(tr("Triangle wave"));
-
-	m_sqrWaveBtn = new PixmapButton(this, tr("Square wave"));
-	m_sqrWaveBtn->move(4 + 14 * 2, ROW_WAVEBTN);
-	m_sqrWaveBtn->setActiveGraphic(embed::getIconPixmap("square_wave_active"));
-	m_sqrWaveBtn->setInactiveGraphic(
-			embed::getIconPixmap("square_wave_inactive"));
-	m_sqrWaveBtn->setToolTip(tr("Square wave"));
-
-	m_whiteNoiseWaveBtn = new PixmapButton(this, tr("White noise"));
-	m_whiteNoiseWaveBtn->move(4 + 14 * 3, ROW_WAVEBTN);
-	m_whiteNoiseWaveBtn->setActiveGraphic(
-		embed::getIconPixmap("white_noise_wave_active"));
-	m_whiteNoiseWaveBtn->setInactiveGraphic(
-			embed::getIconPixmap("white_noise_wave_inactive"));
-	m_whiteNoiseWaveBtn->setToolTip(tr("White noise"));
-
+	m_sinWaveBtn = makeWaveButton("Sine wave", "sin_wave_active", "sin_wave_inactive");
+	m_moogWaveBtn = makeWaveButton("Moog-saw wave", "moog_saw_wave_active", "moog_saw_wave_inactive");
+	m_expWaveBtn = makeWaveButton("Exponential wave", "exp_wave_active", "exp_wave_inactive");
+	m_sawWaveBtn = makeWaveButton("Saw wave", "saw_wave_active", "saw_wave_inactive");
+	m_usrWaveBtn = makeWaveButton("User-defined wave", "usr_wave_active", "usr_wave_inactive");
+	m_triangleWaveBtn = makeWaveButton("Triangle wave", "triangle_wave_active", "triangle_wave_inactive");
+	m_sqrWaveBtn = makeWaveButton("Square wave", "square_wave_active", "square_wave_inactive");
+	m_whiteNoiseWaveBtn = makeWaveButton("White noise", "white_noise_wave_active", "white_noise_wave_inactive");
 
 	m_waveInterpolate  = new LedCheckBox("Interpolate", this, tr("WaveInterpolate"),
 										 LedCheckBox::LedColor::Green);
-	m_waveInterpolate->move(2, 230);
 
 	m_expressionValidToggle = new LedCheckBox("", this, tr("ExpressionValid"),
 											  LedCheckBox::LedColor::Red);
-	m_expressionValidToggle->move(168, EXPR_TEXT_Y+EXPR_TEXT_H-2);
 	m_expressionValidToggle->setEnabled( false );
 
 	m_expressionEditor = new QPlainTextEdit(this);
-	m_expressionEditor->move(3, EXPR_TEXT_Y);
-	m_expressionEditor->resize(180, EXPR_TEXT_H);
+	m_expressionEditor->setMinimumSize(180, 90);
+	m_expressionEditor->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-	m_generalPurposeKnob[0] = new XpressiveKnob(this,"A1");
+	m_generalPurposeKnob[0] = new XpressiveKnob(this, tr("A1"));
 	m_generalPurposeKnob[0]->setHintText(tr("General purpose 1:"), "");
-	m_generalPurposeKnob[0]->move(COL_KNOBS, ROW_KNOBSA1);
 
-	m_generalPurposeKnob[1] = new XpressiveKnob(this,"A2");
+	m_generalPurposeKnob[1] = new XpressiveKnob(this, tr("A2"));
 	m_generalPurposeKnob[1]->setHintText(tr("General purpose 2:"), "");
-	m_generalPurposeKnob[1]->move(COL_KNOBS, ROW_KNOBSA2);
 
-	m_generalPurposeKnob[2] = new XpressiveKnob(this,"A3");
+	m_generalPurposeKnob[2] = new XpressiveKnob(this, tr("A3"));
 	m_generalPurposeKnob[2]->setHintText(tr("General purpose 3:"), "");
-	m_generalPurposeKnob[2]->move(COL_KNOBS, ROW_KNOBSA3);
 
-	m_panningKnob[0] = new XpressiveKnob(this,"O1 panning");
+	m_panningKnob[0] = new XpressiveKnob(this, tr("O1 PAN"));
 	m_panningKnob[0]->setHintText(tr("O1 panning:"), "");
-	m_panningKnob[0]->move(COL_KNOBS, ROW_KNOBSP1);
 
-	m_panningKnob[1] = new XpressiveKnob(this,"O2 panning");
+	m_panningKnob[1] = new XpressiveKnob(this, tr("O2 PAN"));
 	m_panningKnob[1]->setHintText(tr("O2 panning:"), "");
-	m_panningKnob[1]->move(COL_KNOBS, ROW_KNOBSP2);
 
-	m_relKnob = new XpressiveKnob(this,"Release transition");
+	m_relKnob = new XpressiveKnob(this, tr("REL"));
 	m_relKnob->setHintText(tr("Release transition:"), "ms");
-	m_relKnob->move(COL_KNOBS, ROW_KNOBREL);
 
-
-
-	m_smoothKnob=new Knob(KnobType::Styled, this, "Smoothness");
-	m_smoothKnob->setFixedSize(25, 25);
-	m_smoothKnob->setCenterPointX(12.5);
-	m_smoothKnob->setCenterPointY(12.5);
-	m_smoothKnob->setInnerRadius(4);
-	m_smoothKnob->setOuterRadius(9);
-	m_smoothKnob->setTotalAngle(280.0);
-	m_smoothKnob->setLineWidth(3);
+	m_smoothKnob = new Knob(KnobType::Bright26, tr("SMOOTH"), this, Knob::LabelRendering::LegacyFixedFontSize);
 	m_smoothKnob->setHintText(tr("Smoothness"), "");
-	m_smoothKnob->move(66, EXPR_TEXT_Y + EXPR_TEXT_H + 4);
+	m_smoothKnob->setToolTip(tr("Smoothness"));
 
 	connect(m_generalPurposeKnob[0], SIGNAL(sliderMoved(float)), this,
 			SLOT(expressionChanged()));
@@ -517,6 +413,71 @@ XpressiveView::XpressiveView(Instrument * _instrument, QWidget * _parent) :
 	connect(m_w3Btn, SIGNAL(clicked()), this, SLOT(updateLayout()));
 	connect(m_o1Btn, SIGNAL(clicked()), this, SLOT(updateLayout()));
 	connect(m_o2Btn, SIGNAL(clicked()), this, SLOT(updateLayout()));
+
+	auto * mainLayout = new QHBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 12 );
+
+	auto * leftCol = new QVBoxLayout;
+	leftCol->setSpacing( 8 );
+	leftCol->addWidget( m_graph );
+
+	auto * selectRow = new QHBoxLayout;
+	selectRow->setSpacing( 6 );
+	selectRow->addWidget( new QLabel( tr( "Edit:" ), this ) );
+	for( auto * btn : { m_w1Btn, m_w2Btn, m_w3Btn, m_o1Btn, m_o2Btn, m_helpBtn } )
+	{
+		selectRow->addWidget( btn );
+	}
+	selectRow->addStretch( 1 );
+	leftCol->addLayout( selectRow );
+
+	leftCol->addWidget( new QLabel( tr( "Expression" ), this ) );
+	leftCol->addWidget( m_expressionEditor );
+
+	auto * toggleRow = new QHBoxLayout;
+	toggleRow->setSpacing( 12 );
+	toggleRow->addWidget( m_waveInterpolate );
+	toggleRow->addWidget( m_expressionValidToggle );
+	toggleRow->addWidget( m_smoothKnob );
+	toggleRow->addStretch( 1 );
+	leftCol->addLayout( toggleRow );
+
+	auto * waveRow1 = new QHBoxLayout;
+	waveRow1->setSpacing( 6 );
+	waveRow1->addWidget( new QLabel( tr( "Wave:" ), this ) );
+	for( auto * btn : { m_moogWaveBtn, m_expWaveBtn, m_sawWaveBtn, m_usrWaveBtn } )
+	{
+		waveRow1->addWidget( btn );
+	}
+	waveRow1->addStretch( 1 );
+	leftCol->addLayout( waveRow1 );
+
+	auto * waveRow2 = new QHBoxLayout;
+	waveRow2->setSpacing( 6 );
+	waveRow2->addWidget( new QLabel( tr( "Wave:" ), this ) );
+	for( auto * btn : { m_sinWaveBtn, m_triangleWaveBtn, m_sqrWaveBtn, m_whiteNoiseWaveBtn } )
+	{
+		waveRow2->addWidget( btn );
+	}
+	waveRow2->addStretch( 1 );
+	leftCol->addLayout( waveRow2 );
+
+	leftCol->addStretch( 1 );
+	mainLayout->addLayout( leftCol, 1 );
+
+	auto * rightCol = new QVBoxLayout;
+	rightCol->setSpacing( 10 );
+	rightCol->addWidget( new QLabel( tr( "General purpose" ), this ) );
+	rightCol->addWidget( m_generalPurposeKnob[0] );
+	rightCol->addWidget( m_generalPurposeKnob[1] );
+	rightCol->addWidget( m_generalPurposeKnob[2] );
+	rightCol->addWidget( new QLabel( tr( "Panning" ), this ) );
+	rightCol->addWidget( m_panningKnob[0] );
+	rightCol->addWidget( m_panningKnob[1] );
+	rightCol->addWidget( m_relKnob );
+	rightCol->addStretch( 1 );
+	mainLayout->addLayout( rightCol );
 
 	updateLayout();
 }
