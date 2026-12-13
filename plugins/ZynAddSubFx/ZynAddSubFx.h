@@ -136,11 +136,15 @@ namespace gui
 {
 
 
-class ZynAddSubFxView : public InstrumentViewFixedSize
+class ZynAddSubFxView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	ZynAddSubFxView( Instrument * _instrument, QWidget * _parent );
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(720, 420); }
+	QSize minimumSizeHint() const override { return QSize(520, 300); }
 
 
 protected:

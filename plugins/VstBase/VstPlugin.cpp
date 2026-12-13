@@ -863,7 +863,17 @@ void VstPlugin::createUI( QWidget * parent )
 		return;
 	}
 
-	container->setFixedSize( m_pluginGeometry );
+	// Start at the plugin's natural size but allow growth: the
+	// host window (Vestige subwindow / effect dialog) is
+	// resizable, and the embedded plugin window should follow
+	// it instead of staying letterboxed at its initial size.
+	// Plugins that ignore resizes keep their natural rendering
+	// (no distortion); resizable UIs (most modern JUCE-based
+	// plugins) redraw to fill. Minimum size stays at the
+	// natural geometry so the window cannot shrink below it.
+	container->resize( m_pluginGeometry );
+	container->setMinimumSize( m_pluginGeometry );
+	container->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
 	container->setWindowTitle( name() );
 
 	m_pluginWidget = container;

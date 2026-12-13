@@ -495,16 +495,12 @@ namespace gui
 
 
 ZynAddSubFxView::ZynAddSubFxView( Instrument * _instrument, QWidget * _parent ) :
-        InstrumentViewFixedSize( _instrument, _parent )
+        InstrumentView( _instrument, _parent )
 {
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap(
-								"artwork" ) );
-	setPalette( pal );
 
 	auto l = new QGridLayout(this);
-	l->setContentsMargins( 20, 80, 10, 10 );
+	l->setContentsMargins( 12, 12, 12, 12 );
 	l->setVerticalSpacing( 16 );
 	l->setHorizontalSpacing( 10 );
 
