@@ -72,6 +72,13 @@ public:
 	void setName(const QString& newName);
 
 	EffectChain* effects() { return m_effects.get(); }
+
+	// Plugin delay compensation: delay applied to this bus's output
+	// before merging into the mixer channel (recomputed per period
+	// by Mixer::updateLatencies) and its ring buffer state.
+	f_cnt_t m_latencyDelay = 0;
+	std::vector<SampleFrame> m_delayBuffer;
+	std::size_t m_delayPos = 0;
 	bool processEffects();
 
 	// ThreadableJob stuff
@@ -88,6 +95,7 @@ private:
 	volatile bool m_bufferUsage;
 
 	AudioBuffer m_buffer;
+
 
 	bool m_extOutputEnabled;
 	mix_ch_t m_nextMixerChannel;

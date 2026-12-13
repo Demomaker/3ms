@@ -109,6 +109,38 @@ bool AudioBusHandle::processEffects()
 }
 
 
+// Plugin delay compensation ring delay: output is input delayed by
+// `delay` samples. In-place safe (in == out allowed): each frame is
+// copied to a local before its ring slot is overwritten, and ring
+// capacity exceeds delay + period size.
+static void delayFrames( const SampleFrame * in, SampleFrame * out,
+						f_cnt_t frames, std::vector<SampleFrame> & ring,
+						std::size_t & pos, f_cnt_t delay )
+{
+	if( delay <= 0 )
+	{
+		return;
+	}
+	const std::size_t need = static_cast<std::size_t>( delay ) +
+		static_cast<std::size_t>( frames ) + 16;
+	if( ring.size() < need )
+	{
+		ring.assign( need, SampleFrame() );
+		pos = 0;
+	}
+	const std::size_t cap = ring.size();
+	for( f_cnt_t i = 0; i < frames; ++i )
+	{
+		const std::size_t r = ( pos + cap - static_cast<std::size_t>( delay ) ) % cap;
+		const SampleFrame inFrame = in[i];
+		out[i] = ring[r];
+		ring[pos] = inFrame;
+		pos = ( pos + 1 ) % cap;
+	}
+}
+
+
+
 void AudioBusHandle::doProcessing()
 {
 	if (m_mutedModel && m_mutedModel->value())
@@ -245,6 +277,15 @@ void AudioBusHandle::doProcessing()
 	const bool anyOutputAfterEffects = processEffects();
 	if (anyOutputAfterEffects || m_bufferUsage)
 	{
+		// PDC: delay this bus's output so it aligns with the
+		// latest-arriving signal in the destination channel.
+		if (m_latencyDelay > 0)
+		{
+			auto frames = m_buffer.interleavedBuffer().asSampleFrames();
+			delayFrames( frames.data(), frames.data(), fpp,
+				m_delayBuffer, m_delayPos, m_latencyDelay );
+			toPlanar( m_buffer.interleavedBuffer(), m_buffer.groupBuffers(0) );
+		}
 		// TODO: improve the flow here - convert to pull model
 		Engine::mixer()->mixToChannel(m_buffer, m_nextMixerChannel); // send output to mixer
 		m_bufferUsage = false;

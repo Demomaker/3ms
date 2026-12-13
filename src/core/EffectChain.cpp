@@ -195,7 +195,10 @@ f_cnt_t EffectChain::totalLatency() const
 	f_cnt_t total = 0;
 	for( const auto * effect : m_effects )
 	{
-		if( effect->isEnabled() && effect->isAwake() )
+		// Count enabled effects even while asleep (autoquit): they
+		// wake on signal and their latency applies from then on;
+		// excluding them would flap compensation on/off.
+		if( effect->isEnabled() )
 		{
 			total += effect->latency();
 		}

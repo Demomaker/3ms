@@ -57,6 +57,9 @@ public:
 	float m_peakLeft;
 	float m_peakRight;
 	AudioBuffer m_buffer;
+
+	// Scratch for materializing delayed send signals
+	std::vector<SampleFrame> m_sendScratchBuffer;
 	bool m_muteBeforeSolo = false;
 	BoolModel m_muteModel;
 	BoolModel m_soloModel;
@@ -131,6 +134,13 @@ public:
 	}
 
 	void updateName();
+
+	// Plugin delay compensation: delay applied to this send's signal
+	// before it is summed into the receiver (recomputed per period
+	// by Mixer::updateLatencies) and its ring buffer state.
+	f_cnt_t m_latencyDelay = 0;
+	std::vector<SampleFrame> m_delayBuffer;
+	std::size_t m_delayPos = 0;
 
 	private:
 		MixerChannel * m_from;
@@ -233,6 +243,11 @@ private:
 
 	// make sure we have at least num channels
 	void allocateChannelsTo(int num);
+
+	// Recompute per-channel/per-send compensation delays from
+	// current instrument/effect latencies (called per period
+	// from masterMix).
+	void updateLatencies();
 
 	int m_lastSoloed;
 } ;

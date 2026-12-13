@@ -66,7 +66,7 @@ public:
 	void moveUp( Effect * _effect );
 	bool processAudioBuffer(AudioBuffer& buffer);
 
-	//! Sum of latencies (samples) of all enabled, awake effects.
+	//! Sum of latencies (samples) of all enabled effects.
 	//! Used for plugin delay compensation in the mixer.
 	f_cnt_t totalLatency() const;
 

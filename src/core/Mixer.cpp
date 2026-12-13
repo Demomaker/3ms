@@ -31,6 +31,7 @@
 #include "Mixer.h"
 #include "Song.h"
 
+#include "Instrument.h"
 #include "InstrumentTrack.h"
 #include "MixHelpers.h"
 #include "PatternStore.h"
@@ -164,6 +165,38 @@ void MixerChannel::unmuteReceiverForSolo()
 
 
 
+// Plugin delay compensation ring delay: output is input delayed by
+// `delay` samples. In-place safe (in == out allowed) because each
+// frame is read into a local before the ring slot is overwritten,
+// and capacity exceeds delay + period size.
+static void delayFrames( const SampleFrame * in, SampleFrame * out,
+						f_cnt_t frames, std::vector<SampleFrame> & ring,
+						std::size_t & pos, f_cnt_t delay )
+{
+	if( delay <= 0 )
+	{
+		return;
+	}
+	const std::size_t need = static_cast<std::size_t>( delay ) +
+		static_cast<std::size_t>( frames ) + 16;
+	if( ring.size() < need )
+	{
+		ring.assign( need, SampleFrame() );
+		pos = 0;
+	}
+	const std::size_t cap = ring.size();
+	for( f_cnt_t i = 0; i < frames; ++i )
+	{
+		const std::size_t r = ( pos + cap - static_cast<std::size_t>( delay ) ) % cap;
+		const SampleFrame inFrame = in[i];
+		out[i] = ring[r];
+		ring[pos] = inFrame;
+		pos = ( pos + 1 ) % cap;
+	}
+}
+
+
+
 void MixerChannel::doProcessing()
 {
 	const f_cnt_t fpp = Engine::audioEngine()->framesPerPeriod();
@@ -186,26 +219,38 @@ void MixerChannel::doProcessing()
 
 				// mix it's output with this one's output
 				auto ch_buf = sender->m_buffer.interleavedBuffer().asSampleFrames();
+				const SampleFrame * chData = ch_buf.data();
+				if( senderRoute->m_latencyDelay > 0 )
+				{
+					if( m_sendScratchBuffer.size() < static_cast<std::size_t>( fpp ) )
+					{
+						m_sendScratchBuffer.resize( fpp );
+					}
+					delayFrames( ch_buf.data(), m_sendScratchBuffer.data(), fpp,
+							senderRoute->m_delayBuffer, senderRoute->m_delayPos,
+							senderRoute->m_latencyDelay );
+					chData = m_sendScratchBuffer.data();
+				}
 
 				// use sample-exact mixing if sample-exact values are available
 				if( ! volBuf && ! sendBuf ) // neither volume nor send has sample-exact data...
 				{
 					const float v = sender->m_volumeModel.value() * sendModel->value();
-					MixHelpers::addMultiplied(buffer.data(), ch_buf.data(), v, fpp);
+					MixHelpers::addMultiplied(buffer.data(), chData, v, fpp);
 				}
 				else if( volBuf && sendBuf ) // both volume and send have sample-exact data
 				{
-					MixHelpers::addMultipliedByBuffers(buffer.data(), ch_buf.data(), volBuf, sendBuf, fpp);
+					MixHelpers::addMultipliedByBuffers(buffer.data(), chData, volBuf, sendBuf, fpp);
 				}
 				else if( volBuf ) // volume has sample-exact data but send does not
 				{
 					const float v = sendModel->value();
-					MixHelpers::addMultipliedByBuffer(buffer.data(), ch_buf.data(), v, volBuf, fpp);
+					MixHelpers::addMultipliedByBuffer(buffer.data(), chData, v, volBuf, fpp);
 				}
 				else // vice versa
 				{
 					const float v = sender->m_volumeModel.value();
-					MixHelpers::addMultipliedByBuffer(buffer.data(), ch_buf.data(), v, sendBuf, fpp);
+					MixHelpers::addMultipliedByBuffer(buffer.data(), chData, v, sendBuf, fpp);
 				}
 				toPlanar(m_buffer.interleavedBuffer(), m_buffer.groupBuffers(0));
 				m_buffer.mixSilenceFlags(sender->m_buffer);
@@ -605,9 +650,132 @@ void Mixer::prepareMasterMix()
 
 
 
+void Mixer::updateLatencies()
+{
+	const int n = static_cast<int>( m_mixerChannels.size() );
+	if( n == 0 )
+	{
+		return;
+	}
+
+	// Iterating song/pattern tracks from the audio thread is only
+	// safe while playing/exporting (the same window Song itself
+	// processes tracks in). When stopped, tracks may be concurrently
+	// created/deleted by the GUI thread (e.g. project load/clear);
+	// keep the previously computed delays instead of dereferencing
+	// them. They are inaudible while stopped and recomputed on play.
+	auto * song = Engine::getSong();
+	if( song == nullptr || !( song->isPlaying() || song->isExporting() ) )
+	{
+		return;
+	}
+
+	std::vector<f_cnt_t> own( n, 0 ), fx( n, 0 ), inLat( n, 0 ), latOut( n, 0 );
+
+	// Per-bus latencies: instrument latency + track FX chain latency
+	// for every audio bus routed into a channel. Compensation delays
+	// are applied per bus (in AudioBusHandle) before merging, so
+	// multiple tracks sharing one channel each align independently.
+	struct BusInfo { AudioBusHandle * bus; int channel; f_cnt_t latency; };
+	std::vector<BusInfo> buses;
+
+	auto accountTracks = [&own, &buses, n]( TrackContainer * container )
+	{
+		if( container == nullptr )
+		{
+			return;
+		}
+		for( Track * track : container->tracks() )
+		{
+			AudioBusHandle * bus = nullptr;
+			f_cnt_t lat = 0;
+			if( auto * it = dynamic_cast<InstrumentTrack*>( track ) )
+			{
+				bus = it->audioBusHandle();
+				if( bus && it->instrument() )
+				{
+					lat = it->instrument()->latency();
+				}
+			}
+			else if( auto * st = dynamic_cast<SampleTrack*>( track ) )
+			{
+				bus = st->audioBusHandle();
+			}
+			if( bus == nullptr )
+			{
+				continue;
+			}
+			if( bus->effects() != nullptr )
+			{
+				lat += bus->effects()->totalLatency();
+			}
+			const int ch = bus->nextMixerChannel();
+			if( ch < 0 || ch >= n )
+			{
+				continue;
+			}
+			buses.push_back( { bus, ch, lat } );
+			own[ch] = std::max( own[ch], lat );
+		}
+	};
+	accountTracks( song );
+	accountTracks( Engine::patternStore() );
+
+	for( int c = 0; c < n; ++c )
+	{
+		fx[c] = m_mixerChannels[c]->m_fxChain.totalLatency();
+		inLat[c] = own[c];
+		latOut[c] = own[c] + fx[c];
+	}
+
+	// Longest-path relaxation over the send graph (acyclic: LMMS
+	// rejects infinite send loops). Iteration-capped for safety.
+	for( int iter = 0; iter < n; ++iter )
+	{
+		bool changed = false;
+		for( int c = 0; c < n; ++c )
+		{
+			for( const auto * route : m_mixerChannels[c]->m_receives )
+			{
+				const int s = route->senderIndex();
+				if( s >= 0 && s < n && latOut[s] > inLat[c] )
+				{
+					inLat[c] = latOut[s];
+					changed = true;
+				}
+			}
+			latOut[c] = inLat[c] + fx[c];
+		}
+		if( !changed )
+		{
+			break;
+		}
+	}
+
+	constexpr f_cnt_t MAX_DELAY = 65536;
+	for( const auto & info : buses )
+	{
+		info.bus->m_latencyDelay =
+			std::clamp( inLat[info.channel] - info.latency, f_cnt_t{0}, MAX_DELAY );
+	}
+	for( int c = 0; c < n; ++c )
+	{
+		for( auto * route : m_mixerChannels[c]->m_receives )
+		{
+			const int s = route->senderIndex();
+			const f_cnt_t d = ( s >= 0 && s < n ) ? inLat[c] - latOut[s] : 0;
+			route->m_latencyDelay = std::clamp( d, f_cnt_t{0}, MAX_DELAY );
+		}
+	}
+}
+
+
+
 void Mixer::masterMix( SampleFrame* _buf )
 {
 	const int fpp = Engine::audioEngine()->framesPerPeriod();
+
+	updateLatencies();
 
 	// add the channels that have no dependencies (no incoming senders, ie.
 	// no receives) to the jobqueue. The channels that have receives get
