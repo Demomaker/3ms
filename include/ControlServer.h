@@ -73,6 +73,9 @@ private:
 	QJsonObject cmdProjectInfo();
 	QJsonObject cmdRender( const QJsonObject & params );
 	QJsonObject cmdRenderStatus();
+	QJsonObject cmdAddTrack( const QJsonObject & params );
+	QJsonObject cmdAddNote( const QJsonObject & params );
+	QJsonObject cmdSaveProject( const QJsonObject & params );
 	QJsonObject cmdConfigGet( const QJsonObject & params );
 	QJsonObject cmdConfigSet( const QJsonObject & params );
 	QJsonObject cmdActivateWindow( const QJsonObject & params );

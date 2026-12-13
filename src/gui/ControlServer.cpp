@@ -21,6 +21,8 @@
  */
 
 #include "ControlServer.h"
+#include "Note.h"
+#include "InstrumentTrack.h"
 
 #include <unistd.h>
 
@@ -363,6 +365,18 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 		result["height"] = mw->height();
 		return okResult( result );
 	}
+	if( cmd == QStringLiteral( "add_track" ) )
+	{
+		return cmdAddTrack( request );
+	}
+	if( cmd == QStringLiteral( "add_note" ) )
+	{
+		return cmdAddNote( request );
+	}
+	if( cmd == QStringLiteral( "save_project" ) )
+	{
+		return cmdSaveProject( request );
+	}
 	if( cmd == QStringLiteral( "quit" ) )
 	{
 		quitAfterReply = true;
@@ -371,7 +385,7 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	return errorResult( QStringLiteral(
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
-		"open_project, activate_window, open_piano_roll, open_automation, open_settings, "
+		"open_project, add_track, add_note, save_project, activate_window, open_piano_roll, open_automation, open_settings, "
 		"click_button, activate_action, click_tree_item, click_at, resize, quit)" ).arg( cmd ) );
 }
 
@@ -639,6 +653,183 @@ QJsonObject ControlServer::cmdRenderStatus()
 	}
 	return result;
 }
+
+
+
+QJsonObject ControlServer::cmdAddTrack( const QJsonObject & params )
+{
+	static const QHash<QString, Track::Type> typeMap = {
+		{ QStringLiteral( "instrument" ), Track::Type::Instrument },
+		{ QStringLiteral( "sample" ), Track::Type::Sample },
+		{ QStringLiteral( "automation" ), Track::Type::Automation },
+		{ QStringLiteral( "group" ), Track::Type::Group },
+		{ QStringLiteral( "pattern" ), Track::Type::Pattern },
+	};
+	const QString typeName = params.value( QStringLiteral( "type" ) ).toString( QStringLiteral( "instrument" ) ).toLower();
+	const auto it = typeMap.constFind( typeName );
+	if( it == typeMap.constEnd() )
+	{
+		return errorResult( QStringLiteral(
+			"unknown track type '%1' (instrument, sample, automation, group, pattern)" )
+			.arg( typeName ) );
+	}
+
+	auto * track = Track::create( it.value(), Engine::getSong() );
+	if( track == nullptr )
+	{
+		return errorResult( QStringLiteral( "failed to create track" ) );
+	}
+
+	QString instrumentName;
+	if( track->type() == Track::Type::Instrument )
+	{
+		instrumentName = params.value( QStringLiteral( "instrument" ) ).toString();
+		if( !instrumentName.isEmpty() )
+		{
+			auto * itrack = dynamic_cast<InstrumentTrack *>( track );
+			if( itrack == nullptr || itrack->loadInstrument( instrumentName ) == nullptr )
+			{
+				return errorResult( QStringLiteral(
+					"failed to load instrument '%1'" ).arg( instrumentName ) );
+			}
+		}
+	}
+
+	// Set the requested name after loading the instrument:
+	// loadInstrument renames the track to the instrument's name.
+	const QString name = params.value( QStringLiteral( "name" ) ).toString();
+	if( !name.isEmpty() )
+	{
+		track->setName( name );
+	}
+
+	QJsonObject result;
+	result["name"] = track->name();
+	result["type"] = trackTypeName( track->type() );
+	if( !instrumentName.isEmpty() )
+	{
+		result["instrument"] = instrumentName;
+	}
+	const auto & tracks = Engine::getSong()->tracks();
+	result["index"] = static_cast<int>( std::find( tracks.begin(), tracks.end(), track ) - tracks.begin() );
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdAddNote( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "key" ) ) )
+	{
+		return errorResult( QStringLiteral( "add_note requires a 'key' (MIDI note number 0-127)" ) );
+	}
+	const int key = params.value( QStringLiteral( "key" ) ).toInt();
+	if( key < 0 || key > 127 )
+	{
+		return errorResult( QStringLiteral( "key out of range 0-127: %1" ).arg( key ) );
+	}
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+	const int pos = params.value( QStringLiteral( "pos" ) ).toInt( 0 );
+	const int len = params.value( QStringLiteral( "len" ) ).toInt( 48 );
+	const int vol = params.value( QStringLiteral( "vol" ) ).toInt( 100 );
+	const int pan = params.value( QStringLiteral( "pan" ) ).toInt( 0 );
+
+	// Resolve target track: by name (case-insensitive) or trackIndex.
+	InstrumentTrack * itrack = nullptr;
+	const QString trackName = params.value( QStringLiteral( "track" ) ).toString();
+	const auto & tracks = Engine::getSong()->tracks();
+	if( params.contains( QStringLiteral( "trackIndex" ) ) )
+	{
+		const int idx = params.value( QStringLiteral( "trackIndex" ) ).toInt();
+		if( idx < 0 || idx >= static_cast<int>( tracks.size() ) )
+		{
+			return errorResult( QStringLiteral( "trackIndex out of range: %1" ).arg( idx ) );
+		}
+		itrack = dynamic_cast<InstrumentTrack *>( tracks[idx] );
+	}
+	else
+	{
+		for( auto * track : tracks )
+		{
+			if( trackName.isEmpty() || track->name().compare( trackName, Qt::CaseInsensitive ) == 0 )
+			{
+				itrack = dynamic_cast<InstrumentTrack *>( track );
+				if( itrack != nullptr )
+				{
+					break;
+				}
+			}
+		}
+	}
+	if( itrack == nullptr )
+	{
+		return errorResult( QStringLiteral(
+			"no instrument track found (track '%1')" ).arg( trackName ) );
+	}
+
+	// Find the MidiClip starting at clipPos, or create one there.
+	MidiClip * clip = nullptr;
+	for( auto * c : itrack->getClips() )
+	{
+		if( auto * mc = dynamic_cast<MidiClip *>( c ) )
+		{
+			if( static_cast<int>( mc->startPosition() ) == clipPos )
+			{
+				clip = mc;
+				break;
+			}
+		}
+	}
+	if( clip == nullptr )
+	{
+		clip = dynamic_cast<MidiClip *>( itrack->createClip( TimePos( clipPos ) ) );
+	}
+	if( clip == nullptr )
+	{
+		return errorResult( QStringLiteral( "failed to create MidiClip" ) );
+	}
+
+	const int neededLen = pos + len;
+	if( static_cast<int>( clip->length() ) < neededLen )
+	{
+		clip->changeLength( TimePos( neededLen ) );
+	}
+
+	const Note note( TimePos( len ), TimePos( pos ), key,
+		static_cast<volume_t>( std::clamp( vol, 0, 200 ) ),
+		static_cast<panning_t>( std::clamp( pan, -100, 100 ) ) );
+	clip->addNote( note, false );
+
+	QJsonObject result;
+	result["track"] = itrack->name();
+	result["clipPos"] = clipPos;
+	result["key"] = key;
+	result["pos"] = pos;
+	result["len"] = len;
+	result["notes"] = static_cast<int>( clip->notes().size() );
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSaveProject( const QJsonObject & params )
+{
+	const QString path = params.value( QStringLiteral( "path" ) ).toString();
+	if( path.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "save_project requires a 'path'" ) );
+	}
+	if( !Engine::getSong()->saveProjectFile( path ) )
+	{
+		return errorResult( QStringLiteral( "failed to save project to '%1'" ).arg( path ) );
+	}
+	QJsonObject result;
+	result["path"] = path;
+	return okResult( result );
+}
+
 
 
 

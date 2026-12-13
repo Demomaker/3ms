@@ -349,6 +349,47 @@ TOOLS = [
         },
     },
     {
+        "name": "add_track",
+        "description": "Create a track on the song timeline. For instrument tracks, optionally load an instrument by internal plugin name (e.g. tripleoscillator, lb302, kicker, opulenz).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "type": {"type": "string", "enum": ["instrument", "sample", "automation", "group", "pattern"], "default": "instrument"},
+                "name": {"type": "string", "description": "Track name (optional)"},
+                "instrument": {"type": "string", "description": "Internal instrument plugin name for instrument tracks (optional)"},
+            },
+        },
+    },
+    {
+        "name": "add_note",
+        "description": "Add a MIDI note to an instrument track, creating its clip at clipPos (ticks, 192/bar) if none starts there. pos/len are ticks within the clip.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+                "track": {"type": "string", "description": "Instrument track name (case-insensitive, optional if trackIndex given)"},
+                "trackIndex": {"type": "integer", "description": "Zero-based index into song tracks (alternative to track name)"},
+                "clipPos": {"type": "integer", "description": "Clip start position in ticks (default 0)", "default": 0},
+                "pos": {"type": "integer", "description": "Note position within clip in ticks (default 0)", "default": 0},
+                "len": {"type": "integer", "description": "Note length in ticks (default 48 = one beat)", "default": 48},
+                "key": {"type": "integer", "description": "MIDI key number 0-127"},
+                "vol": {"type": "integer", "description": "Velocity 0-200 (default 100)", "default": 100},
+                "pan": {"type": "integer", "description": "Pan -100..100 (default 0)", "default": 0},
+            },
+        },
+    },
+    {
+        "name": "save_project",
+        "description": "Save the current project to a .mmpz/.mmp path.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "open_project",
         "description": "Open a project file (.mmp/.mmpz) in the running instance.",
         "inputSchema": {
@@ -437,6 +478,21 @@ def call_tool(name, arguments):
     if name == "resize":
         return [text_content(control_call(
             {"cmd": "resize", "width": arguments.get("width", 0), "height": arguments.get("height", 0)}))]
+    if name == "add_track":
+        cmd = {"cmd": "add_track", "type": arguments.get("type", "instrument")}
+        if arguments.get("name"):
+            cmd["name"] = arguments["name"]
+        if arguments.get("instrument"):
+            cmd["instrument"] = arguments["instrument"]
+        return [text_content(control_call(cmd))]
+    if name == "add_note":
+        cmd = {"cmd": "add_note", "key": arguments.get("key", 0)}
+        for opt in ("track", "trackIndex", "clipPos", "pos", "len", "vol", "pan"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "save_project":
+        return [text_content(control_call({"cmd": "save_project", "path": arguments.get("path", "")}))]
     if name == "open_project":
         return [text_content(control_call({"cmd": "open_project", "path": arguments.get("path", "")}))]
     raise RuntimeError(f"unknown tool: {name}")
