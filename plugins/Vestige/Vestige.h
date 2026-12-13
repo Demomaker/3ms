@@ -39,6 +39,7 @@
 class QGridLayout;
 class QMdiSubWindow;
 class QPushButton;
+class QLabel;
 class QScrollArea;
 
 namespace lmms
@@ -139,12 +140,16 @@ private:
 };
 
 
-class VestigeInstrumentView : public InstrumentViewFixedSize
+class VestigeInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	VestigeInstrumentView( Instrument * _instrument, QWidget * _parent );
 	virtual ~VestigeInstrumentView() = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(520, 300); }
+	QSize minimumSizeHint() const override { return QSize(400, 220); }
 
 
 protected slots:
@@ -182,6 +187,8 @@ private:
 	QPushButton * m_toggleGUIButton;
 	PixmapButton * m_managePluginButton;
 	PixmapButton * m_savePresetButton;
+	QLabel * m_pluginNameLabel;
+	QLabel * m_presetLabel;
 
 	Instrument * _instrument2;
 	QWidget * _parent2;
