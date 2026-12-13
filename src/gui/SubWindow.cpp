@@ -208,7 +208,7 @@ void SubWindow::setVisible(bool visible)
 		}
 	}
 
-	if (isDetached() || visible)
+	if (widget() && (isDetached() || visible))
 	{
 		// When detached, top-level window is the child widget itself. (This is janky and is best changed at some point.)
 		// For that reason we forward show/hide to the child widget, and don't touch the hidden attached window frame.
@@ -321,7 +321,10 @@ void SubWindow::setDetachable(bool on)
 
 bool SubWindow::isDetached() const
 {
-	return widget()->windowFlags().testFlag(Qt::Window);
+	// widget() is null while the subwindow is being constructed
+	// or restored (e.g. setVisible during widget-state restore
+	// on project load) - treat that as not detached
+	return widget() && widget()->windowFlags().testFlag(Qt::Window);
 }
 
 
