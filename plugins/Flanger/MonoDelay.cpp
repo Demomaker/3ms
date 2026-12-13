@@ -24,6 +24,7 @@
 
 #include "MonoDelay.h"
 #include "string.h"
+#include <algorithm>
 
 namespace lmms
 {
@@ -64,6 +65,17 @@ void MonoDelay::tick( sample_t* sample )
 	*sample = out;
 }
 
+
+
+
+void MonoDelay::reset()
+{
+	if( m_buffer )
+	{
+		std::fill_n( m_buffer, m_maxLength, sample_t( 0 ) );
+	}
+	m_writeIndex = 0;
+}
 
 
 

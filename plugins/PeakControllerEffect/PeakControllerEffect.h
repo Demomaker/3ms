@@ -43,6 +43,7 @@ public:
 	~PeakControllerEffect() override;
 
 	ProcessStatus processImpl(SampleFrame* buf, const f_cnt_t frames) override;
+	void resetState() override;
 
 	EffectControls * controls() override
 	{

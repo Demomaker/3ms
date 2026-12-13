@@ -92,6 +92,12 @@ public:
 		return m_enabledModel.value();
 	}
 
+	//! Reset per-playback DSP state (delay lines, filter histories,
+	//! envelope followers) so repeated playbacks/exports start from
+	//! the same state. Called by Song at playback/export start.
+	//! Default implementation does nothing (stateless effects).
+	virtual void resetState() {}
+
 	inline f_cnt_t timeout() const
 	{
 		const float samples = Engine::audioEngine()->outputSampleRate() * m_autoQuitModel.value() / 1000.0f;
@@ -172,6 +178,7 @@ protected:
 	//! Plugin latency in samples (0 if none/unknown). Used by the
 	//! mixer for plugin delay compensation.
 	virtual f_cnt_t latency() const { return 0; }
+
 
 
 	gui::PluginView* instantiateView( QWidget * ) override;

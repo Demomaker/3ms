@@ -64,6 +64,27 @@ EqEffect::EqEffect( Model *parent, const Plugin::Descriptor::SubPluginFeatures::
 
 
 
+void EqEffect::resetState()
+{
+	m_hp12.resetState();
+	m_hp24.resetState();
+	m_hp480.resetState();
+	m_hp481.resetState();
+	m_lowShelf.resetState();
+	m_para1.resetState();
+	m_para2.resetState();
+	m_para3.resetState();
+	m_para4.resetState();
+	m_highShelf.resetState();
+	m_lp12.resetState();
+	m_lp24.resetState();
+	m_lp480.resetState();
+	m_lp481.resetState();
+}
+
+
+
+
 Effect::ProcessStatus EqEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const int sampleRate = Engine::audioEngine()->outputSampleRate();

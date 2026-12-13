@@ -53,6 +53,7 @@ public:
 	ProcessStatus processImpl(SampleFrame* buf, const f_cnt_t frames) override;
 
 	f_cnt_t latency() const override;
+	void resetState() override;
 
 	EffectControls* controls() override
 	{

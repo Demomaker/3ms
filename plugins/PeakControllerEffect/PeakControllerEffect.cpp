@@ -93,6 +93,15 @@ PeakControllerEffect::~PeakControllerEffect()
 }
 
 
+void PeakControllerEffect::resetState()
+{
+	m_lastSample = 0.f;
+	if( m_autoController ) { m_autoController->resetState(); }
+}
+
+
+
+
 Effect::ProcessStatus PeakControllerEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	PeakControllerEffectControls & c = m_peakControls;

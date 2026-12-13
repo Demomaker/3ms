@@ -526,6 +526,18 @@ f_cnt_t Lv2Proc::latency() const
 
 
 
+void Lv2Proc::resetState()
+{
+	if( m_instance != nullptr )
+	{
+		lilv_instance_deactivate( m_instance );
+		lilv_instance_activate( m_instance );
+	}
+}
+
+
+
+
 void Lv2Proc::initMOptions()
 {
 	/*

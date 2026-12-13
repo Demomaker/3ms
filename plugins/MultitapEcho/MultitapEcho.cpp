@@ -95,6 +95,17 @@ void MultitapEchoEffect::runFilter( SampleFrame* dst, SampleFrame* src, StereoOn
 }
 
 
+void MultitapEchoEffect::resetState()
+{
+	m_buffer.reset();
+	for( auto & stage : m_filter )
+	{
+		for( auto & f : stage ) { f.clearHistory(); }
+	}
+}
+
+
+
 Effect::ProcessStatus MultitapEchoEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

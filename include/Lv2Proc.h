@@ -161,6 +161,9 @@ public:
 	//! the plugin has none or hasn't reported yet.
 	f_cnt_t latency() const;
 
+	//! Deactivate+activate the instance to reset plugin state.
+	void resetState();
+
 protected:
 	/*
 		load and save

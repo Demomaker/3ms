@@ -119,6 +119,13 @@ public:
 	}
 
 
+	void resetState()
+	{
+		m_biQuadFrameInitial.clearHistory();
+		m_biQuadFrameTarget.clearHistory();
+	}
+
+
 	//! @brief Update filters using two BiQuads, then crossfade
 	//!
 	//! Update filters using two BiQuads, then crossfade depending on

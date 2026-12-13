@@ -62,6 +62,19 @@ FrequencyShifterEffect::FrequencyShifterEffect(Model* parent, const Descriptor::
 	updateSampleRate();
 }
 
+void FrequencyShifterEffect::resetState()
+{
+	std::fill( m_ringBuf.begin(), m_ringBuf.end(), std::array<float, 2>{0.f, 0.f} );
+	m_writeIndex = 0;
+	m_phase = {};
+	m_trueShift = {};
+	m_dampState = {};
+	m_toneState = {};
+}
+
+
+
+
 Effect::ProcessStatus FrequencyShifterEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	constexpr float twoPi = std::numbers::pi_v<float> * 2.0f;

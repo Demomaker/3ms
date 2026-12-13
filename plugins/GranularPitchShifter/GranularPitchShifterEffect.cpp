@@ -87,6 +87,28 @@ f_cnt_t GranularPitchShifterEffect::latency() const
 
 
 
+void GranularPitchShifterEffect::resetState()
+{
+	std::fill( m_ringBuf.begin(), m_ringBuf.end(), std::array<float, 2>{0.f, 0.f} );
+	m_grains.clear();
+	m_grainCount = 0;
+	m_writePoint = 0;
+	m_dcVal = {0, 0};
+	for( auto & pf : m_prefilter )
+	{
+		pf.m_v0z = pf.m_v1 = pf.m_v2 = 0.f;
+	}
+	m_timeSinceLastGrain = 999999999;
+	m_nextWaitRandomization = 1;
+	m_truePitch = {0, 0};
+	m_speed = {1, 1};
+	m_updatePitches = true;
+	m_oldGlide = -1;
+}
+
+
+
+
 Effect::ProcessStatus GranularPitchShifterEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

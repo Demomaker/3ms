@@ -101,6 +101,19 @@ inline float BitcrushEffect::noise( float amt )
 	return fastRandInc(-amt, +amt);
 }
 
+void BitcrushEffect::resetState()
+{
+	m_bitCounterL = 0.f;
+	m_bitCounterR = 0.f;
+	m_left = 0.f;
+	m_right = 0.f;
+	m_silenceCounter = 0;
+	m_filter.clearHistory();
+}
+
+
+
+
 Effect::ProcessStatus BitcrushEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	// update values

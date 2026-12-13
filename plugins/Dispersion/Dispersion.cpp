@@ -60,6 +60,16 @@ DispersionEffect::DispersionEffect(Model* parent, const Descriptor::SubPluginFea
 }
 
 
+void DispersionEffect::resetState()
+{
+	m_state = {};
+	m_feedbackVal = {};
+	m_integrator = {};
+}
+
+
+
+
 Effect::ProcessStatus DispersionEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

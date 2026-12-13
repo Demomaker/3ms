@@ -214,6 +214,17 @@ bool Lv2ControlBase::hasNoteInput() const
 
 
 
+void Lv2ControlBase::resetState()
+{
+	for (const auto& proc : m_procs)
+	{
+		proc->resetState();
+	}
+}
+
+
+
+
 f_cnt_t Lv2ControlBase::latency() const
 {
 	f_cnt_t result = 0;

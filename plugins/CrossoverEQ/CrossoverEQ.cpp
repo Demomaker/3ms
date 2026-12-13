@@ -89,6 +89,14 @@ void CrossoverEQEffect::sampleRateChanged()
 }
 
 
+void CrossoverEQEffect::resetState()
+{
+	clearFilterHistories();
+}
+
+
+
+
 Effect::ProcessStatus CrossoverEQEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	// filters update

@@ -89,6 +89,9 @@ public:
 	//! (mono plugins use two procs in parallel, hence max, not sum).
 	f_cnt_t latency() const;
 
+	//! Reset state of all underlying procs (deactivate/activate).
+	void resetState();
+
 	bool hasGui() const { return m_hasGUI; }
 	void setHasGui(bool val) { m_hasGUI = val; }
 

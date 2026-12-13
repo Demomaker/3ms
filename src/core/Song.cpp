@@ -38,7 +38,9 @@
 #include "ControllerRackView.h"
 #include "ControllerConnection.h"
 #include "EnvelopeAndLfoParameters.h"
+#include "Effect.h"
 #include "Mixer.h"
+#include "SampleTrack.h"
 #include "MixerView.h"
 #include "GuiApplication.h"
 #include "ExportFilter.h"
@@ -514,11 +516,34 @@ namespace
 // device has already been stopped by setAudioDevice()).
 void resetAllInstrumentStates( Song * song )
 {
-	auto resetTrack = []( Track * track ) {
-		auto * it = dynamic_cast<InstrumentTrack *>( track );
-		if( it && it->instrument() )
+	auto resetChain = []( EffectChain * chain ) {
+		if( chain == nullptr )
 		{
-			it->instrument()->resetState();
+			return;
+		}
+		for( auto * effect : chain->effects() )
+		{
+			effect->resetState();
+		}
+	};
+	auto resetTrack = [&resetChain]( Track * track ) {
+		if( auto * it = dynamic_cast<InstrumentTrack*>( track ) )
+		{
+			if( it->instrument() )
+			{
+				it->instrument()->resetState();
+			}
+			if( it->audioBusHandle() )
+			{
+				resetChain( it->audioBusHandle()->effects() );
+			}
+		}
+		else if( auto * st = dynamic_cast<SampleTrack*>( track ) )
+		{
+			if( st->audioBusHandle() )
+			{
+				resetChain( st->audioBusHandle()->effects() );
+			}
 		}
 	};
 	for( auto * track : song->tracks() )
@@ -528,6 +553,13 @@ void resetAllInstrumentStates( Song * song )
 	for( auto * track : Engine::patternStore()->tracks() )
 	{
 		resetTrack( track );
+	}
+	if( auto * mixer = Engine::mixer() )
+	{
+		for( mix_ch_t ch = 0; ch < mixer->numChannels(); ++ch )
+		{
+			resetChain( &mixer->mixerChannel( ch )->m_fxChain );
+		}
 	}
 }
 

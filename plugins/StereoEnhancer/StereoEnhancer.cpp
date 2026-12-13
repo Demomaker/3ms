@@ -82,6 +82,14 @@ StereoEnhancerEffect::~StereoEnhancerEffect()
 
 
 
+void StereoEnhancerEffect::resetState()
+{
+	clearMyBuffer();
+}
+
+
+
+
 Effect::ProcessStatus StereoEnhancerEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	m_delayBufferCleared = false;

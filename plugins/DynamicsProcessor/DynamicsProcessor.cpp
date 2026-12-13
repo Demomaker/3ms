@@ -93,6 +93,16 @@ inline void DynProcEffect::calcRelease()
 }
 
 
+void DynProcEffect::resetState()
+{
+	m_currentPeak[0] = 0.f;
+	m_currentPeak[1] = 0.f;
+	m_needsUpdate = true;
+}
+
+
+
+
 Effect::ProcessStatus DynProcEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	//qDebug( "%f %f", m_currentPeak[0], m_currentPeak[1] );

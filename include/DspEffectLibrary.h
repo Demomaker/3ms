@@ -218,6 +218,11 @@ namespace lmms::DspEffectLibrary
 		{
 		}
 
+		inline void reset()
+		{
+			m_cap = 0.0;
+		}
+
 		inline sample_t nextSample( sample_t _in )
 		{
 			// TODO: somehow remove these horrible aliases...

@@ -77,6 +77,17 @@ DualFilterEffect::~DualFilterEffect()
 
 
 
+void DualFilterEffect::resetState()
+{
+	if( m_filter1 ) { m_filter1->clearHistory(); }
+	if( m_filter2 ) { m_filter2->clearHistory(); }
+	m_filter1changed = true;
+	m_filter2changed = true;
+}
+
+
+
+
 Effect::ProcessStatus DualFilterEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

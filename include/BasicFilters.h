@@ -206,6 +206,14 @@ public:
 		m_a0 = a0;
 		m_b1 = b1;
 	}
+
+	inline void clearHistory()
+	{
+		for( int i = 0; i < CHANNELS; ++i )
+		{
+			m_z1[i] = 0.0f;
+		}
+	}
 	
 	inline float update( float s, ch_cnt_t ch )
 	{

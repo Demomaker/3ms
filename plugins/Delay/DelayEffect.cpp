@@ -81,6 +81,14 @@ DelayEffect::~DelayEffect()
 
 
 
+void DelayEffect::resetState()
+{
+	if( m_delay ) { m_delay->reset(); }
+	if( m_lfo ) { m_lfo->reset(); }
+}
+
+
+
 Effect::ProcessStatus DelayEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float sr = Engine::audioEngine()->outputSampleRate();

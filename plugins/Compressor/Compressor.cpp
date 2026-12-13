@@ -524,6 +524,31 @@ Effect::ProcessStatus CompressorEffect::processImpl(SampleFrame* buf, const f_cn
 	return ProcessStatus::ContinueIfNotQuiet;
 }
 
+void CompressorEffect::resetState()
+{
+	m_yL[0] = m_yL[1] = COMP_NOISE_FLOOR;
+	m_gainResult[0] = m_gainResult[1] = 1;
+	m_displayPeak[0] = m_displayPeak[1] = COMP_NOISE_FLOOR;
+	m_displayGain[0] = m_displayGain[1] = COMP_NOISE_FLOOR;
+	std::fill(std::begin(m_scLookBuf[0]), std::end(m_scLookBuf[0]), COMP_NOISE_FLOOR);
+	std::fill(std::begin(m_scLookBuf[1]), std::end(m_scLookBuf[1]), COMP_NOISE_FLOOR);
+	std::fill(std::begin(m_inLookBuf[0]), std::end(m_inLookBuf[0]), 0);
+	std::fill(std::begin(m_inLookBuf[1]), std::end(m_inLookBuf[1]), 0);
+	m_cleanedBuffers = true;
+	m_lookWrite = 0;
+	m_holdTimer[0] = m_holdTimer[1] = 0;
+	m_maxLookaheadTimer[0] = m_maxLookaheadTimer[1] = 1;
+	m_rmsVal[0] = m_rmsVal[1] = 0.f;
+	m_crestPeakVal[0] = m_crestPeakVal[1] = 0.f;
+	m_crestRmsVal[0] = m_crestRmsVal[1] = 0.f;
+	m_crestFactorVal[0] = m_crestFactorVal[1] = 0.f;
+	m_tiltOut[0] = m_tiltOut[1] = 0.f;
+	m_prevOut[0] = m_prevOut[1] = 0.f;
+}
+
+
+
+
 void CompressorEffect::processBypassedImpl()
 {
 	// Clear lookahead buffers and other values when needed

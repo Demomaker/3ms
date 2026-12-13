@@ -125,6 +125,25 @@ void LadspaEffect::changeSampleRate()
 
 
 
+void LadspaEffect::resetState()
+{
+	if( !isOkay() || m_descriptor == nullptr )
+	{
+		return;
+	}
+	// Cycle activate/deactivate to reset plugin-internal state
+	// (delay lines, envelopes, LFO phases) for reproducible playback.
+	auto * manager = Engine::getLADSPAManager();
+	for( ch_cnt_t proc = 0; proc < processorCount(); proc++ )
+	{
+		manager->deactivate( m_key, m_handles[proc] );
+		manager->activate( m_key, m_handles[proc] );
+	}
+}
+
+
+
+
 Effect::ProcessStatus LadspaEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	m_pluginMutex.lock();

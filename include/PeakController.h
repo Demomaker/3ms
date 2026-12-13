@@ -62,6 +62,7 @@ public slots:
 	gui::ControllerDialog * createDialog( QWidget * _parent ) override;
 	void handleDestroyedEffect();
 	void updateCoeffs();
+	void resetState() { m_currentSample = 0.f; m_coeffNeedsUpdate = true; }
 
 protected:
 	// The internal per-controller get-value function

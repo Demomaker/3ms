@@ -73,6 +73,36 @@ ReverbSCEffect::~ReverbSCEffect()
 	sp_destroy(&sp);
 }
 
+void ReverbSCEffect::resetState()
+{
+	if( revsc != nullptr )
+	{
+		for( auto & dl : revsc->delayLines )
+		{
+			if( dl.buf != nullptr )
+			{
+				std::memset( dl.buf, 0, dl.bufferSize * sizeof( SPFLOAT ) );
+			}
+			dl.writePos = 0;
+			dl.readPos = 0;
+			dl.readPosFrac = 0;
+			dl.filterState = 0;
+			dl.seedVal = 0;
+		}
+	}
+	for( auto * dc : dcblk )
+	{
+		if( dc != nullptr )
+		{
+			dc->outputs = 0;
+			dc->inputs = 0;
+		}
+	}
+}
+
+
+
+
 Effect::ProcessStatus ReverbSCEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

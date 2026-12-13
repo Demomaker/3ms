@@ -74,6 +74,18 @@ void StereoDelay::tick( SampleFrame& frame )
 
 
 
+void StereoDelay::reset()
+{
+	if( m_buffer )
+	{
+		std::fill_n( m_buffer, m_maxLength, SampleFrame() );
+	}
+	m_writeIndex = 0;
+}
+
+
+
+
 void StereoDelay::setSampleRate( int sampleRate )
 {
 	if( m_buffer )

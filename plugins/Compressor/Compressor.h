@@ -48,6 +48,7 @@ public:
 	void processBypassedImpl() override;
 
 	f_cnt_t latency() const override;
+	void resetState() override;
 
 	EffectControls* controls() override
 	{

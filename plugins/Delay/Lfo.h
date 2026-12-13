@@ -36,6 +36,8 @@ class Lfo
 {
 public:
 	Lfo( int samplerate );
+
+	void reset() { m_phase = 0; }
 	~Lfo() = default;
 
 

@@ -88,6 +88,15 @@ FlangerEffect::~FlangerEffect()
 
 
 
+void FlangerEffect::resetState()
+{
+	if( m_lDelay ) { m_lDelay->reset(); }
+	if( m_rDelay ) { m_rDelay->reset(); }
+	if( m_lfo ) { m_lfo->restart(); }
+}
+
+
+
 Effect::ProcessStatus FlangerEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

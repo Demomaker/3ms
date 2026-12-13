@@ -50,6 +50,7 @@ public:
 	}
 
 	void tick( sample_t* sample );
+	void reset();
 	void setSampleRate( int sampleRate );
 
 private:

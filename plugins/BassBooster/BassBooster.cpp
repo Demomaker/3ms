@@ -69,6 +69,15 @@ BassBoosterEffect::BassBoosterEffect( Model* parent, const Descriptor::SubPlugin
 
 
 
+void BassBoosterEffect::resetState()
+{
+	m_bbFX.leftFX().reset();
+	m_bbFX.rightFX().reset();
+}
+
+
+
+
 Effect::ProcessStatus BassBoosterEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	// check out changed controls

@@ -51,6 +51,7 @@ public:
 	}
 
 	void tick( SampleFrame& frame );
+	void reset();
 	void setSampleRate( int sampleRate );
 
 private:
