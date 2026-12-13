@@ -253,7 +253,15 @@ QStringList ConfigManager::availableVstEmbedMethods()
 {
 	QStringList methods;
 	methods.append("none");
-	methods.append("qt");
+	// Qt-native embedding wraps a native (X11/Win32) plugin window
+	// with QWindow::fromWinId, which cannot work under the Wayland
+	// platform (foreign X11 windows have no Wayland surface) - it
+	// only ever produced blank GUI tabs there. Offer it elsewhere.
+	if (!static_cast<QGuiApplication*>(QApplication::instance())->
+			platformName().contains("wayland"))
+	{
+		methods.append("qt");
+	}
 #ifdef LMMS_BUILD_WIN32
 	methods.append("win32");
 #endif
