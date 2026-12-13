@@ -26,6 +26,7 @@
 #include "Kicker.h"
 
 #include <QDomElement>
+#include <QGridLayout>
 
 #include "AudioEngine.h"
 #include "Engine.h"
@@ -232,10 +233,9 @@ namespace gui
 class KickerKnob : public Knob
 {
 public:
-	KickerKnob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	KickerKnob( const QString & label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, label, _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 29, 29 );
 		setObjectName( "smallKnob" );
 	}
 };
@@ -244,10 +244,9 @@ public:
 class KickerEnvKnob : public TempoSyncKnob
 {
 public:
-	KickerEnvKnob( QWidget * _parent ) :
-			TempoSyncKnob( KnobType::Styled, _parent )
+	KickerEnvKnob( const QString & label, QWidget * _parent ) :
+			TempoSyncKnob( KnobType::Bright26, label, _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 29, 29 );
 		setObjectName( "smallKnob" );
 	}
 };
@@ -256,10 +255,9 @@ public:
 class KickerLargeKnob : public Knob
 {
 public:
-	KickerLargeKnob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	KickerLargeKnob( const QString & label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, label, _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 34, 34 );
 		setObjectName( "largeKnob" );
 	}
 };
@@ -268,72 +266,70 @@ public:
 
 
 KickerInstrumentView::KickerInstrumentView( Instrument * _instrument,
-							QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+						QWidget * _parent ) :
+	InstrumentView( _instrument, _parent )
 {
-	const int ROW1 = 14;
-	const int ROW2 = ROW1 + 56;
-	const int ROW3 = ROW2 + 56;
-	const int LED_ROW = 63;
-	const int COL1 = 14;
-	const int COL2 = COL1 + 56;
-	const int COL3 = COL2 + 56;
-	const int COL4 = COL3 + 41;
-	const int COL5 = COL4 + 41;
-	const int END_COL = COL1 + 48;
-	
-	m_startFreqKnob = new KickerLargeKnob( this );
-	m_startFreqKnob->setHintText( tr( "Start frequency:" ), "Hz" );
-	m_startFreqKnob->move( COL1, ROW1 );
-
-	m_endFreqKnob = new KickerLargeKnob( this );
-	m_endFreqKnob->setHintText( tr( "End frequency:" ), "Hz" );
-	m_endFreqKnob->move( END_COL, ROW1 );
-
-	m_slopeKnob = new KickerKnob( this );
-	m_slopeKnob->setHintText( tr( "Frequency slope:" ), "" );
-	m_slopeKnob->move( COL3, ROW1 );
-
-	m_gainKnob = new KickerKnob( this );
-	m_gainKnob->setHintText( tr( "Gain:" ), "" );
-	m_gainKnob->move( COL1, ROW3 );
-
-	m_decayKnob = new KickerEnvKnob( this );
-	m_decayKnob->setHintText( tr( "Envelope length:" ), "ms" );
-	m_decayKnob->move( COL2, ROW3 );
-
-	m_envKnob = new KickerKnob( this );
-	m_envKnob->setHintText( tr( "Envelope slope:" ), "" );
-	m_envKnob->move( COL3, ROW3 );
-
-	m_clickKnob = new KickerKnob( this );
-	m_clickKnob->setHintText( tr( "Click:" ), "" );
-	m_clickKnob->move( COL5, ROW1 );
-
-	m_noiseKnob = new KickerKnob( this );
-	m_noiseKnob->setHintText( tr( "Noise:" ), "" );
-	m_noiseKnob->move( COL5, ROW3 );
-
-	m_distKnob = new KickerKnob( this );
-	m_distKnob->setHintText( tr( "Start distortion:" ), "" );
-	m_distKnob->move( COL4, ROW2 );
-
-	m_distEndKnob = new KickerKnob( this );
-	m_distEndKnob->setHintText( tr( "End distortion:" ), "" );
-	m_distEndKnob->move( COL5, ROW2 );
-
-	m_startNoteToggle = new LedCheckBox( "", this, "", LedCheckBox::LedColor::Green );
-	m_startNoteToggle->move( COL1 + 8, LED_ROW );
-
-	m_endNoteToggle = new LedCheckBox( "", this, "", LedCheckBox::LedColor::Green );
-	m_endNoteToggle->move( END_COL + 8, LED_ROW );
-
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
-}
 
+	m_startFreqKnob = new KickerLargeKnob( tr( "START" ), this );
+	m_startFreqKnob->setHintText( tr( "Start frequency:" ), "Hz" );
+
+	m_endFreqKnob = new KickerLargeKnob( tr( "END" ), this );
+	m_endFreqKnob->setHintText( tr( "End frequency:" ), "Hz" );
+
+	m_slopeKnob = new KickerKnob( tr( "SLOPE" ), this );
+	m_slopeKnob->setHintText( tr( "Frequency slope:" ), "" );
+
+	m_clickKnob = new KickerKnob( tr( "CLICK" ), this );
+	m_clickKnob->setHintText( tr( "Click:" ), "" );
+
+	m_startNoteToggle = new LedCheckBox( tr( "Start note" ), this, "", LedCheckBox::LedColor::Green );
+
+	m_endNoteToggle = new LedCheckBox( tr( "End note" ), this, "", LedCheckBox::LedColor::Green );
+
+	m_distKnob = new KickerKnob( tr( "DIST" ), this );
+	m_distKnob->setHintText( tr( "Start distortion:" ), "" );
+
+	m_distEndKnob = new KickerKnob( tr( "DIST END" ), this );
+	m_distEndKnob->setHintText( tr( "End distortion:" ), "" );
+
+	m_gainKnob = new KickerKnob( tr( "GAIN" ), this );
+	m_gainKnob->setHintText( tr( "Gain:" ), "" );
+
+	m_decayKnob = new KickerEnvKnob( tr( "DECAY" ), this );
+	m_decayKnob->setHintText( tr( "Envelope length:" ), "ms" );
+
+	m_envKnob = new KickerKnob( tr( "ENV" ), this );
+	m_envKnob->setHintText( tr( "Envelope slope:" ), "" );
+
+	m_noiseKnob = new KickerKnob( tr( "NOISE" ), this );
+	m_noiseKnob->setHintText( tr( "Noise:" ), "" );
+
+	auto * layout = new QGridLayout( this );
+	layout->setContentsMargins( 12, 12, 12, 12 );
+	layout->setHorizontalSpacing( 18 );
+	layout->setVerticalSpacing( 14 );
+	for( int c = 0; c < 4; ++c )
+	{
+		layout->setColumnStretch( c, 1 );
+	}
+
+	layout->addWidget( m_startFreqKnob, 0, 0, Qt::AlignHCenter );
+	layout->addWidget( m_endFreqKnob, 0, 1, Qt::AlignHCenter );
+	layout->addWidget( m_slopeKnob, 0, 2, Qt::AlignHCenter );
+	layout->addWidget( m_clickKnob, 0, 3, Qt::AlignHCenter );
+
+	layout->addWidget( m_startNoteToggle, 1, 0, Qt::AlignHCenter );
+	layout->addWidget( m_endNoteToggle, 1, 1, Qt::AlignHCenter );
+	layout->addWidget( m_distKnob, 1, 2, Qt::AlignHCenter );
+	layout->addWidget( m_distEndKnob, 1, 3, Qt::AlignHCenter );
+
+	layout->addWidget( m_gainKnob, 2, 0, Qt::AlignHCenter );
+	layout->addWidget( m_decayKnob, 2, 1, Qt::AlignHCenter );
+	layout->addWidget( m_envKnob, 2, 2, Qt::AlignHCenter );
+	layout->addWidget( m_noiseKnob, 2, 3, Qt::AlignHCenter );
+	layout->setRowStretch( 3, 1 );
+}
 
 
 

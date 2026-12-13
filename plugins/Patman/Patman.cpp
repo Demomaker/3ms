@@ -26,7 +26,10 @@
 #include "Patman.h"
 
 #include <QDragEnterEvent>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QPainter>
+#include <QVBoxLayout>
 #include <QDomElement>
 
 #include "ConfigManager.h"
@@ -430,20 +433,18 @@ namespace gui
 
 
 PatmanView::PatmanView( Instrument * _instrument, QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent ),
+	InstrumentView( _instrument, _parent ),
 	m_pi(castModel<PatmanInstrument>())
 {
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(),
-				PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
 
+	m_fileLabel = new QLabel( this );
+	m_fileLabel->setFont(adjustedToPixelSize(font(), SMALL_FONT_SIZE));
+	m_fileLabel->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
 
 	m_openFileButton = new PixmapButton( this, nullptr );
 	m_openFileButton->setObjectName( "openFileButton" );
 	m_openFileButton->setCursor(Qt::PointingHandCursor);
-	m_openFileButton->move( 227, 86 );
 	m_openFileButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap(
 							"select_file_on" ) );
 	m_openFileButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap(
@@ -455,7 +456,6 @@ PatmanView::PatmanView( Instrument * _instrument, QWidget * _parent ) :
 	m_loopButton = new PixmapButton( this, tr( "Loop" ) );
 	m_loopButton->setObjectName("loopButton");
 	m_loopButton->setCheckable( true );
-	m_loopButton->move( 195, 138 );
 	m_loopButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap(
 								"loop_on" ) );
 	m_loopButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap(
@@ -465,13 +465,24 @@ PatmanView::PatmanView( Instrument * _instrument, QWidget * _parent ) :
 	m_tuneButton = new PixmapButton( this, tr( "Tune" ) );
 	m_tuneButton->setObjectName("tuneButton");
 	m_tuneButton->setCheckable( true );
-	m_tuneButton->move( 223, 138 );
 	m_tuneButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap(
 								"tune_on" ) );
 	m_tuneButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap(
 								"tune_off" ) );
 	m_tuneButton->setToolTip(tr("Tune mode"));
 
+	auto * btnRow = new QHBoxLayout;
+	btnRow->addWidget( m_openFileButton );
+	btnRow->addWidget( m_loopButton );
+	btnRow->addWidget( m_tuneButton );
+	btnRow->addStretch( 1 );
+
+	auto * layout = new QVBoxLayout( this );
+	layout->setContentsMargins( 12, 12, 12, 12 );
+	layout->setSpacing( 10 );
+	layout->addWidget( m_fileLabel );
+	layout->addLayout( btnRow );
+	layout->addStretch( 1 );
 
 	if (m_pi->m_patchFile.isEmpty())
 	{
@@ -481,10 +492,10 @@ PatmanView::PatmanView( Instrument * _instrument, QWidget * _parent ) :
 	{
 		updateFilename();
 	}
+	m_fileLabel->setText( m_displayFilename );
 
 	setAcceptDrops( true );
 }
-
 
 
 
@@ -550,7 +561,7 @@ void PatmanView::updateFilename()
 	// simple algorithm for creating a text from the filename that
 	// matches in the white rectangle
 	while( idx > 0 && fm.size( Qt::TextSingleLine,
-				m_displayFilename + "..." ).width() < 225 )
+				m_displayFilename + "..." ).width() < qMax( 225, m_fileLabel->width() - 4 ) )
 	{
 		m_displayFilename = m_pi->m_patchFile[--idx] +
 							m_displayFilename;
@@ -561,7 +572,7 @@ void PatmanView::updateFilename()
 		m_displayFilename = "..." + m_displayFilename;
 	}
 
-	update();
+	m_fileLabel->setText( m_displayFilename );
 }
 
 
@@ -606,19 +617,6 @@ void PatmanView::dropEvent( QDropEvent * _de )
 	}
 
 	_de->ignore();
-}
-
-
-
-
-void PatmanView::paintEvent( QPaintEvent * )
-{
-	QPainter p( this );
-
-	p.setFont(adjustedToPixelSize(font(), SMALL_FONT_SIZE));
-	p.drawText( 8, 116, 235, 16,
-			Qt::AlignLeft | Qt::TextSingleLine | Qt::AlignVCenter,
-			m_displayFilename );
 }
 
 

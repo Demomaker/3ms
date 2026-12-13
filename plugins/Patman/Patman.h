@@ -26,6 +26,8 @@
 #ifndef PATMAN_H
 #define PATMAN_H
 
+#include <QLabel>
+
 #include "Instrument.h"
 #include "InstrumentView.h"
 #include "Sample.h"
@@ -124,12 +126,16 @@ namespace gui
 {
 
 
-class PatmanView : public InstrumentViewFixedSize
+class PatmanView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	PatmanView( Instrument * _instrument, QWidget * _parent );
 	~PatmanView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(560, 200); }
+	QSize minimumSizeHint() const override { return QSize(360, 140); }
 
 
 public slots:
@@ -140,7 +146,6 @@ public slots:
 protected:
 	void dragEnterEvent( QDragEnterEvent * _dee ) override;
 	void dropEvent( QDropEvent * _de ) override;
-	void paintEvent( QPaintEvent * ) override;
 
 
 private:
@@ -148,6 +153,7 @@ private:
 
 	PatmanInstrument * m_pi;
 	QString m_displayFilename;
+	QLabel * m_fileLabel;
 
 	PixmapButton * m_openFileButton;
 	PixmapButton * m_loopButton;

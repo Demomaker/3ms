@@ -98,12 +98,16 @@ namespace gui
 {
 
 
-class KickerInstrumentView : public InstrumentViewFixedSize
+class KickerInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	KickerInstrumentView( Instrument * _instrument, QWidget * _parent );
 	~KickerInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(640, 360); }
+	QSize minimumSizeHint() const override { return QSize(460, 300); }
 
 private:
 	void modelChanged() override;
