@@ -27,6 +27,9 @@
 #include <array>
 #include <cassert>
 #include <QDomElement>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "AudioEngine.h"
 #include "Engine.h"
@@ -267,15 +270,15 @@ namespace gui
 
 
 VibedView::VibedView(Instrument* instrument, QWidget* parent) :
-	InstrumentViewFixedSize(instrument, parent),
-	m_volumeKnob(KnobType::Bright26, this),
-	m_stiffnessKnob(KnobType::Bright26, this),
-	m_pickKnob(KnobType::Bright26, this),
-	m_pickupKnob(KnobType::Bright26, this),
-	m_panKnob(KnobType::Bright26, this),
-	m_detuneKnob(KnobType::Bright26, this),
-	m_randomKnob(KnobType::Bright26, this),
-	m_lengthKnob(KnobType::Bright26, this),
+	InstrumentView(instrument, parent),
+	m_volumeKnob(KnobType::Bright26, tr("VOLUME"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_stiffnessKnob(KnobType::Bright26, tr("STIFF"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_pickKnob(KnobType::Bright26, tr("PICK"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_pickupKnob(KnobType::Bright26, tr("PICKUP"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_panKnob(KnobType::Bright26, tr("PAN"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_detuneKnob(KnobType::Bright26, tr("DETUNE"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_randomKnob(KnobType::Bright26, tr("FUZZ"), this, Knob::LabelRendering::LegacyFixedFontSize),
+	m_lengthKnob(KnobType::Bright26, tr("LENGTH"), this, Knob::LabelRendering::LegacyFixedFontSize),
 	m_graph(this),
 	m_impulse("", this),
 	m_power("", this, tr("Enable waveform")),
@@ -289,43 +292,30 @@ VibedView::VibedView(Instrument* instrument, QWidget* parent) :
 	m_usrWaveBtn(this, tr("User-defined wave"))
 {
 	setAutoFillBackground(true);
-	QPalette pal;
-	pal.setBrush(backgroundRole(), PLUGIN_NAME::getIconPixmap("artwork"));
-	setPalette(pal);
 
-	m_volumeKnob.move(103, 142);
 	m_volumeKnob.setHintText(tr("String volume:"), "%");
 
-	m_stiffnessKnob.move(129, 142);
 	m_stiffnessKnob.setHintText(tr("String stiffness:"), "");
 
-	m_pickKnob.move(153, 142);
 	m_pickKnob.setHintText(tr("Pick position:"), "");
 
-	m_pickupKnob.move(177, 142);
 	m_pickupKnob.setHintText(tr("Pickup position:"), "");
 
-	m_panKnob.move(105, 187);
 	m_panKnob.setHintText(tr("String panning:"), "");
 
-	m_detuneKnob.move(150, 187);
 	m_detuneKnob.setHintText(tr("String detune:"), "");
 
-	m_randomKnob.move(194, 187);
 	m_randomKnob.setHintText(tr("String fuzziness:"), "");
 
-	m_lengthKnob.move(23, 193);
 	m_lengthKnob.setHintText(tr("String length:"), "");
 
 	m_graph.setWindowTitle(tr("Impulse Editor"));
 	m_graph.setForeground(PLUGIN_NAME::getIconPixmap("wavegraph4"));
-	m_graph.move(76, 21);
-	m_graph.resize(132, 104);
+	m_graph.setMinimumSize(160, 110);
+	m_graph.setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-	m_impulse.move(23, 94);
 	m_impulse.setToolTip(tr("Impulse"));
 
-	m_power.move(212, 130);
 	m_power.setToolTip(tr("Enable/disable string"));
 
 	m_harmonic = std::make_unique<NineButtonSelector>(
@@ -385,55 +375,98 @@ VibedView::VibedView(Instrument* instrument, QWidget* parent) :
 
 	showString(0);
 
-	m_smoothBtn.move(79, 129);
 	m_smoothBtn.setActiveGraphic(PLUGIN_NAME::getIconPixmap("smooth_active"));
 	m_smoothBtn.setInactiveGraphic(PLUGIN_NAME::getIconPixmap("smooth_inactive"));
 	m_smoothBtn.setChecked(false);
 	m_smoothBtn.setToolTip(tr("Smooth waveform"));
 	connect(&m_smoothBtn, SIGNAL(clicked()), this, SLOT(smoothClicked()));
 
-	m_normalizeBtn.move(96, 129);
 	m_normalizeBtn.setActiveGraphic(PLUGIN_NAME::getIconPixmap("normalize_active"));
 	m_normalizeBtn.setInactiveGraphic(PLUGIN_NAME::getIconPixmap("normalize_inactive"));
 	m_normalizeBtn.setChecked(false);
 	m_normalizeBtn.setToolTip(tr("Normalize waveform"));
 	connect(&m_normalizeBtn, SIGNAL(clicked()), this, SLOT(normalizeClicked()));
 
-	m_sinWaveBtn.move(212, 24);
 	m_sinWaveBtn.setActiveGraphic(embed::getIconPixmap("sin_wave_active"));
 	m_sinWaveBtn.setInactiveGraphic(embed::getIconPixmap("sin_wave_inactive"));
 	m_sinWaveBtn.setToolTip(tr("Sine wave"));
 	connect(&m_sinWaveBtn, SIGNAL(clicked()), this, SLOT(sinWaveClicked()));
 
-	m_triangleWaveBtn.move(212, 41);
 	m_triangleWaveBtn.setActiveGraphic(embed::getIconPixmap("triangle_wave_active"));
 	m_triangleWaveBtn.setInactiveGraphic(embed::getIconPixmap("triangle_wave_inactive"));
 	m_triangleWaveBtn.setToolTip(tr("Triangle wave"));
 	connect(&m_triangleWaveBtn, SIGNAL(clicked()), this, SLOT(triangleWaveClicked()));
 
-	m_sawWaveBtn.move(212, 58);
 	m_sawWaveBtn.setActiveGraphic(embed::getIconPixmap("saw_wave_active"));
 	m_sawWaveBtn.setInactiveGraphic(embed::getIconPixmap("saw_wave_inactive"));
 	m_sawWaveBtn.setToolTip(tr("Saw wave"));
 	connect(&m_sawWaveBtn, SIGNAL(clicked()), this, SLOT(sawWaveClicked()));
 
-	m_sqrWaveBtn.move(212, 75);
 	m_sqrWaveBtn.setActiveGraphic(embed::getIconPixmap("square_wave_active"));
 	m_sqrWaveBtn.setInactiveGraphic(embed::getIconPixmap("square_wave_inactive"));
 	m_sqrWaveBtn.setToolTip(tr("Square wave"));
 	connect(&m_sqrWaveBtn, SIGNAL(clicked()), this, SLOT(sqrWaveClicked()));
 
-	m_whiteNoiseWaveBtn.move(212, 92);
 	m_whiteNoiseWaveBtn.setActiveGraphic(embed::getIconPixmap("white_noise_wave_active"));
 	m_whiteNoiseWaveBtn.setInactiveGraphic(embed::getIconPixmap("white_noise_wave_inactive"));
 	m_whiteNoiseWaveBtn.setToolTip(tr("White noise"));
 	connect(&m_whiteNoiseWaveBtn, SIGNAL(clicked()), this, SLOT(noiseWaveClicked()));
 
-	m_usrWaveBtn.move(212, 109);
 	m_usrWaveBtn.setActiveGraphic(embed::getIconPixmap("usr_wave_active"));
 	m_usrWaveBtn.setInactiveGraphic(embed::getIconPixmap("usr_wave_inactive"));
 	m_usrWaveBtn.setToolTip(tr("User-defined wave"));
 	connect(&m_usrWaveBtn, SIGNAL(clicked()),this, SLOT(usrWaveClicked()));
+	auto * mainLayout = new QHBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 12 );
+
+	auto * leftCol = new QVBoxLayout;
+	leftCol->addWidget( new QLabel( tr( "String" ), this ) );
+	leftCol->addWidget( m_stringSelector.get() );
+	leftCol->addSpacing( 8 );
+	leftCol->addWidget( new QLabel( tr( "Octave" ), this ) );
+	leftCol->addWidget( m_harmonic.get() );
+	leftCol->addStretch( 1 );
+	mainLayout->addLayout( leftCol );
+
+	auto * centerCol = new QVBoxLayout;
+	centerCol->setSpacing( 8 );
+	centerCol->addWidget( &m_graph );
+	auto * knobRow1 = new QHBoxLayout;
+	knobRow1->addWidget( &m_volumeKnob );
+	knobRow1->addWidget( &m_stiffnessKnob );
+	knobRow1->addWidget( &m_pickKnob );
+	knobRow1->addWidget( &m_pickupKnob );
+	knobRow1->addStretch( 1 );
+	centerCol->addLayout( knobRow1 );
+	auto * knobRow2 = new QHBoxLayout;
+	knobRow2->addWidget( &m_lengthKnob );
+	knobRow2->addWidget( &m_panKnob );
+	knobRow2->addWidget( &m_detuneKnob );
+	knobRow2->addWidget( &m_randomKnob );
+	knobRow2->addStretch( 1 );
+	centerCol->addLayout( knobRow2 );
+	auto * toggleRow = new QHBoxLayout;
+	toggleRow->addWidget( &m_impulse );
+	toggleRow->addWidget( &m_power );
+	toggleRow->addWidget( &m_smoothBtn );
+	toggleRow->addWidget( &m_normalizeBtn );
+	toggleRow->addStretch( 1 );
+	centerCol->addLayout( toggleRow );
+	centerCol->addStretch( 1 );
+	mainLayout->addLayout( centerCol, 1 );
+
+	auto * rightCol = new QVBoxLayout;
+	rightCol->addWidget( new QLabel( tr( "Waveform" ), this ) );
+	rightCol->addWidget( &m_sinWaveBtn );
+	rightCol->addWidget( &m_triangleWaveBtn );
+	rightCol->addWidget( &m_sawWaveBtn );
+	rightCol->addWidget( &m_sqrWaveBtn );
+	rightCol->addWidget( &m_whiteNoiseWaveBtn );
+	rightCol->addWidget( &m_usrWaveBtn );
+	rightCol->addStretch( 1 );
+	mainLayout->addLayout( rightCol );
+
 }
 
 void VibedView::modelChanged()

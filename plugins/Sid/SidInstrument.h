@@ -144,12 +144,16 @@ namespace gui
 {
 
 
-class SidInstrumentView : public InstrumentViewFixedSize
+class SidInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	SidInstrumentView( Instrument * _instrument, QWidget * _parent );
 	~SidInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 560); }
+	QSize minimumSizeHint() const override { return QSize(560, 420); }
 
 private:
 	void modelChanged() override;

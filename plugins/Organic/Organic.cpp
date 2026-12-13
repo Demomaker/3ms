@@ -25,6 +25,10 @@
 #include "Organic.h"
 
 #include <QDomElement>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "Engine.h"
 #include "AudioEngine.h"
@@ -372,10 +376,9 @@ namespace gui
 class OrganicKnob : public Knob
 {
 public:
-	OrganicKnob(QWidget* parent)
-		: Knob(KnobType::Styled, parent)
+	OrganicKnob(const QString& label, QWidget* parent)
+		: Knob(KnobType::Bright26, label, parent, Knob::LabelRendering::LegacyFixedFontSize)
 	{
-		setFixedSize(21, 21);
 	}
 };
 
@@ -383,53 +386,60 @@ public:
 class OrganicVolumeKnob : public VolumeKnob
 {
 public:
-	OrganicVolumeKnob(QWidget* parent)
-		: VolumeKnob(KnobType::Styled, parent)
+	OrganicVolumeKnob(const QString& label, QWidget* parent)
+		: VolumeKnob(KnobType::Bright26, label, parent, Knob::LabelRendering::LegacyFixedFontSize)
 	{
-		setFixedSize(21, 21);
 	}
 };
 
 
 OrganicInstrumentView::OrganicInstrumentView( Instrument * _instrument,
-							QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent ),
-	m_oscKnobs( nullptr )
+						QWidget * _parent ) :
+	InstrumentView( _instrument, _parent ),
+	m_oscKnobs( nullptr ),
+	m_oscLayout( nullptr )
 {
-	auto oi = castModel<OrganicInstrument>();
-
 	setAutoFillBackground( true );
-	QPalette pal;
-	static auto s_artwork = PLUGIN_NAME::getIconPixmap("artwork");
-	pal.setBrush(backgroundRole(), s_artwork);
-	setPalette( pal );
 
 	// setup knob for FX1
-	m_fx1Knob = new OrganicKnob( this );
-	m_fx1Knob->move( 15, 201 );
-	m_fx1Knob->setFixedSize( 37, 47 );
+	m_fx1Knob = new OrganicKnob( tr( "DIST" ), this );
 	m_fx1Knob->setHintText( tr( "Distortion:" ), QString() );
 	m_fx1Knob->setObjectName( "fx1Knob" );
 
 	// setup volume-knob
-	m_volKnob = new OrganicVolumeKnob(this);
-	m_volKnob->move( 60, 201 );
-	m_volKnob->setFixedSize( 37, 47 );
+	m_volKnob = new OrganicVolumeKnob( tr( "VOLUME" ), this );
 	m_volKnob->setHintText( tr( "Volume:" ), "%" );
 	m_volKnob->setObjectName( "volKnob" );
 
 	// randomise
 	m_randBtn = new PixmapButton( this, tr( "Randomise" ) );
-	m_randBtn->move( 148, 224 );
 	m_randBtn->setActiveGraphic( PLUGIN_NAME::getIconPixmap(
 							"randomise_pressed" ) );
 	m_randBtn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap(
 								"randomise" ) );
 
+	auto oi = castModel<OrganicInstrument>();
 	connect( m_randBtn, SIGNAL ( clicked() ),
 					oi, SLOT( randomiseSettings() ) );
 
+	m_oscLayout = new QGridLayout;
+	m_oscLayout->setHorizontalSpacing( 14 );
+	m_oscLayout->setVerticalSpacing( 8 );
 
+	auto * topRow = new QHBoxLayout;
+	topRow->setSpacing( 12 );
+	topRow->addWidget( m_fx1Knob );
+	topRow->addWidget( m_volKnob );
+	topRow->addSpacing( 16 );
+	topRow->addWidget( m_randBtn );
+	topRow->addStretch( 1 );
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+	mainLayout->addLayout( topRow );
+	mainLayout->addLayout( m_oscLayout );
+	mainLayout->addStretch( 1 );
 }
 
 
@@ -443,15 +453,20 @@ void OrganicInstrumentView::modelChanged()
 {
 	auto oi = castModel<OrganicInstrument>();
 
-	const float y=91.0f;
-	const float rowHeight = 26.0f;
-	const float x=53.0f;
-	const float colWidth = 24.0f;
-
 	m_numOscillators = oi->m_numOscillators;
 
 	m_fx1Knob->setModel( &oi->m_fx1Model );
 	m_volKnob->setModel( &oi->m_volModel );
+
+	// Clear previous oscillator knobs from the grid
+	while( auto * item = m_oscLayout->takeAt( 0 ) )
+	{
+		if( auto * w = item->widget() )
+		{
+			delete w;
+		}
+		delete item;
+	}
 
 	if( m_oscKnobs != nullptr )
 	{
@@ -463,40 +478,41 @@ void OrganicInstrumentView::modelChanged()
 	// Create knobs, now that we know how many to make
 	for( int i = 0; i < m_numOscillators; ++i )
 	{
+		auto * hdr = new QLabel( tr( "Osc %1" ).arg( i + 1 ), this );
+		m_oscLayout->addWidget( hdr, 0, i, Qt::AlignHCenter );
+
 		// setup harmonic knob
-		Knob * harmKnob = new OrganicKnob( this );
-		harmKnob->move( x + i * colWidth, y - rowHeight );
+		Knob * harmKnob = new OrganicKnob( tr( "HARM" ), this );
 		harmKnob->setObjectName( "harmKnob" );
 		connect( &oi->m_osc[i]->m_harmModel, SIGNAL( dataChanged() ),
 			this, SLOT( updateKnobHint() ) );
+		m_oscLayout->addWidget( harmKnob, 1, i, Qt::AlignHCenter );
 
 		// setup waveform-knob
-		Knob * oscKnob = new OrganicKnob( this );
-		oscKnob->move( x + i * colWidth, y );
+		Knob * oscKnob = new OrganicKnob( tr( "WAVE" ), this );
+		oscKnob->setHintText( tr( "Osc %1 waveform:" ).arg( i + 1 ), QString() );
 		connect( &oi->m_osc[i]->m_oscModel, SIGNAL( dataChanged() ),
 			this, SLOT( updateKnobHint() ) );
-
-		oscKnob->setHintText( tr( "Osc %1 waveform:" ).arg( i + 1 ), QString() );
+		m_oscLayout->addWidget( oscKnob, 2, i, Qt::AlignHCenter );
 
 		// setup volume-knob
-		auto volKnob = new VolumeKnob(KnobType::Styled, this);
-		volKnob->move( x + i * colWidth, y + rowHeight*1 );
-		volKnob->setFixedSize( 21, 21 );
+		auto volKnob = new VolumeKnob(KnobType::Bright26, tr( "VOL" ), this, Knob::LabelRendering::LegacyFixedFontSize);
 		volKnob->setHintText( tr( "Osc %1 volume:" ).arg(
 								i + 1 ), "%" );
+		m_oscLayout->addWidget( volKnob, 3, i, Qt::AlignHCenter );
 
 		// setup panning-knob
-		Knob * panKnob = new OrganicKnob( this );
-		panKnob->move( x + i  * colWidth, y + rowHeight*2 );
+		Knob * panKnob = new OrganicKnob( tr( "PAN" ), this );
 		panKnob->setHintText( tr("Osc %1 panning:").arg(
 								i + 1 ), "" );
+		m_oscLayout->addWidget( panKnob, 4, i, Qt::AlignHCenter );
 
 		// setup knob for fine-detuning
-		Knob * detuneKnob = new OrganicKnob( this );
-		detuneKnob->move( x + i * colWidth, y + rowHeight*3 );
+		Knob * detuneKnob = new OrganicKnob( tr( "DETUNE" ), this );
 		detuneKnob->setHintText( tr( "Osc %1 stereo detuning" ).arg( i + 1 )
 							, " " +
 							tr( "cents" ) );
+		m_oscLayout->addWidget( detuneKnob, 5, i, Qt::AlignHCenter );
 
 		m_oscKnobs[i] = OscillatorKnobs( harmKnob, volKnob, oscKnob, panKnob, detuneKnob );
 

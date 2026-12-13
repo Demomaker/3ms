@@ -32,6 +32,8 @@
 #include "AutomatableModel.h"
 
 
+class QGridLayout;
+
 namespace lmms
 {
 
@@ -179,12 +181,16 @@ namespace gui
 {
 
 
-class OrganicInstrumentView : public InstrumentViewFixedSize
+class OrganicInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	OrganicInstrumentView( Instrument * _instrument, QWidget * _parent );
 	~OrganicInstrumentView() override;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(680, 460); }
+	QSize minimumSizeHint() const override { return QSize(520, 340); }
 
 private:
 	void modelChanged() override;
@@ -214,6 +220,7 @@ private:
 	} ;
 
 	OscillatorKnobs * m_oscKnobs;
+	QGridLayout * m_oscLayout;
 
 	Knob * m_fx1Knob;
 	Knob * m_volKnob;

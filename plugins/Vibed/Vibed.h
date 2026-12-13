@@ -91,12 +91,16 @@ namespace gui
 {
 
 
-class VibedView : public InstrumentViewFixedSize
+class VibedView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	VibedView(Instrument* instrument, QWidget* parent);
 	~VibedView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 520); }
+	QSize minimumSizeHint() const override { return QSize(560, 380); }
 
 public slots:
 	void showString(int str);

@@ -33,6 +33,9 @@
 #include <cmath>
 #include <numbers>
 
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <QDebug>
 
 #include "AutomatableButton.h"
@@ -649,141 +652,86 @@ namespace gui
 
 
 Lb302SynthView::Lb302SynthView(Instrument* instrument, QWidget* parent)
-	: InstrumentViewFixedSize(instrument, parent)
+	: InstrumentView(instrument, parent)
 {
 	setAutoFillBackground(true);
-	static auto s_artwork = PLUGIN_NAME::getIconPixmap("artwork");
-	QPalette pal;
-	pal.setBrush(backgroundRole(), s_artwork);
-	setPalette(pal);
 
-	// GUI
-	m_vcfCutKnob = new Knob(KnobType::Bright26, this);
-	m_vcfCutKnob->move(75, 130);
-	m_vcfCutKnob->setHintText(tr("Cutoff Freq:"), "");
+	auto makeKnob = [this]( const char * label, const char * hint ) {
+		auto * knob = new Knob(KnobType::Bright26, tr(label), this, Knob::LabelRendering::LegacyFixedFontSize);
+		knob->setHintText(tr(hint), "");
+		return knob;
+	};
+	auto makeWaveButton = [this]( const char * name, const char * active, const char * inactive, const char * tip ) {
+		auto * btn = new PixmapButton(this, tr(name));
+		btn->setActiveGraphic(embed::getIconPixmap(active));
+		btn->setInactiveGraphic(embed::getIconPixmap(inactive));
+		btn->setToolTip(tr(tip));
+		return btn;
+	};
 
-	m_vcfResKnob = new Knob(KnobType::Bright26, this);
-	m_vcfResKnob->move(120, 130);
-	m_vcfResKnob->setHintText(tr("Resonance:"), "");
+	m_vcfCutKnob = makeKnob("CUTOFF", "Cutoff Freq:");
+	m_vcfResKnob = makeKnob("RESO", "Resonance:");
+	m_vcfModKnob = makeKnob("ENV MOD", "Env Mod:");
+	m_vcfDecKnob = makeKnob("DECAY", "Decay:");
+	m_slideDecKnob = makeKnob("SLIDE DEC", "Slide Decay:");
+	m_distKnob = makeKnob("DIST", "DIST:");
 
-	m_vcfModKnob = new Knob(KnobType::Bright26, this);
-	m_vcfModKnob->move(165, 130);
-	m_vcfModKnob->setHintText(tr("Env Mod:"), "");
-
-	m_vcfDecKnob = new Knob(KnobType::Bright26, this);
-	m_vcfDecKnob->move(210, 130);
-	m_vcfDecKnob->setHintText(tr("Decay:"), "");
-
-	m_slideToggle = new LedCheckBox("", this);
-	m_slideToggle->move(10, 180);
-
-	// accent removed pending real implementation - no need for non-functional buttons
-	/* m_accentToggle = new LedCheckBox("", this);
-	   m_accentToggle->move(10, 200); */
-
-	m_deadToggle = new LedCheckBox("", this);
-	m_deadToggle->move(10, 200);
-
-	m_db24Toggle = new LedCheckBox("", this);
-	m_db24Toggle->move(10, 150);
+	m_slideToggle = new LedCheckBox(tr("Slide"), this);
+	m_deadToggle = new LedCheckBox(tr("Dead"), this);
+	m_db24Toggle = new LedCheckBox(tr("24dB"), this);
 	m_db24Toggle->setToolTip(tr("303-es-que, 24dB/octave, 3 pole filter"));
 
-	m_slideDecKnob = new Knob(KnobType::Bright26, this);
-	m_slideDecKnob->move(210, 75);
-	m_slideDecKnob->setHintText(tr("Slide Decay:"), "");
-
-	m_distKnob = new Knob(KnobType::Bright26, this);
-	m_distKnob->move(210, 190);
-	m_distKnob->setHintText(tr("DIST:"), "");
-
-	// Shapes
-	const int waveBtnX = 10;
-	const int waveBtnY = 96;
 	m_waveBtnGrp = new AutomatableButtonGroup(this);
+	auto * sawWaveBtn = makeWaveButton("Saw wave", "saw_wave_active", "saw_wave_inactive", "Click here for a sawtooth wave.");
+	auto * triangleWaveBtn = makeWaveButton("Triangle wave", "triangle_wave_active", "triangle_wave_inactive", "Click here for a triangle wave.");
+	auto * sqrWaveBtn = makeWaveButton("Square wave", "square_wave_active", "square_wave_inactive", "Click here for a square wave.");
+	auto * roundSqrWaveBtn = makeWaveButton("Rounded square wave", "round_square_wave_active", "round_square_wave_inactive", "Click here for a square wave with a rounded end.");
+	auto * moogWaveBtn = makeWaveButton("Moog wave", "moog_saw_wave_active", "moog_saw_wave_inactive", "Click here for a moog-like wave.");
+	auto * sinWaveBtn = makeWaveButton("Sine wave", "sin_wave_active", "sin_wave_inactive", "Click for a sine wave.");
+	auto * exponentialWaveBtn = makeWaveButton("White noise wave", "exp_wave_active", "exp_wave_inactive", "Click here for an exponential wave.");
+	auto * whiteNoiseWaveBtn = makeWaveButton("White noise wave", "white_noise_wave_active", "white_noise_wave_inactive", "Click here for white noise.");
+	auto * blSawWaveBtn = makeWaveButton("Bandlimited saw wave", "saw_wave_active", "saw_wave_inactive", "Click here for bandlimited sawtooth wave.");
+	auto * blSquareWaveBtn = makeWaveButton("Bandlimited square wave", "square_wave_active", "square_wave_inactive", "Click here for bandlimited square wave.");
+	auto * blTriangleWaveBtn = makeWaveButton("Bandlimited triangle wave", "triangle_wave_active", "triangle_wave_inactive", "Click here for bandlimited triangle wave.");
+	auto * blMoogWaveBtn = makeWaveButton("Bandlimited moog saw wave", "moog_saw_wave_active", "moog_saw_wave_inactive", "Click here for bandlimited moog-like wave.");
 
-	auto sawWaveBtn = new PixmapButton(this, tr("Saw wave"));
-	sawWaveBtn->move(waveBtnX, waveBtnY);
-	sawWaveBtn->setActiveGraphic(embed::getIconPixmap("saw_wave_active"));
-	sawWaveBtn->setInactiveGraphic(embed::getIconPixmap("saw_wave_inactive"));
-	sawWaveBtn->setToolTip(tr("Click here for a sawtooth wave."));
-	m_waveBtnGrp->addButton(sawWaveBtn);
+	for( auto * btn : { sawWaveBtn, triangleWaveBtn, sqrWaveBtn, roundSqrWaveBtn, moogWaveBtn, sinWaveBtn, exponentialWaveBtn, whiteNoiseWaveBtn, blSawWaveBtn, blSquareWaveBtn, blTriangleWaveBtn, blMoogWaveBtn } )
+	{
+		m_waveBtnGrp->addButton( btn );
+	}
 
-	auto triangleWaveBtn = new PixmapButton(this, tr("Triangle wave"));
-	triangleWaveBtn->move(waveBtnX + (16 * 1), waveBtnY);
-	triangleWaveBtn->setActiveGraphic(embed::getIconPixmap("triangle_wave_active"));
-	triangleWaveBtn->setInactiveGraphic(embed::getIconPixmap("triangle_wave_inactive"));
-	triangleWaveBtn->setToolTip(tr("Click here for a triangle wave."));
-	m_waveBtnGrp->addButton(triangleWaveBtn);
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
 
-	auto sqrWaveBtn = new PixmapButton(this, tr("Square wave"));
-	sqrWaveBtn->move(waveBtnX + (16 * 2), waveBtnY);
-	sqrWaveBtn->setActiveGraphic(embed::getIconPixmap("square_wave_active"));
-	sqrWaveBtn->setInactiveGraphic(embed::getIconPixmap("square_wave_inactive"));
-	sqrWaveBtn->setToolTip(tr("Click here for a square wave."));
-	m_waveBtnGrp->addButton(sqrWaveBtn);
+	auto * waveRow = new QHBoxLayout;
+	waveRow->setSpacing( 4 );
+	waveRow->addWidget( new QLabel( tr( "Waveform:" ), this ) );
+	for( auto * btn : { sawWaveBtn, triangleWaveBtn, sqrWaveBtn, roundSqrWaveBtn, moogWaveBtn, sinWaveBtn, exponentialWaveBtn, whiteNoiseWaveBtn, blSawWaveBtn, blSquareWaveBtn, blTriangleWaveBtn, blMoogWaveBtn } )
+	{
+		waveRow->addWidget( btn );
+	}
+	waveRow->addStretch( 1 );
+	mainLayout->addLayout( waveRow );
 
-	auto roundSqrWaveBtn = new PixmapButton(this, tr("Rounded square wave"));
-	roundSqrWaveBtn->move(waveBtnX + (16 * 3), waveBtnY);
-	roundSqrWaveBtn->setActiveGraphic( embed::getIconPixmap("round_square_wave_active"));
-	roundSqrWaveBtn->setInactiveGraphic( embed::getIconPixmap("round_square_wave_inactive"));
-	roundSqrWaveBtn->setToolTip(tr("Click here for a square wave with a rounded end."));
-	m_waveBtnGrp->addButton(roundSqrWaveBtn);
+	auto * knobRow = new QHBoxLayout;
+	knobRow->setSpacing( 12 );
+	for( auto * knob : { m_vcfCutKnob, m_vcfResKnob, m_vcfModKnob, m_vcfDecKnob, m_slideDecKnob, m_distKnob } )
+	{
+		knobRow->addWidget( knob );
+	}
+	knobRow->addStretch( 1 );
+	mainLayout->addLayout( knobRow );
 
-	auto moogWaveBtn = new PixmapButton(this, tr("Moog wave"));
-	moogWaveBtn->move(waveBtnX + (16 * 4), waveBtnY);
-	moogWaveBtn->setActiveGraphic(embed::getIconPixmap("moog_saw_wave_active"));
-	moogWaveBtn->setInactiveGraphic(embed::getIconPixmap("moog_saw_wave_inactive"));
-	moogWaveBtn->setToolTip(tr("Click here for a moog-like wave."));
-	m_waveBtnGrp->addButton(moogWaveBtn);
+	auto * toggleRow = new QHBoxLayout;
+	toggleRow->setSpacing( 16 );
+	toggleRow->addWidget( m_slideToggle );
+	toggleRow->addWidget( m_deadToggle );
+	toggleRow->addWidget( m_db24Toggle );
+	toggleRow->addStretch( 1 );
+	mainLayout->addLayout( toggleRow );
 
-	auto sinWaveBtn = new PixmapButton(this, tr("Sine wave"));
-	sinWaveBtn->move(waveBtnX + (16 * 5), waveBtnY);
-	sinWaveBtn->setActiveGraphic(embed::getIconPixmap("sin_wave_active"));
-	sinWaveBtn->setInactiveGraphic(embed::getIconPixmap("sin_wave_inactive"));
-	sinWaveBtn->setToolTip(tr("Click for a sine wave."));
-	m_waveBtnGrp->addButton(sinWaveBtn);
-
-	auto exponentialWaveBtn = new PixmapButton(this, tr("White noise wave"));
-	exponentialWaveBtn->move(waveBtnX + (16 * 6), waveBtnY);
-	exponentialWaveBtn->setActiveGraphic(embed::getIconPixmap("exp_wave_active"));
-	exponentialWaveBtn->setInactiveGraphic(embed::getIconPixmap("exp_wave_inactive"));
-	exponentialWaveBtn->setToolTip(tr("Click here for an exponential wave."));
-	m_waveBtnGrp->addButton(exponentialWaveBtn);
-
-	auto whiteNoiseWaveBtn = new PixmapButton(this, tr("White noise wave"));
-	whiteNoiseWaveBtn->move(waveBtnX + (16 * 7), waveBtnY);
-	whiteNoiseWaveBtn->setActiveGraphic(embed::getIconPixmap("white_noise_wave_active"));
-	whiteNoiseWaveBtn->setInactiveGraphic(embed::getIconPixmap("white_noise_wave_inactive"));
-	whiteNoiseWaveBtn->setToolTip(tr("Click here for white noise."));
-	m_waveBtnGrp->addButton(whiteNoiseWaveBtn);
-
-	auto blSawWaveBtn = new PixmapButton(this, tr("Bandlimited saw wave"));
-	blSawWaveBtn->move(waveBtnX + (16 * 9) - 8, waveBtnY);
-	blSawWaveBtn->setActiveGraphic(embed::getIconPixmap("saw_wave_active"));
-	blSawWaveBtn->setInactiveGraphic(embed::getIconPixmap("saw_wave_inactive"));
-	blSawWaveBtn->setToolTip(tr("Click here for bandlimited sawtooth wave."));
-	m_waveBtnGrp->addButton(blSawWaveBtn);
-
-	auto blSquareWaveBtn = new PixmapButton(this, tr("Bandlimited square wave"));
-	blSquareWaveBtn->move(waveBtnX + (16 * 10) - 8, waveBtnY);
-	blSquareWaveBtn->setActiveGraphic(embed::getIconPixmap("square_wave_active"));
-	blSquareWaveBtn->setInactiveGraphic(embed::getIconPixmap("square_wave_inactive"));
-	blSquareWaveBtn->setToolTip(tr("Click here for bandlimited square wave."));
-	m_waveBtnGrp->addButton(blSquareWaveBtn);
-
-	auto blTriangleWaveBtn = new PixmapButton(this, tr("Bandlimited triangle wave"));
-	blTriangleWaveBtn->move(waveBtnX + (16 * 11) - 8, waveBtnY);
-	blTriangleWaveBtn->setActiveGraphic(embed::getIconPixmap("triangle_wave_active"));
-	blTriangleWaveBtn->setInactiveGraphic(embed::getIconPixmap("triangle_wave_inactive"));
-	blTriangleWaveBtn->setToolTip(tr("Click here for bandlimited triangle wave."));
-	m_waveBtnGrp->addButton(blTriangleWaveBtn);
-
-	auto blMoogWaveBtn = new PixmapButton(this, tr("Bandlimited moog saw wave"));
-	blMoogWaveBtn->move(waveBtnX + (16 * 12) - 8, waveBtnY);
-	blMoogWaveBtn->setActiveGraphic(embed::getIconPixmap("moog_saw_wave_active"));
-	blMoogWaveBtn->setInactiveGraphic(embed::getIconPixmap("moog_saw_wave_inactive"));
-	blMoogWaveBtn->setToolTip(tr("Click here for bandlimited moog-like wave."));
-	m_waveBtnGrp->addButton(blMoogWaveBtn);
+	mainLayout->addStretch( 1 );
 }
 
 

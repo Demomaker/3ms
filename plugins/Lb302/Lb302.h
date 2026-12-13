@@ -329,13 +329,17 @@ namespace gui
 {
 
 
-class Lb302SynthView : public InstrumentViewFixedSize
+class Lb302SynthView : public InstrumentView
 {
 	Q_OBJECT
 
 public:
 	Lb302SynthView(Instrument* instrument, QWidget* parent);
 	~Lb302SynthView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(700, 340); }
+	QSize minimumSizeHint() const override { return QSize(520, 260); }
 
 private:
 	void modelChanged() override;

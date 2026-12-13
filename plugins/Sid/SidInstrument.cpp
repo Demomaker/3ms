@@ -28,6 +28,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 
 #include "SidInstrument.h"
 #include "AudioEngine.h"
@@ -447,16 +450,9 @@ namespace gui
 class sidKnob : public Knob
 {
 public:
-	sidKnob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	sidKnob( const QString & label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, label, _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 16, 16 );
-		setCenterPointX( 7.5 );
-		setCenterPointY( 7.5 );
-		setInnerRadius( 2 );
-		setOuterRadius( 8 );
-		setTotalAngle( 270.0 );
-		setLineWidth( 2 );
 	}
 };
 
@@ -464,179 +460,124 @@ public:
 
 
 SidInstrumentView::SidInstrumentView( Instrument * _instrument,
-							QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+						QWidget * _parent ) :
+	InstrumentView( _instrument, _parent )
 {
-
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
 
-	m_volKnob = new sidKnob( this );
-	m_volKnob->setHintText( tr( "Volume:" ), "" );
-	m_volKnob->move( 7, 64 );
+	auto makeKnob = [this]( const char * label, const char * hint, const char * unit = "" ) {
+		auto * knob = new sidKnob( tr( label ), this );
+		knob->setHintText( tr( hint ), tr( unit ) );
+		return knob;
+	};
+	auto makeButton = [this]( const char * active, const char * inactive, const char * tip, bool checkable = false ) {
+		auto * btn = new PixmapButton( this, nullptr );
+		if( checkable )
+		{
+			btn->setCheckable( true );
+		}
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( active ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( inactive ) );
+		btn->setToolTip( tr( tip ) );
+		return btn;
+	};
 
-	m_resKnob = new sidKnob( this );
-	m_resKnob->setHintText( tr( "Resonance:" ), "" );
-	m_resKnob->move( 7 + 28, 64 );
+	m_volKnob = makeKnob( "VOL", "Volume:" );
+	m_resKnob = makeKnob( "RESO", "Resonance:" );
+	m_cutKnob = makeKnob( "CUTOFF", "Cutoff frequency:", " Hz" );
 
-	m_cutKnob = new sidKnob( this );
-	m_cutKnob->setHintText( tr( "Cutoff frequency:" ), " Hz" );
-	m_cutKnob->move( 7 + 2*28, 64 );
-
-	auto hp_btn = new PixmapButton(this, nullptr);
-	hp_btn->move( 140, 77 );
-	hp_btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "hpred" ) );
-	hp_btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "hp" ) );
-	hp_btn->setToolTip(tr("High-pass filter "));
-
-	auto bp_btn = new PixmapButton(this, nullptr);
-	bp_btn->move( 164, 77 );
-	bp_btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "bpred" ) );
-	bp_btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "bp" ) );
-	bp_btn->setToolTip(tr("Band-pass filter "));
-
-	auto lp_btn = new PixmapButton(this, nullptr);
-	lp_btn->move( 185, 77 );
-	lp_btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "lpred" ) );
-	lp_btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "lp" ) );
-	lp_btn->setToolTip(tr("Low-pass filter "));
+	auto * hp_btn = makeButton( "hpred", "hp", "High-pass filter " );
+	auto * bp_btn = makeButton( "bpred", "bp", "Band-pass filter " );
+	auto * lp_btn = makeButton( "lpred", "lp", "Low-pass filter " );
 
 	m_passBtnGrp = new AutomatableButtonGroup( this );
 	m_passBtnGrp->addButton( hp_btn );
 	m_passBtnGrp->addButton( bp_btn );
 	m_passBtnGrp->addButton( lp_btn );
 
-	m_offButton = new PixmapButton( this, nullptr );
-	m_offButton->setCheckable( true );
-	m_offButton->move( 207, 77 );
-	m_offButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "3offred" ) );
-	m_offButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "3off" ) );
-	m_offButton->setToolTip(tr("Voice 3 off "));
+	m_offButton = makeButton( "3offred", "3off", "Voice 3 off ", true );
 
-	auto mos6581_btn = new PixmapButton(this, nullptr);
-	mos6581_btn->move( 170, 59 );
-	mos6581_btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "6581red" ) );
-	mos6581_btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "6581" ) );
-	mos6581_btn->setToolTip(tr("MOS6581 SID "));
-
-	auto mos8580_btn = new PixmapButton(this, nullptr);
-	mos8580_btn->move( 207, 59 );
-	mos8580_btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "8580red" ) );
-	mos8580_btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "8580" ) );
-	mos8580_btn->setToolTip(tr("MOS8580 SID "));
+	auto * mos6581_btn = makeButton( "6581red", "6581", "MOS6581 SID " );
+	auto * mos8580_btn = makeButton( "8580red", "8580", "MOS8580 SID " );
 
 	m_sidTypeBtnGrp = new AutomatableButtonGroup( this );
 	m_sidTypeBtnGrp->addButton( mos6581_btn );
 	m_sidTypeBtnGrp->addButton( mos8580_btn );
 
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+
+	auto * topRow = new QHBoxLayout;
+	topRow->setSpacing( 12 );
+	topRow->addWidget( m_volKnob );
+	topRow->addWidget( m_resKnob );
+	topRow->addWidget( m_cutKnob );
+	topRow->addSpacing( 16 );
+	topRow->addWidget( hp_btn );
+	topRow->addWidget( bp_btn );
+	topRow->addWidget( lp_btn );
+	topRow->addWidget( m_offButton );
+	topRow->addSpacing( 16 );
+	topRow->addWidget( mos6581_btn );
+	topRow->addWidget( mos8580_btn );
+	topRow->addStretch( 1 );
+	mainLayout->addLayout( topRow );
+
 	for( int i = 0; i < 3; i++ )
 	{
-		Knob *ak = new sidKnob( this );
-		ak->setHintText( tr("Attack:"), "" );
-		ak->move( 7, 114 + i*50 );
+		auto * grp = new QGroupBox( tr( "Voice %1" ).arg( i + 1 ), this );
+		auto * grpLayout = new QVBoxLayout( grp );
+		mainLayout->addWidget( grp );
 
-		Knob *dk = new sidKnob( this );
-		dk->setHintText( tr("Decay:") , "" );
-		dk->move( 7 + 28, 114 + i*50 );
+		Knob * ak = makeKnob( "ATK", "Attack:" );
+		Knob * dk = makeKnob( "DEC", "Decay:" );
+		Knob * sk = makeKnob( "SUS", "Sustain:" );
+		Knob * rk = makeKnob( "REL", "Release:" );
+		Knob * pwk = makeKnob( "PW", "Pulse Width:" );
+		Knob * crsk = makeKnob( "CRS", "Coarse:", " semitones" );
 
-		Knob *sk = new sidKnob( this );
-		sk->setHintText( tr("Sustain:"), "" );
-		sk->move( 7 + 2*28, 114 + i*50 );
+		auto * pulse_btn = makeButton( "pulsered", "pulse", "Pulse wave" );
+		auto * triangle_btn = makeButton( "trianglered", "triangle", "Triangle wave" );
+		auto * saw_btn = makeButton( "sawred", "saw", "Saw wave" );
+		auto * noise_btn = makeButton( "noisered", "noise", "Noise" );
 
-		Knob *rk = new sidKnob( this );
-		rk->setHintText( tr("Release:"), "" );
-		rk->move( 7 + 3*28, 114 + i*50 );
-
-		Knob *pwk = new sidKnob( this );
-		pwk->setHintText( tr("Pulse Width:"), "" );
-		pwk->move( 7 + 4*28, 114 + i*50 );
-
-		Knob *crsk = new sidKnob( this );
-		crsk->setHintText( tr("Coarse:"), " semitones" );
-		crsk->move( 147, 114 + i*50 );
-
-		auto pulse_btn = new PixmapButton(this, nullptr);
-		pulse_btn->move( 187, 101 + i*50 );
-		pulse_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "pulsered" ) );
-		pulse_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "pulse" ) );
-		pulse_btn->setToolTip(tr("Pulse wave"));
-
-		auto triangle_btn = new PixmapButton(this, nullptr);
-		triangle_btn->move( 168, 101 + i*50 );
-		triangle_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "trianglered" ) );
-		triangle_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "triangle" ) );
-		triangle_btn->setToolTip(tr("Triangle wave"));
-
-		auto saw_btn = new PixmapButton(this, nullptr);
-		saw_btn->move( 207, 101 + i*50 );
-		saw_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "sawred" ) );
-		saw_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "saw" ) );
-		saw_btn->setToolTip(tr("Saw wave"));
-
-		auto noise_btn = new PixmapButton(this, nullptr);
-		noise_btn->move( 226, 101 + i*50 );
-		noise_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "noisered" ) );
-		noise_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "noise" ) );
-		noise_btn->setToolTip(tr("Noise"));
-
-		auto wfbg = new AutomatableButtonGroup(this);
-
+		auto * wfbg = new AutomatableButtonGroup(this);
 		wfbg->addButton( pulse_btn );
 		wfbg->addButton( triangle_btn );
 		wfbg->addButton( saw_btn );
 		wfbg->addButton( noise_btn );
 
-		auto sync_btn = new PixmapButton(this, nullptr);
-		sync_btn->setCheckable( true );
-		sync_btn->move( 207, 134 + i*50 );
-		sync_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "syncred" ) );
-		sync_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "sync" ) );
-		sync_btn->setToolTip(tr("Sync"));
+		auto * sync_btn = makeButton( "syncred", "sync", "Sync", true );
+		auto * ringMod_btn = makeButton( "ringred", "ring", "Ring modulation", true );
+		auto * filter_btn = makeButton( "filterred", "filter", "Filtered", true );
+		auto * test_btn = makeButton( "testred", "test", "Test", true );
 
-		auto ringMod_btn = new PixmapButton(this, nullptr);
-		ringMod_btn->setCheckable( true );
-		ringMod_btn->move( 170, 116 + i*50 );
-		ringMod_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "ringred" ) );
-		ringMod_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "ring" ) );
-		ringMod_btn->setToolTip(tr("Ring modulation"));
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		for( auto * knob : { ak, dk, sk, rk, pwk, crsk } )
+		{
+			knobRow->addWidget( knob );
+		}
+		knobRow->addStretch( 1 );
 
-		auto filter_btn = new PixmapButton(this, nullptr);
-		filter_btn->setCheckable( true );
-		filter_btn->move( 207, 116 + i*50 );
-		filter_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "filterred" ) );
-		filter_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "filter" ) );
-		filter_btn->setToolTip(tr("Filtered"));
+		auto * btnRow = new QHBoxLayout;
+		btnRow->setSpacing( 6 );
+		for( auto * btn : { pulse_btn, triangle_btn, saw_btn, noise_btn, sync_btn, ringMod_btn, filter_btn, test_btn } )
+		{
+			btnRow->addWidget( btn );
+		}
+		btnRow->addStretch( 1 );
 
-		auto test_btn = new PixmapButton(this, nullptr);
-		test_btn->setCheckable( true );
-		test_btn->move( 170, 134 + i*50 );
-		test_btn->setActiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "testred" ) );
-		test_btn->setInactiveGraphic(
-			PLUGIN_NAME::getIconPixmap( "test" ) );
-		test_btn->setToolTip(tr("Test"));
+		grpLayout->addLayout( knobRow );
+		grpLayout->addLayout( btnRow );
 
 		m_voiceKnobs[i] = voiceKnobs( ak, dk, sk, rk, pwk, crsk, wfbg,
 								sync_btn, ringMod_btn, filter_btn, test_btn );
 	}
-}
 
+	mainLayout->addStretch( 1 );
+}
 
 void SidInstrumentView::updateKnobHint()
 {
