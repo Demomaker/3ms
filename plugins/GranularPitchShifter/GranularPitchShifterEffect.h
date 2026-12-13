@@ -52,6 +52,8 @@ public:
 
 	ProcessStatus processImpl(SampleFrame* buf, const f_cnt_t frames) override;
 
+	f_cnt_t latency() const override;
+
 	EffectControls* controls() override
 	{
 		return &m_granularpitchshifterControls;

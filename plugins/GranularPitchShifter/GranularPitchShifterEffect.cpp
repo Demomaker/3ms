@@ -61,6 +61,32 @@ GranularPitchShifterEffect::GranularPitchShifterEffect(Model* parent, const Desc
 }
 
 
+f_cnt_t GranularPitchShifterEffect::latency() const
+{
+	// Nominal grain latency (jitter = 1): grains read from
+	// max(sizeSamples * (maxSpeed - 1), 0) + SafetyLatency samples
+	// behind the write point, floored by the minimum-latency
+	// control. Mirrors the per-grain computation in processImpl.
+	const float size = m_granularpitchshifterControls.m_sizeModel.value();
+	if( size <= 0.f || m_sampleRate <= 0.f )
+	{
+		return 0;
+	}
+	const int sizeSamples = static_cast<int>( m_sampleRate / size );
+	const double pitch = m_granularpitchshifterControls.m_pitchModel.value() * ( 1. / 12. );
+	const double spread = m_granularpitchshifterControls.m_pitchSpreadModel.value() * ( 1. / 24. );
+	const double maxSpeed = std::exp2( pitch + std::abs( spread ) );
+	const int minLatency = static_cast<int>(
+		m_granularpitchshifterControls.m_minLatencyModel.value() * m_sampleRate );
+	const int lat = std::max(
+		static_cast<int>( sizeSamples * std::max( maxSpeed - 1., 0. ) + SafetyLatency ),
+		minLatency );
+	return std::max<f_cnt_t>( lat, 0 );
+}
+
+
+
+
 Effect::ProcessStatus GranularPitchShifterEffect::processImpl(SampleFrame* buf, const f_cnt_t frames)
 {
 	const float d = dryLevel();

@@ -185,6 +185,16 @@ void CompressorEffect::calcLookaheadLength()
 	m_lookaheadLength = std::ceil((m_compressorControls.m_lookaheadLengthModel.value() / 1000.f) * m_sampleRate);
 }
 
+
+
+
+f_cnt_t CompressorEffect::latency() const
+{
+	// Signal is delayed by the lookahead buffer when lookahead is on
+	return m_compressorControls.m_lookaheadModel.value() ?
+		std::max<f_cnt_t>( m_lookaheadLength, 0 ) : 0;
+}
+
 void CompressorEffect::calcThreshold()
 {
 	m_thresholdVal = m_compressorControls.m_thresholdModel.value();
