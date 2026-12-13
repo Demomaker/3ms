@@ -118,12 +118,16 @@ namespace gui
 {
 
 
-class FreeBoyInstrumentView : public InstrumentViewFixedSize
+class FreeBoyInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	FreeBoyInstrumentView( Instrument * _instrument, QWidget * _parent );
 	~FreeBoyInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(720, 560); }
+	QSize minimumSizeHint() const override { return QSize(560, 420); }
 
 private:
 	void modelChanged() override;

@@ -27,6 +27,11 @@
 
 #include <cmath>
 #include <QDomElement>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "GbApuWrapper.h"
 #include "base64.h"
@@ -433,243 +438,184 @@ namespace gui
 class FreeBoyKnob : public Knob
 {
 public:
-	FreeBoyKnob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	FreeBoyKnob( const char * label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, tr( label ), _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 30, 30 );
-		setCenterPointX( 15.0 );
-		setCenterPointY( 15.0 );
-		setInnerRadius( 8 );
-		setOuterRadius( 13 );
-		setTotalAngle( 270.0 );
-		setLineWidth( 1 );
-		setOuterColor( QColor( 0xF1, 0xFF, 0x93 ) );
 	}
 };
 
 
 
+
 FreeBoyInstrumentView::FreeBoyInstrumentView( Instrument * _instrument,
 							QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+	InstrumentView( _instrument, _parent )
 {
-
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
 
-	m_ch1SweepTimeKnob = new FreeBoyKnob( this );
-	m_ch1SweepTimeKnob->setHintText( tr( "Sweep time:" ), "" );
-	m_ch1SweepTimeKnob->move( 5 + 4*32, 106 );
-	m_ch1SweepTimeKnob->setToolTip(tr("Sweep time"));
+	auto makeKnob = [this]( const char * label, const char * hint ) {
+		auto * knob = new FreeBoyKnob( label, this );
+		knob->setHintText( tr( hint ), "" );
+		knob->setToolTip( tr( hint ) );
+		return knob;
+	};
+	auto makeDirButton = [this]( const char * active, const char * inactive, const char * tip ) {
+		auto * btn = new PixmapButton( this, nullptr );
+		btn->setCheckable( true );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( active ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( inactive ) );
+		btn->setToolTip( tr( tip ) );
+		return btn;
+	};
+	auto makeRouteButton = [this, &makeDirButton]( const char * tip ) {
+		auto * btn = makeDirButton( "btn_on", "btn_off", tip );
+		return btn;
+	};
 
-	m_ch1SweepRtShiftKnob = new FreeBoyKnob( this );
-	m_ch1SweepRtShiftKnob->setHintText( tr( "Sweep rate shift amount:" )
-										, "" );
-	m_ch1SweepRtShiftKnob->move( 5 + 3*32, 106 );
-	m_ch1SweepRtShiftKnob->setToolTip(tr("Sweep rate shift amount"));
+	// Master section (output stages + tone)
+	m_so1VolumeKnob = makeKnob( "SO1", "SO1 volume (Right):" );
+	m_so2VolumeKnob = makeKnob( "SO2", "SO2 volume (Left):" );
+	m_trebleKnob = makeKnob( "TREBLE", "Treble:" );
+	m_bassKnob = makeKnob( "BASS", "Bass:" );
 
-	m_ch1WavePatternDutyKnob = new FreeBoyKnob( this );
-	m_ch1WavePatternDutyKnob->setHintText( tr( "Wave pattern duty cycle:" )
-									, "" );
-	m_ch1WavePatternDutyKnob->move( 5 + 2*32, 106 );
-	m_ch1WavePatternDutyKnob->setToolTip(tr("Wave pattern duty cycle"));
+	// Channel 1 (Pulse 1)
+	m_ch1VolumeKnob = makeKnob( "VOL", "Square channel 1 volume:" );
+	m_ch1SweepStepLengthKnob = makeKnob( "STEP", "Length of each step in sweep:" );
+	m_ch1WavePatternDutyKnob = makeKnob( "DUTY", "Wave pattern duty cycle:" );
+	m_ch1SweepRtShiftKnob = makeKnob( "SHIFT", "Sweep rate shift amount:" );
+	m_ch1SweepTimeKnob = makeKnob( "TIME", "Sweep time:" );
+	m_ch1SweepDirButton = makeDirButton( "btn_down", "btn_up", "Sweep direction" );
+	m_ch1VolSweepDirButton = makeDirButton( "btn_up", "btn_down", "Volume sweep direction" );
 
-	m_ch1VolumeKnob = new FreeBoyKnob( this );
-	m_ch1VolumeKnob->setHintText( tr( "Square channel 1 volume:" )
-								, "" );
-	m_ch1VolumeKnob->move( 5, 106 );
-	m_ch1VolumeKnob->setToolTip(tr("Square channel 1 volume"));
+	// Channel 2 (Pulse 2)
+	m_ch2VolumeKnob = makeKnob( "VOL", "Square channel 2 volume:" );
+	m_ch2SweepStepLengthKnob = makeKnob( "STEP", "Length of each step in sweep:" );
+	m_ch2WavePatternDutyKnob = makeKnob( "DUTY", "Wave pattern duty cycle:" );
+	m_ch2VolSweepDirButton = makeDirButton( "btn_up", "btn_down", "Volume sweep direction" );
 
-	m_ch1SweepStepLengthKnob = new FreeBoyKnob( this );
-	m_ch1SweepStepLengthKnob->setHintText( tr( "Length of each step in sweep:" )
-									, "" );
-	m_ch1SweepStepLengthKnob->move( 5 + 32, 106 );
-	m_ch1SweepStepLengthKnob->setToolTip(tr("Length of each step in sweep"));
+	// Channel 3 (Wave)
+	m_ch3VolumeKnob = makeKnob( "VOL", "Wave pattern channel volume:" );
 
+	// Channel 4 (Noise)
+	m_ch4VolumeKnob = makeKnob( "VOL", "Noise channel volume:" );
+	m_ch4SweepStepLengthKnob = makeKnob( "STEP", "Length of each step in sweep:" );
+	m_ch4VolSweepDirButton = makeDirButton( "btn_up", "btn_down", "Volume sweep direction" );
+	m_ch4ShiftRegWidthButton = makeDirButton( "btn_7", "btn_15", "Shift register width" );
 
-
-	m_ch2WavePatternDutyKnob = new FreeBoyKnob( this );
-	m_ch2WavePatternDutyKnob->setHintText( tr( "Wave pattern duty cycle:" )
-									, "" );
-	m_ch2WavePatternDutyKnob->move( 5 + 2*32, 155 );
-	m_ch2WavePatternDutyKnob->setToolTip(tr("Wave pattern duty cycle"));
-
-	m_ch2VolumeKnob = new FreeBoyKnob( this );
-	m_ch2VolumeKnob->setHintText( tr( "Square channel 2 volume:" )
-							, "" );
-	m_ch2VolumeKnob->move( 5, 155 );
-	m_ch2VolumeKnob->setToolTip(tr("Square channel 2 volume"));
-
-	m_ch2SweepStepLengthKnob = new FreeBoyKnob( this );
-	m_ch2SweepStepLengthKnob->setHintText( tr( "Length of each step in sweep:" )
-									, "" );
-	m_ch2SweepStepLengthKnob->move( 5 + 32, 155 );
-	m_ch2SweepStepLengthKnob->setToolTip(tr("Length of each step in sweep"));
-
-
-
-	m_ch3VolumeKnob = new FreeBoyKnob( this );
-	m_ch3VolumeKnob->setHintText( tr( "Wave pattern channel volume:" ), "" );
-	m_ch3VolumeKnob->move( 5, 204 );
-	m_ch3VolumeKnob->setToolTip(tr("Wave pattern channel volume"));
-
-
-
-	m_ch4VolumeKnob = new FreeBoyKnob( this );
-	m_ch4VolumeKnob->setHintText( tr( "Noise channel volume:" ), "" );
-	m_ch4VolumeKnob->move( 144, 155 );
-	m_ch4VolumeKnob->setToolTip(tr("Noise channel volume"));
-
-	m_ch4SweepStepLengthKnob = new FreeBoyKnob( this );
-	m_ch4SweepStepLengthKnob->setHintText( tr( "Length of each step in sweep:" )
-									, "" );
-	m_ch4SweepStepLengthKnob->move( 144 + 32, 155 );
-	m_ch4SweepStepLengthKnob->setToolTip(tr("Length of each step in sweep"));
-
-
-
-	m_so1VolumeKnob = new FreeBoyKnob( this );
-	m_so1VolumeKnob->setHintText( tr( "SO1 volume (Right):" ), "" );
-	m_so1VolumeKnob->move( 5, 58 );
-	m_so1VolumeKnob->setToolTip(tr("SO1 volume (Right)"));
-
-	m_so2VolumeKnob = new FreeBoyKnob( this );
-	m_so2VolumeKnob->setHintText( tr( "SO2 volume (Left):" ), "" );
-	m_so2VolumeKnob->move( 5 + 32, 58 );
-	m_so2VolumeKnob->setToolTip(tr("SO2 volume (Left)"));
-
-	m_trebleKnob = new FreeBoyKnob( this );
-	m_trebleKnob->setHintText( tr( "Treble:" ), "" );
-	m_trebleKnob->move( 5 + 2*32, 58 );
-	m_trebleKnob->setToolTip(tr("Treble"));
-
-	m_bassKnob = new FreeBoyKnob( this );
-	m_bassKnob->setHintText( tr( "Bass:" ), "" );
-	m_bassKnob->move( 5 + 3*32, 58 );
-	m_bassKnob->setToolTip(tr("Bass"));
-
-	m_ch1SweepDirButton = new PixmapButton( this, nullptr );
-	m_ch1SweepDirButton->setCheckable( true );
-	m_ch1SweepDirButton->move( 167, 108 );
-	m_ch1SweepDirButton->setActiveGraphic(
-							PLUGIN_NAME::getIconPixmap( "btn_down" ) );
-	m_ch1SweepDirButton->setInactiveGraphic(
-							PLUGIN_NAME::getIconPixmap( "btn_up" ) );
-	m_ch1SweepDirButton->setToolTip(tr("Sweep direction"));
-
-	m_ch1VolSweepDirButton = new PixmapButton( this, nullptr );
-	m_ch1VolSweepDirButton->setCheckable( true );
-	m_ch1VolSweepDirButton->move( 207, 108 );
-	m_ch1VolSweepDirButton->setActiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_up" ) );
-	m_ch1VolSweepDirButton->setInactiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_down" ) );
-	m_ch1VolSweepDirButton->setToolTip(tr("Volume sweep direction"));
-
-
-
-	m_ch2VolSweepDirButton = new PixmapButton( this,
-										tr( "Volume sweep direction" ) );
-	m_ch2VolSweepDirButton->setCheckable( true );
-	m_ch2VolSweepDirButton->move( 102, 156 );
-	m_ch2VolSweepDirButton->setActiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_up" ) );
-	m_ch2VolSweepDirButton->setInactiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_down" ) );
-	m_ch2VolSweepDirButton->setToolTip(tr("Volume sweep direction"));
-
-	//m_ch3OnButton = new PixmapButton( this, NULL );
-	//m_ch3OnButton->move( 176, 53 );
-
-	m_ch4VolSweepDirButton = new PixmapButton( this,
-										tr( "Volume sweep direction" ) );
-	m_ch4VolSweepDirButton->setCheckable( true );
-	m_ch4VolSweepDirButton->move( 207, 157 );
-	m_ch4VolSweepDirButton->setActiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_up" ) );
-	m_ch4VolSweepDirButton->setInactiveGraphic(
-								PLUGIN_NAME::getIconPixmap( "btn_down" ) );
-	m_ch4VolSweepDirButton->setToolTip(tr("Volume sweep direction"));
-
-	m_ch4ShiftRegWidthButton = new PixmapButton( this, nullptr );
-	m_ch4ShiftRegWidthButton->setCheckable( true );
-	m_ch4ShiftRegWidthButton->move( 207, 171 );
-	m_ch4ShiftRegWidthButton->setActiveGraphic(
-									PLUGIN_NAME::getIconPixmap( "btn_7" ) );
-	m_ch4ShiftRegWidthButton->setInactiveGraphic(
-									PLUGIN_NAME::getIconPixmap( "btn_15" ) );
-	m_ch4ShiftRegWidthButton->setToolTip(tr("Shift register width"));
-
-
-
-
-	m_ch1So1Button = new PixmapButton( this, nullptr );
-	m_ch1So1Button->setCheckable( true );
-	m_ch1So1Button->move( 208, 51 );
-	m_ch1So1Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch1So1Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch1So1Button->setToolTip(tr("Channel 1 to SO1 (Right)"));
-
-	m_ch2So1Button = new PixmapButton( this, nullptr );
-	m_ch2So1Button->setCheckable( true );
-	m_ch2So1Button->move( 208, 51 + 12 );
-	m_ch2So1Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch2So1Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch2So1Button->setToolTip(tr("Channel 2 to SO1 (Right)"));
-
-	m_ch3So1Button = new PixmapButton( this, nullptr );
-	m_ch3So1Button->setCheckable( true );
-	m_ch3So1Button->move( 208, 51 + 2*12 );
-	m_ch3So1Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch3So1Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch3So1Button->setToolTip(tr("Channel 3 to SO1 (Right)"));
-
-	m_ch4So1Button = new PixmapButton( this, nullptr );
-	m_ch4So1Button->setCheckable( true );
-	m_ch4So1Button->setChecked( false );
-	m_ch4So1Button->move( 208, 51 + 3*12 );
-	m_ch4So1Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch4So1Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch4So1Button->setToolTip(tr("Channel 4 to SO1 (Right)"));
-
-	m_ch1So2Button = new PixmapButton( this, nullptr );
-	m_ch1So2Button->setCheckable( true );
-	m_ch1So2Button->move( 148, 51 );
-	m_ch1So2Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch1So2Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch1So2Button->setToolTip(tr("Channel 1 to SO2 (Left)"));
-
-	m_ch2So2Button = new PixmapButton( this, nullptr );
-	m_ch2So2Button->setCheckable( true );
-	m_ch2So2Button->move( 148, 51 + 12 );
-	m_ch2So2Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch2So2Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch2So2Button->setToolTip(tr("Channel 2 to SO2 (Left)"));
-
-	m_ch3So2Button = new PixmapButton( this, nullptr );
-	m_ch3So2Button->setCheckable( true );
-	m_ch3So2Button->move( 148, 51 + 2*12 );
-	m_ch3So2Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch3So2Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch3So2Button->setToolTip(tr("Channel 3 to SO2 (Left)"));
-
-	m_ch4So2Button = new PixmapButton( this, nullptr );
-	m_ch4So2Button->setCheckable( true );
+	// Output routing toggles
+	m_ch1So2Button = makeRouteButton( "Channel 1 to SO2 (Left)" );
+	m_ch2So2Button = makeRouteButton( "Channel 2 to SO2 (Left)" );
+	m_ch3So2Button = makeRouteButton( "Channel 3 to SO2 (Left)" );
+	m_ch4So2Button = makeRouteButton( "Channel 4 to SO2 (Left)" );
 	m_ch4So2Button->setChecked( false );
-	m_ch4So2Button->move( 148, 51 + 3*12 );
-	m_ch4So2Button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "btn_on" ) );
-	m_ch4So2Button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap("btn_off") );
-	m_ch4So2Button->setToolTip(tr("Channel 4 to SO2 (Left)"));
-
+	m_ch1So1Button = makeRouteButton( "Channel 1 to SO1 (Right)" );
+	m_ch2So1Button = makeRouteButton( "Channel 2 to SO1 (Right)" );
+	m_ch3So1Button = makeRouteButton( "Channel 3 to SO1 (Right)" );
+	m_ch4So1Button = makeRouteButton( "Channel 4 to SO1 (Right)" );
+	m_ch4So1Button->setChecked( false );
 
 	m_graph = new Graph( this );
 	m_graph->setGraphStyle( Graph::Style::Nearest );
 	m_graph->setGraphColor( QColor(0x4E, 0x83, 0x2B) );
-	m_graph->move( 37, 199 );
-	m_graph->resize(208, 47);
+	m_graph->setMinimumSize( 208, 47 );
+	m_graph->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
 	m_graph->setToolTip(tr("Wave pattern graph"));
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+
+	auto knobRow = []( std::initializer_list<Knob*> knobs ) {
+		auto * row = new QHBoxLayout;
+		row->setSpacing( 10 );
+		for( auto * knob : knobs )
+		{
+			row->addWidget( knob );
+		}
+		row->addStretch( 1 );
+		return row;
+	};
+
+	auto * masterGroup = new QGroupBox( tr( "Master" ), this );
+	masterGroup->setLayout( knobRow( { m_so1VolumeKnob, m_so2VolumeKnob, m_trebleKnob, m_bassKnob } ) );
+	mainLayout->addWidget( masterGroup );
+
+	auto * ch1Group = new QGroupBox( tr( "Pulse 1" ), this );
+	auto * ch1Row = knobRow( { m_ch1VolumeKnob, m_ch1WavePatternDutyKnob, m_ch1SweepStepLengthKnob, m_ch1SweepRtShiftKnob, m_ch1SweepTimeKnob } );
+	ch1Row->addWidget( new QLabel( tr( "Sweep dir:" ), ch1Group ) );
+	ch1Row->addWidget( m_ch1SweepDirButton );
+	ch1Row->addWidget( new QLabel( tr( "Vol sweep dir:" ), ch1Group ) );
+	ch1Row->addWidget( m_ch1VolSweepDirButton );
+	ch1Group->setLayout( ch1Row );
+	mainLayout->addWidget( ch1Group );
+
+	auto * ch2Group = new QGroupBox( tr( "Pulse 2" ), this );
+	auto * ch2Row = knobRow( { m_ch2VolumeKnob, m_ch2WavePatternDutyKnob, m_ch2SweepStepLengthKnob } );
+	ch2Row->addWidget( new QLabel( tr( "Vol sweep dir:" ), ch2Group ) );
+	ch2Row->addWidget( m_ch2VolSweepDirButton );
+	ch2Group->setLayout( ch2Row );
+	mainLayout->addWidget( ch2Group );
+
+	auto * waveNoiseRow = new QHBoxLayout;
+	waveNoiseRow->setSpacing( 10 );
+
+	auto * ch3Group = new QGroupBox( tr( "Wave" ), this );
+	auto * ch3Layout = new QVBoxLayout( ch3Group );
+	ch3Layout->addLayout( knobRow( { m_ch3VolumeKnob } ) );
+	waveNoiseRow->addWidget( ch3Group );
+
+	auto * ch4Group = new QGroupBox( tr( "Noise" ), this );
+	auto * ch4Row = knobRow( { m_ch4VolumeKnob, m_ch4SweepStepLengthKnob } );
+	ch4Row->addWidget( new QLabel( tr( "Vol sweep dir:" ), ch4Group ) );
+	ch4Row->addWidget( m_ch4VolSweepDirButton );
+	ch4Row->addWidget( new QLabel( tr( "Shift width:" ), ch4Group ) );
+	ch4Row->addWidget( m_ch4ShiftRegWidthButton );
+	ch4Group->setLayout( ch4Row );
+	waveNoiseRow->addWidget( ch4Group );
+	mainLayout->addLayout( waveNoiseRow );
+
+	auto * routingGroup = new QGroupBox( tr( "Output routing" ), this );
+	auto * routingLayout = new QVBoxLayout( routingGroup );
+	routingLayout->setSpacing( 4 );
+	PixmapButton * so2Btns[4] = { m_ch1So2Button, m_ch2So2Button, m_ch3So2Button, m_ch4So2Button };
+	PixmapButton * so1Btns[4] = { m_ch1So1Button, m_ch2So1Button, m_ch3So1Button, m_ch4So1Button };
+	auto makeRoutingRow = [routingGroup]( const QString & caption, PixmapButton * so2Btn, PixmapButton * so1Btn ) {
+		auto * row = new QHBoxLayout;
+		row->setSpacing( 10 );
+		auto * cap = new QLabel( caption, routingGroup );
+		cap->setMinimumWidth( 64 );
+		row->addWidget( cap );
+		if( so2Btn != nullptr )
+		{
+			row->addWidget( so2Btn );
+		}
+		if( so1Btn != nullptr )
+		{
+			row->addWidget( so1Btn );
+		}
+		row->addStretch( 1 );
+		return row;
+	};
+	for( int i = 0; i < 4; ++i )
+	{
+		routingLayout->addLayout( makeRoutingRow( tr( "Ch %1" ).arg( i + 1 ), so2Btns[i], so1Btns[i] ) );
+	}
+	auto * routingHeader = new QHBoxLayout;
+	routingHeader->setSpacing( 10 );
+	auto * routingSpacer = new QLabel( QString(), routingGroup );
+	routingSpacer->setMinimumWidth( 64 );
+	routingHeader->addWidget( routingSpacer );
+	routingHeader->addWidget( new QLabel( tr( "SO2 (Left)" ), routingGroup ) );
+	routingHeader->addWidget( new QLabel( tr( "SO1 (Right)" ), routingGroup ) );
+	routingHeader->addStretch( 1 );
+	routingLayout->insertLayout( 0, routingHeader );
+	mainLayout->addWidget( routingGroup );
+
+	auto * graphGroup = new QGroupBox( tr( "Waveform pattern" ), this );
+	auto * graphLayout = new QVBoxLayout( graphGroup );
+	graphLayout->addWidget( m_graph );
+	mainLayout->addWidget( graphGroup, 1 );
+
 }
 
 

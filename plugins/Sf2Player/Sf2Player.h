@@ -172,13 +172,17 @@ namespace gui
 {
 
 
-class Sf2InstrumentView : public InstrumentViewFixedSize
+class Sf2InstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	Sf2InstrumentView( Instrument * _instrument,
 					QWidget * _parent );
 	~Sf2InstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(640, 420); }
+	QSize minimumSizeHint() const override { return QSize(480, 320); }
 
 private:
 	void modelChanged() override;

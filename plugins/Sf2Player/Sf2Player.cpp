@@ -28,7 +28,10 @@
 #include <fluidsynth.h>
 #include <QDebug>
 #include <QDomElement>
+#include <QGroupBox>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QVBoxLayout>
 
 #include "ArrayVector.h"
 #include "AudioEngine.h"
@@ -926,35 +929,37 @@ namespace gui
 class Sf2Knob : public Knob
 {
 public:
-	Sf2Knob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	Sf2Knob( const char * label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, tr( label ), _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 31, 38 );
 	}
 };
 
 
 
+
 Sf2InstrumentView::Sf2InstrumentView( Instrument * _instrument, QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+	InstrumentView( _instrument, _parent )
 {
-//	QVBoxLayout * vl = new QVBoxLayout( this );
-//	QHBoxLayout * hl = new QHBoxLayout();
+	setAutoFillBackground( true );
 
 	auto k = castModel<Sf2Instrument>();
 
 	connect(&k->m_bankNum, SIGNAL(dataChanged()), this, SLOT(updatePatchName()));
 	connect(&k->m_patchNum, SIGNAL(dataChanged()), this, SLOT(updatePatchName()));
 
+	auto makeKnob = [this]( const char * label, const char * hint ) {
+		auto * knob = new Sf2Knob( label, this );
+		knob->setHintText( tr( hint ), "" );
+		return knob;
+	};
+
 	// File Button
 	m_fileDialogButton = new PixmapButton(this);
 	m_fileDialogButton->setCursor(Qt::PointingHandCursor);
 	m_fileDialogButton->setActiveGraphic(PLUGIN_NAME::getIconPixmap("fileselect_on"));
 	m_fileDialogButton->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("fileselect_off"));
-	m_fileDialogButton->move(217, 107);
-
 	connect(m_fileDialogButton, SIGNAL(clicked()), this, SLOT(showFileDialog()));
-
 	m_fileDialogButton->setToolTip(tr("Open SoundFont file"));
 
 	// Patch Button
@@ -963,123 +968,95 @@ Sf2InstrumentView::Sf2InstrumentView( Instrument * _instrument, QWidget * _paren
 	m_patchDialogButton->setActiveGraphic(PLUGIN_NAME::getIconPixmap("patches_on"));
 	m_patchDialogButton->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("patches_off"));
 	m_patchDialogButton->setEnabled(false);
-	m_patchDialogButton->move(217, 125);
-
 	connect(m_patchDialogButton, SIGNAL(clicked()), this, SLOT(showPatchDialog()));
-
 	m_patchDialogButton->setToolTip(tr("Choose patch"));
 
 	// LCDs
 	m_bankNumLcd = new LcdSpinBox(3, "21pink", this);
-	m_bankNumLcd->move(131, 62);
-//	m_bankNumLcd->addTextForValue( -1, "---" );
-//	m_bankNumLcd->setEnabled( false );
-
 	m_patchNumLcd = new LcdSpinBox( 3, "21pink", this );
-	m_patchNumLcd->move(190, 62);
-//	m_patchNumLcd->addTextForValue( -1, "---" );
-//	m_patchNumLcd->setEnabled( false );
-
-	/*hl->addWidget( m_fileDialogButton );
-	hl->addWidget( m_bankNumLcd );
-	hl->addWidget( m_patchNumLcd );
-	hl->addWidget( m_patchDialogButton );
-
-	vl->addLayout( hl );*/
-
-	// Next row
-
-	//hl = new QHBoxLayout();
 
 	m_filenameLabel = new QLabel( this );
-	m_filenameLabel->setGeometry( 58, 109, 156, 11 );
+	m_filenameLabel->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
+	m_filenameLabel->setToolTip( tr( "SoundFont file" ) );
 	m_patchLabel = new QLabel( this );
-	m_patchLabel->setGeometry( 58, 127, 156, 11 );
-
-	//hl->addWidget( m_filenameLabel );
-//	vl->addLayout( hl );
+	m_patchLabel->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
+	m_patchLabel->setToolTip( tr( "Patch" ) );
 
 	// Gain
-	m_gainKnob = new Sf2Knob( this );
-	m_gainKnob->setHintText( tr("Gain:"), "" );
-	m_gainKnob->move( 86, 55 );
-//	vl->addWidget( m_gainKnob );
+	m_gainKnob = makeKnob( "GAIN", "Gain:" );
 
 	// Reverb
-//	hl = new QHBoxLayout();
-
-
 	m_reverbButton = new PixmapButton( this );
 	m_reverbButton->setCheckable( true );
-	m_reverbButton->move( 14, 180 );
 	m_reverbButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "reverb_on" ) );
 	m_reverbButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "reverb_off" ) );
 	m_reverbButton->setToolTip(tr("Apply reverb (if supported)"));
 
-
-	m_reverbRoomSizeKnob = new Sf2Knob( this );
-	m_reverbRoomSizeKnob->setHintText( tr("Room size:"), "" );
-	m_reverbRoomSizeKnob->move( 93, 160 );
-
-	m_reverbDampingKnob = new Sf2Knob( this );
-	m_reverbDampingKnob->setHintText( tr("Damping:"), "" );
-	m_reverbDampingKnob->move( 130, 160 );
-
-	m_reverbWidthKnob = new Sf2Knob( this );
-	m_reverbWidthKnob->setHintText( tr("Width:"), "" );
-	m_reverbWidthKnob->move( 167, 160 );
-
-	m_reverbLevelKnob = new Sf2Knob( this );
-	m_reverbLevelKnob->setHintText( tr("Level:"), "" );
-	m_reverbLevelKnob->move( 204, 160 );
-
-/*	hl->addWidget( m_reverbOnLed );
-	hl->addWidget( m_reverbRoomSizeKnob );
-	hl->addWidget( m_reverbDampingKnob );
-	hl->addWidget( m_reverbWidthKnob );
-	hl->addWidget( m_reverbLevelKnob );
-
-	vl->addLayout( hl );
-*/
+	m_reverbRoomSizeKnob = makeKnob( "ROOM", "Room size:" );
+	m_reverbDampingKnob = makeKnob( "DAMP", "Damping:" );
+	m_reverbWidthKnob = makeKnob( "WIDTH", "Width:" );
+	m_reverbLevelKnob = makeKnob( "LEVEL", "Level:" );
 
 	// Chorus
-//	hl = new QHBoxLayout();
-
 	m_chorusButton = new PixmapButton( this );
 	m_chorusButton->setCheckable( true );
-	m_chorusButton->move( 14, 226 );
 	m_chorusButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "chorus_on" ) );
 	m_chorusButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "chorus_off" ) );
 	m_chorusButton->setToolTip(tr("Apply chorus (if supported)"));
 
-	m_chorusNumKnob = new Sf2Knob( this );
-	m_chorusNumKnob->setHintText( tr("Voices:"), "" );
-	m_chorusNumKnob->move( 93, 206 );
+	m_chorusNumKnob = makeKnob( "VOICES", "Voices:" );
+	m_chorusLevelKnob = makeKnob( "LEVEL", "Level:" );
+	m_chorusSpeedKnob = makeKnob( "SPEED", "Speed:" );
+	m_chorusDepthKnob = makeKnob( "DEPTH", "Depth:" );
 
-	m_chorusLevelKnob = new Sf2Knob( this );
-	m_chorusLevelKnob->setHintText( tr("Level:"), "" );
-	m_chorusLevelKnob->move( 130 , 206 );
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 12, 12, 12, 12 );
+	mainLayout->setSpacing( 8 );
 
-	m_chorusSpeedKnob = new Sf2Knob( this );
-	m_chorusSpeedKnob->setHintText( tr("Speed:"), "" );
-	m_chorusSpeedKnob->move( 167 , 206 );
+	auto * fileRow = new QHBoxLayout;
+	fileRow->addWidget( m_filenameLabel );
+	fileRow->addWidget( m_fileDialogButton );
 
-	m_chorusDepthKnob = new Sf2Knob( this );
-	m_chorusDepthKnob->setHintText( tr("Depth:"), "" );
-	m_chorusDepthKnob->move( 204 , 206 );
-/*
-	hl->addWidget( m_chorusOnLed );
-	hl->addWidget( m_chorusNumKnob);
-	hl->addWidget( m_chorusLevelKnob);
-	hl->addWidget( m_chorusSpeedKnob);
-	hl->addWidget( m_chorusDepthKnob);
+	auto * patchRow = new QHBoxLayout;
+	patchRow->addWidget( m_patchLabel );
+	patchRow->addWidget( m_patchDialogButton );
 
-	vl->addLayout( hl );
-*/
-	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
+	auto * lcdRow = new QHBoxLayout;
+	lcdRow->setSpacing( 12 );
+	lcdRow->addWidget( new QLabel( tr( "Bank:" ), this ) );
+	lcdRow->addWidget( m_bankNumLcd );
+	lcdRow->addWidget( new QLabel( tr( "Patch:" ), this ) );
+	lcdRow->addWidget( m_patchNumLcd );
+	lcdRow->addWidget( m_gainKnob );
+	lcdRow->addStretch( 1 );
+
+	mainLayout->addLayout( fileRow );
+	mainLayout->addLayout( patchRow );
+	mainLayout->addLayout( lcdRow );
+
+	auto * reverbGroup = new QGroupBox( tr( "Reverb" ), this );
+	auto * reverbRow = new QHBoxLayout( reverbGroup );
+	reverbRow->setSpacing( 12 );
+	reverbRow->addWidget( m_reverbButton );
+	for( auto * knob : { m_reverbRoomSizeKnob, m_reverbDampingKnob, m_reverbWidthKnob, m_reverbLevelKnob } )
+	{
+		reverbRow->addWidget( knob );
+	}
+	reverbRow->addStretch( 1 );
+	mainLayout->addWidget( reverbGroup );
+
+	auto * chorusGroup = new QGroupBox( tr( "Chorus" ), this );
+	auto * chorusRow = new QHBoxLayout( chorusGroup );
+	chorusRow->setSpacing( 12 );
+	chorusRow->addWidget( m_chorusButton );
+	for( auto * knob : { m_chorusNumKnob, m_chorusLevelKnob, m_chorusSpeedKnob, m_chorusDepthKnob } )
+	{
+		chorusRow->addWidget( knob );
+	}
+	chorusRow->addStretch( 1 );
+	mainLayout->addWidget( chorusGroup );
+
+	mainLayout->addStretch( 1 );
 
 	updateFilename();
 
