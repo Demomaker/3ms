@@ -186,6 +186,26 @@ void EffectChain::moveUp( Effect * _effect )
 
 
 
+f_cnt_t EffectChain::totalLatency() const
+{
+	if( m_enabledModel.value() == false )
+	{
+		return 0;
+	}
+	f_cnt_t total = 0;
+	for( const auto * effect : m_effects )
+	{
+		if( effect->isEnabled() && effect->isAwake() )
+		{
+			total += effect->latency();
+		}
+	}
+	return total;
+}
+
+
+
+
 bool EffectChain::processAudioBuffer(AudioBuffer& buffer)
 {
 	if( m_enabledModel.value() == false )

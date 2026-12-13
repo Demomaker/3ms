@@ -123,6 +123,8 @@ std::vector<PluginIssue> Meta::get(const LilvPlugin *plugin,
 		? Vis::Integer // WARNING: this may still be changed below
 		: Vis::Generic;
 
+	m_isLatency = isA(LV2_CORE__latency);
+
 	if (isA(LV2_CORE__InputPort)) { m_flow = Flow::Input; }
 	else if (isA(LV2_CORE__OutputPort)) { m_flow = Flow::Output; }
 	else {

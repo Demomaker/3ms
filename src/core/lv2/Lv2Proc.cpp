@@ -512,6 +512,20 @@ bool Lv2Proc::hasNoteInput() const
 
 
 
+f_cnt_t Lv2Proc::latency() const
+{
+	if (!m_latencyPort)
+	{
+		return 0;
+	}
+	// The plugin writes the port during run(); it holds the current
+	// reported latency in samples.
+	return std::max<f_cnt_t>(0, static_cast<f_cnt_t>(std::llround(m_latencyPort->m_val)));
+}
+
+
+
+
 void Lv2Proc::initMOptions()
 {
 	/*
@@ -727,6 +741,12 @@ void Lv2Proc::createPort(std::size_t portNum)
 	*static_cast<Lv2Ports::Meta*>(port) = meta;
 	port->m_port = lilvPort;
 	port->m_plugin = m_plugin;
+
+	if (meta.m_isLatency && meta.m_flow == Lv2Ports::Flow::Output &&
+		meta.m_type == Lv2Ports::Type::Control)
+	{
+		m_latencyPort = static_cast<Lv2Ports::Control*>(port);
+	}
 
 	m_ports[portNum].reset(port);
 }

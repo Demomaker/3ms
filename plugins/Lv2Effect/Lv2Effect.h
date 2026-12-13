@@ -44,6 +44,8 @@ public:
 
 	ProcessStatus processImpl(SampleFrame* buf, const f_cnt_t frames) override;
 
+	f_cnt_t latency() const override { return m_controls.latency(); }
+
 	EffectControls* controls() override { return &m_controls; }
 
 	Lv2FxControls* lv2Controls() { return &m_controls; }

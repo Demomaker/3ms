@@ -214,6 +214,19 @@ bool Lv2ControlBase::hasNoteInput() const
 
 
 
+f_cnt_t Lv2ControlBase::latency() const
+{
+	f_cnt_t result = 0;
+	for (const auto& proc : m_procs)
+	{
+		result = std::max(result, proc->latency());
+	}
+	return result;
+}
+
+
+
+
 void Lv2ControlBase::handleMidiInputEvent(const MidiEvent &event,
 	const TimePos &time, f_cnt_t offset)
 {

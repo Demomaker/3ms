@@ -55,6 +55,7 @@ class SampleFrame;
 namespace Lv2Ports
 {
 	struct Audio;
+	struct Control;
 	struct PortBase;
 	struct AtomSeq;
 }
@@ -156,6 +157,10 @@ public:
 	std::size_t controlCount() const { return LinkedModelGroup::modelNum(); }
 	bool hasNoteInput() const;
 
+	//! Plugin-reported latency in samples (LV2 latency port), 0 if
+	//! the plugin has none or hasn't reported yet.
+	f_cnt_t latency() const;
+
 protected:
 	/*
 		load and save
@@ -182,6 +187,7 @@ private:
 	// quick reference to specific, unique ports
 	StereoPortRef m_inPorts, m_outPorts;
 	Lv2Ports::AtomSeq *m_midiIn = nullptr, *m_midiOut = nullptr;
+	Lv2Ports::Control *m_latencyPort = nullptr;
 
 	// MIDI
 	// many things here may be moved into the `Instrument` class

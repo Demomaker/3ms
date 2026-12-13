@@ -119,6 +119,7 @@ struct Meta
 
 	bool m_optional = false;
 	bool m_used = true;
+	bool m_isLatency = false;
 
 	std::vector<PluginIssue> get(const LilvPlugin* plugin, std::size_t portNum);
 

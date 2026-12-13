@@ -75,6 +75,10 @@ public:
 
 	virtual bool hasNoteInput() const { return true; }
 
+	//! Plugin latency in samples (0 if none/unknown). Used by the
+	//! mixer for plugin delay compensation.
+	virtual f_cnt_t latency() const { return 0; }
+
 	// if the plugin doesn't play each note, it can create an instrument-
 	// play-handle and re-implement this method, so that it mixes its
 	// output buffer only once per audio engine period

@@ -85,6 +85,10 @@ public:
 	Lv2Proc *control(std::size_t idx) { return m_procs[idx].get(); }
 	const Lv2Proc *control(std::size_t idx) const { return m_procs[idx].get(); }
 
+	//! Max latency over this control's Lv2Proc(s) in samples
+	//! (mono plugins use two procs in parallel, hence max, not sum).
+	f_cnt_t latency() const;
+
 	bool hasGui() const { return m_hasGUI; }
 	void setHasGui(bool val) { m_hasGUI = val; }
 

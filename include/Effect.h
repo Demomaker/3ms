@@ -169,6 +169,10 @@ protected:
 	 */
 	virtual void processBypassedImpl() {}
 
+	//! Plugin latency in samples (0 if none/unknown). Used by the
+	//! mixer for plugin delay compensation.
+	virtual f_cnt_t latency() const { return 0; }
+
 
 	gui::PluginView* instantiateView( QWidget * ) override;
 
