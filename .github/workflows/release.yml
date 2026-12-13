@@ -330,6 +330,10 @@ jobs:
           cd dist
           # Flatten any per-artifact subdirectories gh created
           find . -mindepth 2 -type f -exec mv -t . {} + 2>/dev/null || true
+          # The artifact ZIPs preserve build/ and dist/ path prefixes;
+          # flattening leaves those directories empty. Remove them so
+          # they are not mistaken for release assets later.
+          find . -depth -mindepth 1 -type d -empty -delete
           ls -la
           shopt -s nullglob
           appimages=( *.AppImage )
@@ -369,11 +373,27 @@ jobs:
           case "$TAG" in
             *-*) args+=(--prerelease) ;;
           esac
+          # Upload regular files only. A ./* glob also matches any
+          # directories left by artifact flattening, and gh treats a
+          # directory as a file asset and fails ("read ./build: is a
+          # directory").
+          assets=()
+          for asset in ./*; do
+            if [ -f "$asset" ]; then
+              assets+=("$asset")
+            fi
+          done
+          if [ ${#assets[@]} -eq 0 ]; then
+            echo "ERROR: no release assets found in dist"
+            ls -la
+            exit 1
+          fi
+          printf 'Release assets:\n%s\n' "${assets[@]}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" ./* --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
             gh release edit "$TAG" --draft=true
           else
-            gh release create "$TAG" ./* --draft \
+            gh release create "$TAG" "${assets[@]}" --draft \
               --title "3MS $TAG" --generate-notes "${args[@]}"
           fi
           gh release view "$TAG" --json url,isDraft,name \
