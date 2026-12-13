@@ -52,7 +52,7 @@ if [ ! -f "$PREFIX/.stamp" ]; then
 
 	PACKAGES="qt6-base-dev qt6-base-dev-tools qmake6 qt6-l10n-tools
 		qt6-tools-dev-tools $SVG_PKG
-		carla carla-dev
+		carla carla-dev carla-data python3-pyqt5 python3-pyqt5.sip python3-pyqt5.qtsvg
 		libsndfile1-dev libfftw3-dev libsamplerate0-dev
 		libgl-dev libpipewire-0.3-dev libspa-0.2-dev libpulse-dev
 		libfluidsynth-dev libstk-dev portaudio19-dev libsdl2-dev
