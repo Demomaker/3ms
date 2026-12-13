@@ -92,6 +92,11 @@ public:
 		return m_enabledModel.value();
 	}
 
+	inline void setEnabled( bool enabled )
+	{
+		m_enabledModel.setValue( enabled );
+	}
+
 	//! Reset per-playback DSP state (delay lines, filter histories,
 	//! envelope followers) so repeated playbacks/exports start from
 	//! the same state. Called by Song at playback/export start.

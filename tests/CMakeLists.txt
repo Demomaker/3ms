@@ -7,6 +7,8 @@ set(LMMS_TESTS
 	src/core/ArrayVectorTest.cpp
 	src/core/AudioBufferTest.cpp
 	src/core/AutomatableModelTest.cpp
+	src/core/DelayLineTest.cpp
+	src/core/LatencyTest.cpp
 	src/core/LoudnessMeterTest.cpp
 	src/core/MathTest.cpp
 	src/core/ProjectVersionTest.cpp

@@ -28,6 +28,7 @@
 
 #include "AudioEngine.h"
 #include "AudioEngineWorkerThread.h"
+#include "DelayLine.h"
 #include "Mixer.h"
 #include "Song.h"
 
@@ -160,38 +161,6 @@ void MixerChannel::unmuteReceiverForSolo()
 		{
 			sendsRoute->receiver()->unmuteSenderForSolo();
 		}
-	}
-}
-
-
-
-// Plugin delay compensation ring delay: output is input delayed by
-// `delay` samples. In-place safe (in == out allowed) because each
-// frame is read into a local before the ring slot is overwritten,
-// and capacity exceeds delay + period size.
-static void delayFrames( const SampleFrame * in, SampleFrame * out,
-						f_cnt_t frames, std::vector<SampleFrame> & ring,
-						std::size_t & pos, f_cnt_t delay )
-{
-	if( delay <= 0 )
-	{
-		return;
-	}
-	const std::size_t need = static_cast<std::size_t>( delay ) +
-		static_cast<std::size_t>( frames ) + 16;
-	if( ring.size() < need )
-	{
-		ring.assign( need, SampleFrame() );
-		pos = 0;
-	}
-	const std::size_t cap = ring.size();
-	for( f_cnt_t i = 0; i < frames; ++i )
-	{
-		const std::size_t r = ( pos + cap - static_cast<std::size_t>( delay ) ) % cap;
-		const SampleFrame inFrame = in[i];
-		out[i] = ring[r];
-		ring[pos] = inFrame;
-		pos = ( pos + 1 ) % cap;
 	}
 }
 
