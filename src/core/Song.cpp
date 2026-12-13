@@ -631,7 +631,7 @@ void Song::updateLength()
 	m_tracksMutex.lockForRead();
 	for (auto track : tracks())
 	{
-		if (m_exporting && track->isMuted())
+		if (m_exporting && track->isEffectivelyMuted())
 		{
 			continue;
 		}
@@ -876,6 +876,14 @@ void Song::addSampleTrack()
 void Song::addAutomationTrack()
 {
 	( void )Track::create( Track::Type::Automation, this );
+}
+
+
+
+
+void Song::addGroupTrack()
+{
+	( void )Track::create( Track::Type::Group, this );
 }
 
 

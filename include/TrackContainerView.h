@@ -149,6 +149,12 @@ public:
 	void removeTrackView( TrackView * _tv );
 	// -------------------------------------------------------
 
+	//! @brief Apply group (folder) visibility and indentation
+	//!
+	//! Children of a collapsed group are hidden; children of any
+	//! group are indented by the group indent width.
+	void applyGroupVisibility();
+
 	/**
 	 * @brief Get the width of the track's header, which is the area to the left of the track's timeline content.
 	 * 

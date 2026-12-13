@@ -122,6 +122,8 @@ TrackContainerView::TrackContainerView( TrackContainer * _tc ) :
 	connect( m_tc, SIGNAL(trackAdded(lmms::Track*)),
 			this, SLOT(createTrackView(lmms::Track*)),
 			Qt::QueuedConnection );
+	connect( m_tc, &TrackContainer::tracksLoaded, this,
+			[this]() { applyGroupVisibility(); } );
 }
 
 
@@ -168,6 +170,7 @@ TrackView * TrackContainerView::addTrackView( TrackView * _tv )
 	// head styles (only fixed on the next refresh).
 	QTimer::singleShot( 0, this, [this]() { refreshTrackBackgrounds(); } );
 	realignTracks();
+	applyGroupVisibility();
 	return( _tv );
 }
 
@@ -185,6 +188,7 @@ void TrackContainerView::removeTrackView( TrackView * _tv )
 		m_scrollLayout->removeWidget( _tv );
 
 		realignTracks();
+		applyGroupVisibility();
 		if( Engine::getSong() )
 		{
 			Engine::getSong()->setModified();
@@ -192,6 +196,31 @@ void TrackContainerView::removeTrackView( TrackView * _tv )
 	}
 }
 
+
+
+
+void TrackContainerView::applyGroupVisibility()
+{
+	constexpr int GROUP_INDENT = 16;
+	for (auto* view : m_trackViews)
+	{
+		Track* track = view->getTrack();
+		Track* parent = track ? track->groupParent() : nullptr;
+		const bool grouped = parent != nullptr;
+		if (grouped)
+		{
+			view->setVisible(!parent->groupCollapsed());
+		}
+		else
+		{
+			view->setVisible(true);
+		}
+		if (auto layout = view->layout())
+		{
+			layout->setContentsMargins(grouped ? GROUP_INDENT : 0, 0, 0, 0);
+		}
+	}
+}
 
 
 
@@ -265,9 +294,10 @@ void TrackContainerView::scrollToTrackView( TrackView * _tv )
 
 void TrackContainerView::realignTracks()
 {
+	// Respect collapsed groups instead of showing every view
+	applyGroupVisibility();
 	for (const auto& trackView : m_trackViews)
 	{
-		trackView->show();
 		trackView->update();
 	}
 

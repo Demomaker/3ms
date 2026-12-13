@@ -145,6 +145,23 @@ void TrackContainer::loadSettings( const QDomElement & _this )
 		node = node.nextSibling();
 	}
 
+	// Resolve group parents (folder tracks) now that every track
+	// exists. The parent was persisted as a container index.
+	for (auto track : m_tracks)
+	{
+		const int parentIndex = track->pendingGroupParentIndex();
+		if (parentIndex >= 0 && parentIndex < static_cast<int>(m_tracks.size()))
+		{
+			Track* parent = m_tracks[parentIndex];
+			if (parent != track && parent->isGroup())
+			{
+				track->setGroupParent(parent);
+			}
+		}
+		track->clearPendingGroupParentIndex();
+	}
+	emit tracksLoaded();
+
 	if( pd != nullptr )
 	{
 		if( was_null )

@@ -211,8 +211,9 @@ InstrumentTrack::~InstrumentTrack()
 
 void InstrumentTrack::processAudioBuffer( SampleFrame* buf, const f_cnt_t frames, NotePlayHandle* n )
 {
-	// we must not play the sound if this InstrumentTrack is muted...
-	if( isMuted() || ( Engine::getSong()->playMode() != Song::PlayMode::MidiClip &&
+	// we must not play the sound if this InstrumentTrack is muted
+	// (directly or via its group/folder track)...
+	if( isEffectivelyMuted() || ( Engine::getSong()->playMode() != Song::PlayMode::MidiClip &&
 				n && n->isPatternTrackMuted() ) || ! m_instrument )
 	{
 		return;

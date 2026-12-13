@@ -355,6 +355,7 @@ private slots:
 	void removeBar();
 	void addSampleTrack();
 	void addAutomationTrack();
+	void addGroupTrack();
 
 	void setTempo();
 	void setTimeSignature();

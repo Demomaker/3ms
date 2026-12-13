@@ -1018,13 +1018,18 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	m_addAutomationTrackAction = new QAction(embed::getIconPixmap("add_automation"),
 											 tr("Add automation-track"), this);
 
+	m_addGroupTrackAction = new QAction(embed::getIconPixmap("folder_opened"),
+										 tr("Add group-track"), this);
+
 	connect(m_addPatternTrackAction, SIGNAL(triggered()), m_editor->m_song, SLOT(addPatternTrack()));
 	connect(m_addSampleTrackAction, SIGNAL(triggered()), m_editor->m_song, SLOT(addSampleTrack()));
 	connect(m_addAutomationTrackAction, SIGNAL(triggered()), m_editor->m_song, SLOT(addAutomationTrack()));
+	connect(m_addGroupTrackAction, SIGNAL(triggered()), m_editor->m_song, SLOT(addGroupTrack()));
 
 	trackActionsToolBar->addAction( m_addPatternTrackAction );
 	trackActionsToolBar->addAction( m_addSampleTrackAction );
 	trackActionsToolBar->addAction( m_addAutomationTrackAction );
+	trackActionsToolBar->addAction( m_addGroupTrackAction );
 
 	// "+" button glued underneath the last track (inside the
 	// scroll layout, sized to the track-head column like the
@@ -1152,6 +1157,7 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	addTrackMenu->addAction( m_addPatternTrackAction );
 	addTrackMenu->addAction( m_addSampleTrackAction );
 	addTrackMenu->addAction( m_addAutomationTrackAction );
+	addTrackMenu->addAction( m_addGroupTrackAction );
 	addTrackButton->setMenu( addTrackMenu );
 
 	m_editor->trackLayout()->addWidget( addTrackButton );
@@ -1167,6 +1173,7 @@ SongEditorWindow::SongEditorWindow(Song* song) :
 	connect( m_addPatternTrackAction, &QAction::triggered, this, scrollToNewTrack );
 	connect( m_addSampleTrackAction, &QAction::triggered, this, scrollToNewTrack );
 	connect( m_addAutomationTrackAction, &QAction::triggered, this, scrollToNewTrack );
+	connect( m_addGroupTrackAction, &QAction::triggered, this, scrollToNewTrack );
 
 
 	// Edit actions

@@ -47,6 +47,14 @@ Versions prior to this changelog were documented in the GitHub release notes
   own libc/dynamic linker (no FUSE needed, runs on any distro);
   verified `--version` and headless demo renders from the produced
   AppImage. The default LinuxDeploy packaging is unchanged.
+- Track groups/folders in the Song-Editor (upstream #735): add a
+  group track from the track-actions toolbar or the "+ Add track"
+  menu, then use the track-head menu ("Add to group above",
+  "Remove from group", "Ungroup all tracks") or click the folder
+  label to collapse/expand. Children are drawn indented under
+  their group header; group mute silences children and group solo
+  unmutes them. Membership and the collapsed state are saved in
+  the project file (`groupparent`/`groupcollapsed` attributes).
 - Persistent log file (`3ms.log` in the working directory, rotated at
   5 MiB) on all platforms; Qt messages are mirrored to stderr and the log.
 - `--diagnostics <file>` command-line option that writes version, platform,

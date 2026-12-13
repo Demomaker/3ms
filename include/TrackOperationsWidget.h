@@ -90,6 +90,12 @@ private slots:
 	void recordingOff();
 	void clearTrack(); //!< Clears all Clips from the track
 
+	//! Group (folder track) actions
+	void toggleGroupCollapsed();
+	void ungroupAllTracks();
+	void addToGroupAbove();
+	void removeFromGroup();
+
 	//! @brief Render this instrument track to audio and replace its
 	//! playback with a frozen sample track (the original track is
 	//! muted, not deleted). See freezeTrack() in the .cpp file.

@@ -514,6 +514,12 @@ bool TrackContentWidget::pasteSelection( TimePos clipPos, const QMimeData * md, 
 		if (offset == 0 && initialTrackIndex == currentTrackIndex) { pos += shift; }
 
 		Clip * clip = t->createClip( pos );
+		if( clip == nullptr )
+		{
+			// e.g. pasting onto a group/folder track row, which
+			// never holds clips - skip this clip
+			continue;
+		}
 		clip->restoreState( clipElement );
 		clip->movePosition(pos); // Because we restored the state, we need to move the Clip again.
 		if( wasSelection )

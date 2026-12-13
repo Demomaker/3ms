@@ -38,6 +38,7 @@
 #include "AutomationTrack.h"
 #include "ConfigManager.h"
 #include "Engine.h"
+#include "GroupTrack.h"
 #include "InstrumentTrack.h"
 #include "PatternStore.h"
 #include "PatternTrack.h"
@@ -67,6 +68,16 @@ Track::Track(Type type, TrackContainer* tc)
 Track::~Track()
 {
 	lock();
+
+	// If this is a group header being deleted, ungroup its children
+	for (const auto& track : m_trackContainer->tracks())
+	{
+		if (track->m_groupParent == this)
+		{
+			track->m_groupParent = nullptr;
+		}
+	}
+
 	emit destroyedTrack();
 
 	while (!m_clips.empty())
@@ -97,6 +108,7 @@ Track * Track::create( Type tt, TrackContainer * tc )
 		case Type::Automation: t = new class AutomationTrack( tc ); break;
 		case Type::HiddenAutomation:
 						t = new class AutomationTrack( tc, true ); break;
+		case Type::Group: t = new class GroupTrack( tc ); break;
 		default: break;
 	}
 
@@ -143,6 +155,12 @@ Track* Track::clone()
 	cloneState(doc, parent);
 	Track* t = create(parent.firstChild().toElement(), m_trackContainer);
 
+	// Keep the clone in the same group as the original
+	if (t && m_groupParent)
+	{
+		t->setGroupParent(m_groupParent);
+	}
+
 	AutomationClip::resolveAllIDs();
 	return t;
 }
@@ -169,6 +187,28 @@ void Track::saveTrack(QDomDocument& doc, QDomElement& element, bool presetMode)
 	if (m_color.has_value())
 	{
 		element.setAttribute("color", m_color->name());
+	}
+
+	if (!presetMode)
+	{
+		if (isGroup() && m_groupCollapsed)
+		{
+			element.setAttribute("groupcollapsed", 1);
+		}
+		if (m_groupParent && m_trackContainer)
+		{
+			// Persist the parent as its index in the container's
+			// track list; resolved on load once all tracks exist.
+			const auto& siblings = m_trackContainer->tracks();
+			for (int i = 0; i < static_cast<int>(siblings.size()); ++i)
+			{
+				if (siblings[i] == m_groupParent)
+				{
+					element.setAttribute("groupparent", i);
+					break;
+				}
+			}
+		}
 	}
 	
 	QDomElement tsDe = doc.createElement( nodeName() );
@@ -205,6 +245,12 @@ void Track::loadTrack(const QDomElement& element, bool presetMode)
 	// Get the mutedBeforeSolo value so we can recover the muted state if any solo was active.
 	// Older project files that didn't have this attribute will set the value to false (issue 5562)
 	m_mutedBeforeSolo = QVariant( element.attribute( "mutedBeforeSolo", "0" ) ).toBool();
+
+	if (!presetMode)
+	{
+		m_groupCollapsed = QVariant( element.attribute( "groupcollapsed", "0" ) ).toBool();
+		m_pendingGroupParentIndex = element.attribute( "groupparent", "-1" ).toInt();
+	}
 
 	if (element.hasAttribute("color"))
 	{
@@ -491,7 +537,8 @@ void Track::toggleSolo()
 				track->m_mutedBeforeSolo = track->isMuted();
 			}
 			// Don't mute AutomationTracks (keep their original state) unless we are on the sololegacybehavior mode
-			if (track == this)
+			// Soloing a group also unmutes its children
+			if (track == this || (isGroup() && track->groupParent() == this))
 			{
 				track->setMuted(false);
 			}
@@ -520,6 +567,61 @@ void Track::setColor(const std::optional<QColor>& color)
 {
 	m_color = color;
 	emit colorChanged();
+}
+
+
+
+void Track::setGroupParent(Track* parent)
+{
+	if (parent == nullptr)
+	{
+		m_groupParent = nullptr;
+		return;
+	}
+	// Only non-group tracks can be children, only group headers
+	// can be parents, and both must live in the same container.
+	if (isGroup() || !parent->isGroup() || parent == this
+		|| parent->m_trackContainer != m_trackContainer)
+	{
+		return;
+	}
+	m_groupParent = parent;
+}
+
+
+
+std::vector<Track*> Track::groupChildren() const
+{
+	std::vector<Track*> children;
+	if (m_trackContainer)
+	{
+		for (const auto& track : m_trackContainer->tracks())
+		{
+			if (track->m_groupParent == this)
+			{
+				children.push_back(track);
+			}
+		}
+	}
+	return children;
+}
+
+
+
+bool Track::isEffectivelyMuted() const
+{
+	if (isMuted())
+	{
+		return true;
+	}
+	for (const Track* parent = m_groupParent; parent; parent = parent->m_groupParent)
+	{
+		if (parent->isMuted())
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 BoolModel *Track::getMutedModel()

@@ -80,6 +80,7 @@ public:
 		Video,
 		Automation,
 		HiddenAutomation,
+		Group,
 		Count
 	} ;
 
@@ -257,6 +258,32 @@ public:
 	auto color() const -> const std::optional<QColor>& { return m_color; }
 	void setColor(const std::optional<QColor>& color);
 
+	//! @brief Track grouping (folder tracks, upstream #735)
+	//!
+	//! A Group track is a header/folder with no clips of its own.
+	//! Other tracks may name it as their group parent; the Song
+	//! Editor draws children indented under the header and can
+	//! collapse them away. Group headers are top-level: they
+	//! cannot themselves be children (no nested groups in v1).
+
+	bool isGroup() const { return m_type == Type::Group; }
+	Track * groupParent() const { return m_groupParent; }
+	void setGroupParent( Track * parent );
+
+	//! @brief Tracks in the same container whose group parent is this track
+	std::vector<Track*> groupChildren() const;
+
+	//! @brief Collapse state of a Group track (children hidden in the editor)
+	bool groupCollapsed() const { return m_groupCollapsed; }
+	void setGroupCollapsed( bool collapsed ) { m_groupCollapsed = collapsed; }
+
+	//! @brief Own mute state plus any ancestor group's mute state
+	bool isEffectivelyMuted() const;
+
+	//! @brief Pending group-parent container index from XML load
+	int pendingGroupParentIndex() const { return m_pendingGroupParentIndex; }
+	void clearPendingGroupParentIndex() { m_pendingGroupParentIndex = -1; }
+
 	bool isMutedBeforeSolo() const
 	{
 		return m_mutedBeforeSolo;
@@ -315,6 +342,12 @@ protected:
 
 private:
 	bool m_mutedBeforeSolo;
+
+	Track * m_groupParent = nullptr;
+	bool m_groupCollapsed = false;
+	// Container index of the group parent read from XML, resolved
+	// by TrackContainer::loadSettings once all tracks exist (-1 = none)
+	int m_pendingGroupParentIndex = -1;
 
 	clipVector m_clips;
 

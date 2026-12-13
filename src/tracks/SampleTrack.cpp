@@ -156,6 +156,12 @@ bool SampleTrack::play( const TimePos & _start, const f_cnt_t _frames,
 				auto smpHandle = new SampleRecordHandle(st);
 				handle = smpHandle;
 			}
+			else if( isEffectivelyMuted() )
+			{
+				// Muted directly or via its group: stay silent
+				// (recording above is unaffected by mute)
+				continue;
+			}
 			else
 			{
 				auto smpHandle = new SamplePlayHandle(st);

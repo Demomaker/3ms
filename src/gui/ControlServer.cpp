@@ -101,6 +101,7 @@ QString trackTypeName( Track::Type type )
 	case Track::Type::Sample: return QStringLiteral( "sample" );
 	case Track::Type::Automation: return QStringLiteral( "automation" );
 	case Track::Type::HiddenAutomation: return QStringLiteral( "hidden-automation" );
+	case Track::Type::Group: return QStringLiteral( "group" );
 	case Track::Type::Event: return QStringLiteral( "event" );
 	case Track::Type::Video: return QStringLiteral( "video" );
 	default: return QStringLiteral( "unknown" );
@@ -540,6 +541,8 @@ QJsonObject ControlServer::cmdProjectInfo()
 		t["type"] = trackTypeName( track->type() );
 		t["muted"] = track->isMuted();
 		t["solo"] = track->isSolo();
+		t["groupParent"] = track->groupParent() ? track->groupParent()->name() : QString();
+		t["groupCollapsed"] = track->groupCollapsed();
 		QJsonArray clips;
 		for( auto * clip : track->getClips() )
 		{

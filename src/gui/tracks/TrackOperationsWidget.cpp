@@ -54,6 +54,7 @@
 #include "Song.h"
 #include "StringPairDrag.h"
 #include "Track.h"
+#include "TrackContainer.h"
 #include "TrackContainerView.h"
 #include "TrackGrip.h"
 #include "TrackView.h"
@@ -249,6 +250,35 @@ void TrackOperationsWidget::resetClipColors()
 }
 
 
+namespace
+{
+
+// Nearest group header above the given track in container order
+Track* groupHeaderAbove(Track* track)
+{
+	if (!track || !track->trackContainer())
+	{
+		return nullptr;
+	}
+	Track* found = nullptr;
+	for (auto* t : track->trackContainer()->tracks())
+	{
+		if (t == track)
+		{
+			break;
+		}
+		if (t->isGroup())
+		{
+			found = t;
+		}
+	}
+	return found;
+}
+
+} // anonymous namespace
+
+
+
 void TrackOperationsWidget::updateMenu()
 {
 	QMenu * toMenu = m_trackOps->menu();
@@ -289,6 +319,34 @@ void TrackOperationsWidget::updateMenu()
 		toMenu->addAction( tr( "Turn all recording off" ), this, SLOT(recordingOff()));
 	}
 
+	// Group (folder track) actions, Song-Editor only
+	if (auto* track = m_trackView->getTrack())
+	{
+		if (track->isGroup())
+		{
+			toMenu->addSeparator();
+			toMenu->addAction(track->groupCollapsed() ? tr("Expand group") : tr("Collapse group"),
+								this, SLOT(toggleGroupCollapsed()));
+			auto* ungroupAll = toMenu->addAction(tr("Ungroup all tracks"),
+								this, SLOT(ungroupAllTracks()));
+			ungroupAll->setEnabled(!track->groupChildren().empty());
+		}
+		else if (m_trackView->trackContainerView()->model() == Engine::getSong())
+		{
+			toMenu->addSeparator();
+			if (track->groupParent())
+			{
+				toMenu->addAction(tr("Remove from group"), this, SLOT(removeFromGroup()));
+			}
+			else
+			{
+				auto* addAbove = toMenu->addAction(tr("Add to group above"),
+								this, SLOT(addToGroupAbove()));
+				addAbove->setEnabled(groupHeaderAbove(track) != nullptr);
+			}
+		}
+	}
+
 	toMenu->addSeparator();
 
 	QMenu* colorMenu = toMenu->addMenu(tr("Track color"));
@@ -299,6 +357,85 @@ void TrackOperationsWidget::updateMenu()
 	colorMenu->addSeparator();
 	colorMenu->addAction(tr("Reset clip colors"), this, SLOT(resetClipColors()));
 }
+
+
+void TrackOperationsWidget::toggleGroupCollapsed()
+{
+	auto* track = m_trackView->getTrack();
+	if (!track || !track->isGroup())
+	{
+		return;
+	}
+	track->addJournalCheckPoint();
+	track->setGroupCollapsed(!track->groupCollapsed());
+	m_trackView->trackContainerView()->applyGroupVisibility();
+	m_trackView->update();
+	if (auto song = Engine::getSong())
+	{
+		song->setModified();
+	}
+}
+
+
+
+void TrackOperationsWidget::ungroupAllTracks()
+{
+	auto* track = m_trackView->getTrack();
+	if (!track || !track->isGroup())
+	{
+		return;
+	}
+	for (auto* child : track->groupChildren())
+	{
+		child->addJournalCheckPoint();
+		child->setGroupParent(nullptr);
+	}
+	m_trackView->trackContainerView()->applyGroupVisibility();
+	if (auto song = Engine::getSong())
+	{
+		song->setModified();
+	}
+}
+
+
+
+void TrackOperationsWidget::addToGroupAbove()
+{
+	auto* track = m_trackView->getTrack();
+	if (!track || track->groupParent())
+	{
+		return;
+	}
+	if (auto* header = groupHeaderAbove(track))
+	{
+		track->addJournalCheckPoint();
+		track->setGroupParent(header);
+		m_trackView->trackContainerView()->applyGroupVisibility();
+		if (auto song = Engine::getSong())
+		{
+			song->setModified();
+		}
+	}
+}
+
+
+
+void TrackOperationsWidget::removeFromGroup()
+{
+	auto* track = m_trackView->getTrack();
+	if (!track || !track->groupParent())
+	{
+		return;
+	}
+	track->addJournalCheckPoint();
+	track->setGroupParent(nullptr);
+	m_trackView->trackContainerView()->applyGroupVisibility();
+	if (auto song = Engine::getSong())
+	{
+		song->setModified();
+	}
+}
+
 
 
 void TrackOperationsWidget::toggleRecording( bool on )

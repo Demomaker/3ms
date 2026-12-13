@@ -102,6 +102,7 @@ signals:
 	void trackAdded( lmms::Track * _track );
 	void trackRemoved();
 	void trackMoved();
+	void tracksLoaded();
 
 protected:
 	static AutomatedValueMap automatedValuesFromTracks(const TrackList &tracks, TimePos timeStart, int clipNum = -1);
