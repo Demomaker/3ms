@@ -151,12 +151,18 @@ namespace gui
 {
 
 
-class TripleOscillatorView : public InstrumentViewFixedSize
+class TripleOscillatorView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	TripleOscillatorView( Instrument * _instrument, QWidget * _parent );
 	~TripleOscillatorView() override = default;
+
+	// Resizable (layout-based view; knobs keep their fixed size,
+	// extra space goes to layout stretch - no distortion)
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 420); }
+	QSize minimumSizeHint() const override { return QSize(560, 340); }
 
 
 private:
