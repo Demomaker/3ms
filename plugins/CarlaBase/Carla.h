@@ -294,13 +294,20 @@ private:
 
 // -------------------------------------------------------------------
 
-class CarlaInstrumentView : public InstrumentViewFixedSize
+class CarlaInstrumentView : public InstrumentView
 {
     Q_OBJECT
 
 public:
     CarlaInstrumentView(CarlaInstrument* const instrument, QWidget* const parent);
     ~CarlaInstrumentView() override;
+
+    // Not fixed-size: the 250px default made the instrument
+    // window a narrow clipped strip (buttons/slot art cut off).
+    // The real rack GUI is a separate native window (Show GUI);
+    // this view just needs room for its buttons and artwork.
+    QSize sizeHint() const override { return QSize(880, 560); }
+    QSize minimumSizeHint() const override { return QSize(420, 320); }
 
 private slots:
     void toggleUI(bool);
