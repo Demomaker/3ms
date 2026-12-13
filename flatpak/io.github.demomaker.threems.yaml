@@ -1,0 +1,218 @@
+# Flatpak manifest for 3MS (upstream LMMS #4109).
+#
+# Adaptation of the Flathub io.lmms.LMMS manifest for the 3MS fork:
+# KDE Platform 6.11 / Qt 6 (instead of the old PyQt base app),
+# Carla and Wine/VST bridges disabled in v1 (both need host-side
+# ecosystems that do not sandbox cleanly yet; LV2/LADSPA via the
+# LinuxAudio.Plugins extension work). The app source `commit`
+# below must be bumped per release (and pushed before building).
+app-id: io.github.demomaker.threems
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: 3ms
+rename-icon: 3ms
+rename-mime-file: 3ms.xml
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=xdg-run/pipewire-0
+  - --filesystem=home
+  - --env=TMPDIR=/var/tmp
+  - --env=ALSA_CONFIG_PATH=
+add-extensions:
+  org.freedesktop.LinuxAudio.Plugins:
+    directory: extensions/Plugins
+    version: '25.08'
+    add-ld-path: lib
+    merge-dirs: ladspa;dssi;lv2;vst;vst3
+    subdirectories: true
+    no-autodownload: true
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/info
+  - '*.la'
+  - '*.a'
+modules:
+  - shared-modules/linux-audio/fftw3f.json
+  # lame first: libsndfile picks it up and records a proper
+  # DT_NEEDED instead of leaving undefined symbols. 3.101, not
+  # shared-modules' 3.99.5: libsndfile needs
+  # lame_encode_buffer_interleaved_int (added in LAME 3.100).
+  - name: lame
+    config-opts:
+      - --disable-frontend
+    build-options:
+      env:
+        # GCC 14+ promoted several old-C diagnostics to errors
+        CFLAGS: -std=gnu17 -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-int-conversion
+    sources:
+      - type: archive
+        url: https://downloads.sourceforge.net/project/lame/lame/3.101/lame-3.101.tar.gz
+        sha256: 7578af6eebd578b2bd64e468fac4ae1f03670a7e028166e67f855674b9b6aeac
+  - name: libsndfile
+    build-options:
+      env:
+        # ALAC sources use 'false' as an enum constant, which
+        # stops compiling under GCC 15's default C23 mode; and
+        # mpeg_l3_encode.c calls a lame function that the lame
+        # 3.99.5 header declares only implicitly (an error
+        # under GCC 14+ defaults, a warning before)
+        CFLAGS: -std=gnu17 -Wno-implicit-function-declaration
+    sources:
+      - type: archive
+        url: https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz
+        sha256: 3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e
+  - name: libsamplerate
+    sources:
+      - type: archive
+        url: https://github.com/libsndfile/libsamplerate/releases/download/0.2.2/libsamplerate-0.2.2.tar.xz
+        sha256: 3258da280511d24b49d6b08615bbe824d0cacc9842b0e4caf11c52cf2b043893
+  - name: libogg
+    sources:
+      - type: archive
+        url: https://downloads.xiph.org/releases/ogg/libogg-1.3.5.tar.gz
+        sha256: 0eb4b4b9420a0f51db142ba3f9c64b333f826532dc0f48c6410ae51f4799b664
+  - name: libvorbis
+    sources:
+      - type: archive
+        url: https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.gz
+        sha256: 0e982409a9c3fc82ee06e08205b1355e5c6aa4c36bca58146ef399621b0ce5ab
+  - shared-modules/linux-audio/fluidsynth2.json
+  - shared-modules/linux-audio/stk.json
+  - name: SDL2
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      # SDL 2.30's PipeWire driver predates the PipeWire 1.x
+      # headers in the KDE SDK; 3MS has its own PipeWire backend
+      - -DSDL_PIPEWIRE=OFF
+    sources:
+      - type: archive
+        url: https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz
+        sha256: ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea
+  - name: portaudio
+    config-opts:
+      - --disable-static
+      - --without-oss
+    sources:
+      - type: archive
+        url: https://github.com/PortAudio/portaudio/archive/refs/tags/v19.7.0.tar.gz
+        sha256: 5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0
+  - name: gig
+    config-opts:
+      - --disable-static
+    post-install:
+      # libgig installs into lib/libgig/, which the dynamic
+      # loader does not search inside the Flatpak (distros pick
+      # it up via ldconfig cache); move the libs next to the
+      # other /app/lib libraries
+      - mv /app/lib/libgig/libgig.so* /app/lib/
+      - mv /app/lib/libgig/libakai.so* /app/lib/
+    sources:
+      - type: archive
+        url: http://download.linuxsampler.org/packages/libgig-4.1.0.tar.bz2
+        sha256: 06a280278a323963042acdf13b092644cceb43ef367fcbb9ca7bbedff132bd0b
+  - shared-modules/linux-audio/lilv.json
+  - name: suil
+    buildsystem: meson
+    config-opts:
+      - -Dqt6=enabled
+      - -Dqt5=disabled
+      - -Dgtk2=disabled
+      - -Dgtk3=enabled
+      - -Dx11=enabled
+      - -Ddocs=disabled
+      - -Dtests=disabled
+    sources:
+      - type: archive
+        url: https://gitlab.com/lv2/suil/-/archive/v0.10.26/suil-v0.10.26.tar.gz
+        sha256: 7087e6eb13d4a5ebfd5be6c59277ec068bbcfe60b90db3bb58e58d79c0f2d465
+  # Perl modules needed at build time by the SWH LADSPA plugin
+  # build (List::MoreUtils); installed to a fixed path so the
+  # PERL5LIB below does not depend on the SDK's perl version.
+  # Removed from /app by the app module's cleanup.
+  - name: Exporter-Tiny
+    buildsystem: simple
+    build-commands:
+      - perl Makefile.PL INSTALLDIRS=site PREFIX=/app INSTALLSITELIB=/app/lib/perl5/site_perl INSTALLSITEARCH=/app/lib/perl5/site_perl
+      - make -j $FLATPAK_BUILDER_N_JOBS
+      - make install
+    sources:
+      - type: archive
+        url: https://cpan.metacpan.org/authors/id/T/TO/TOBYINK/Exporter-Tiny-1.006002.tar.gz
+        sha256: 6f295e2cbffb1dbc15bdb9dadc341671c1e0cd2bdf2d312b17526273c322638d
+  - name: List-MoreUtils-XS
+    buildsystem: simple
+    build-commands:
+      - perl Makefile.PL INSTALLDIRS=site PREFIX=/app INSTALLSITELIB=/app/lib/perl5/site_perl INSTALLSITEARCH=/app/lib/perl5/site_perl
+      - make -j $FLATPAK_BUILDER_N_JOBS
+      - make install
+    post-install:
+      # ExtUtils installs the .so read-only, which breaks
+      # flatpak-builder's strip phase (eu-strip needs write access)
+      - chmod -R u+w /app/lib/perl5/site_perl
+    sources:
+      - type: archive
+        url: https://cpan.metacpan.org/authors/id/R/RE/REHSACK/List-MoreUtils-XS-0.430.tar.gz
+        sha256: e8ce46d57c179eecd8758293e9400ff300aaf20fefe0a9d15b9fe2302b9cb242
+  - name: List-MoreUtils
+    buildsystem: simple
+    build-commands:
+      - perl Makefile.PL INSTALLDIRS=site PREFIX=/app INSTALLSITELIB=/app/lib/perl5/site_perl INSTALLSITEARCH=/app/lib/perl5/site_perl
+      - make -j $FLATPAK_BUILDER_N_JOBS
+      - make install
+    sources:
+      - type: archive
+        url: https://cpan.metacpan.org/authors/id/R/RE/REHSACK/List-MoreUtils-0.430.tar.gz
+        sha256: 63b1f7842cd42d9b538d1e34e0330de5ff1559e4c2737342506418276f646527
+  - name: fltk
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DFLTK_BUILD_SHARED_LIBS=ON
+      - -DFLTK_BACKEND_WAYLAND=ON
+      - -DFLTK_USE_LIBDECOR_GTK=OFF
+      - -DFLTK_BUILD_TEST=OFF
+      - -DFLTK_BUILD_GL=OFF
+    cleanup:
+      - /share/doc
+    sources:
+      - type: archive
+        url: https://github.com/fltk/fltk/archive/27d991f046bdebb12bfd58f7c05a19f135979c29.tar.gz
+        sha256: c4446682d7a90ad4d14ea73c7ba4e78b8953fd95a49493d2abac8a97753ce6d8
+  - name: 3ms
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DTARGET_UARCH=official
+      - -DWANT_QT6=ON
+      - -DWANT_VST=OFF
+      - -DWANT_CARLA=OFF
+      - -DWANT_CPACK_TARBALL=ON
+      - -DUSE_WERROR=OFF
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    build-options:
+      env:
+        PERL5LIB: /app/lib/perl5/site_perl
+    cleanup:
+      - /share/bash-completion
+      - /lib/perl5
+    post-install:
+      - install -Dm644 ../io.github.demomaker.threems.metainfo.xml /app/share/metainfo/io.github.demomaker.threems.metainfo.xml
+      - mv ${FLATPAK_DEST}/bin/3ms ${FLATPAK_DEST}/bin/3ms.bin
+      - install -Dm755 ../3ms-wrap.sh ${FLATPAK_DEST}/bin/3ms
+      - install -d /app/extensions/Plugins
+    sources:
+      - type: git
+        url: https://github.com/Demomaker/3ms.git
+        commit: fdd3a15dc190a5d687deef539e6de66804e8145f
+      - type: file
+        path: 3ms-wrap.sh
+      - type: file
+        path: ../cmake/linux/io.github.demomaker.threems.metainfo.xml

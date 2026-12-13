@@ -47,6 +47,14 @@ Versions prior to this changelog were documented in the GitHub release notes
   own libc/dynamic linker (no FUSE needed, runs on any distro);
   verified `--version` and headless demo renders from the produced
   AppImage. The default LinuxDeploy packaging is unchanged.
+- Flatpak packaging (`flatpak/io.github.demomaker.threems.yaml`,
+  upstream #4109): KDE Platform 6.11 runtime, LinuxAudio plugins
+  extension for third-party LV2/LADSPA/VST3 Flatpaks, PipeWire
+  audio through the sandbox sockets. Carla/Wine-VST are disabled
+  in v1 (see `flatpak/README.md`). The reverse-DNS id changed
+  from `io.github.demomaker.3ms` to `io.github.demomaker.threems`
+  (Flatpak ids may not have numeric-leading segments), and the
+  icon tree gained an `index.theme`.
 - Track groups/folders in the Song-Editor (upstream #735): add a
   group track from the track-actions toolbar or the "+ Add track"
   menu, then use the track-head menu ("Add to group above",
