@@ -306,6 +306,9 @@ public:
     // window a narrow clipped strip (buttons/slot art cut off).
     // The real rack GUI is a separate native window (Show GUI);
     // this view just needs room for its buttons and artwork.
+    // isResizable() matters: without it InstrumentTrackWindow
+    // locks the window to sizeHint() even in tabbed mode.
+    bool isResizable() const override { return true; }
     QSize sizeHint() const override { return QSize(880, 560); }
     QSize minimumSizeHint() const override { return QSize(420, 320); }
 
