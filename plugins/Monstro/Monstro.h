@@ -560,7 +560,7 @@ namespace gui
 {
 
 
-class MonstroView : public InstrumentViewFixedSize
+class MonstroView : public InstrumentView
 {
 	Q_OBJECT
 public:
@@ -568,25 +568,27 @@ public:
 					QWidget * _parent );
 	~MonstroView() override = default;
 
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(900, 640); }
+	QSize minimumSizeHint() const override { return QSize(700, 480); }
+
 protected slots:
 	void updateLayout();
 
 private:
 	void modelChanged() override;
 
-	void setWidgetBackground( QWidget * _widget, const QString & _pic );
 	QWidget * setupOperatorsView( QWidget * _parent );
 	QWidget * setupMatrixView( QWidget * _parent );
 
 	template<class T = Knob>
-	auto makeKnob(QWidget* view, int x, int y, const QString& hint,
+	auto makeKnob(QWidget* view, const QString& label, const QString& hint,
 		const QString& unit, const QString& objName) -> T*
 	{
-		T* knob = new T(KnobType::Styled, view);
-		knob->move(x, y);
+		T* knob = new T(KnobType::Bright26, label, view, Knob::LabelRendering::LegacyFixedFontSize);
 		knob->setHintText(hint, unit);
 		knob->setObjectName(objName);
-		knob->setFixedSize(20, 20);
+		knob->setToolTip(hint);
 		return knob;
 	}
 

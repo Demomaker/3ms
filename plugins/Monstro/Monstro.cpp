@@ -26,6 +26,12 @@
 
 
 #include "ComboBox.h"
+
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include "Engine.h"
 #include "InstrumentTrack.h"
 #include "lmms_math.h"
@@ -1474,30 +1480,27 @@ namespace gui
 {
 
 
+
 MonstroView::MonstroView( Instrument * _instrument,
 					QWidget * _parent ) :
-					InstrumentViewFixedSize( _instrument, _parent )
+					InstrumentView( _instrument, _parent )
 {
+	setAutoFillBackground( true );
+
 	m_operatorsView = setupOperatorsView( this );
-	setWidgetBackground( m_operatorsView, "artwork_op" );
 	m_operatorsView->show();
-	m_operatorsView->move( 0, 0 );
 
 	m_matrixView = setupMatrixView( this );
-	setWidgetBackground( m_matrixView, "artwork_mat" );
 	m_matrixView->hide();
-	m_matrixView->move( 0, 0 );
 
 // "tab buttons"
 
 	auto m_opViewButton = new PixmapButton(this, nullptr);
-	m_opViewButton -> move( 0,0 );
 	m_opViewButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "opview_active" ) );
 	m_opViewButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "opview_inactive" ) );
 	m_opViewButton->setToolTip(tr("Operators view"));
 
 	auto m_matViewButton = new PixmapButton(this, nullptr);
-	m_matViewButton -> move( 125,0 );
 	m_matViewButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "matview_active" ) );
 	m_matViewButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "matview_inactive" ) );
 	m_matViewButton->setToolTip(tr("Matrix view"));
@@ -1508,6 +1511,22 @@ MonstroView::MonstroView( Instrument * _instrument,
 
 	connect( m_opViewButton, SIGNAL( clicked() ), this, SLOT( updateLayout() ) );
 	connect( m_matViewButton, SIGNAL( clicked() ), this, SLOT( updateLayout() ) );
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 8 );
+
+	auto * tabRow = new QHBoxLayout;
+	tabRow->setSpacing( 6 );
+	tabRow->addWidget( m_opViewButton );
+	tabRow->addWidget( m_matViewButton );
+	tabRow->addStretch( 1 );
+	mainLayout->addLayout( tabRow );
+
+	auto * stackGrid = new QGridLayout;
+	stackGrid->addWidget( m_operatorsView, 0, 0 );
+	stackGrid->addWidget( m_matrixView, 0, 0 );
+	mainLayout->addLayout( stackGrid, 1 );
 }
 
 
@@ -1648,138 +1667,204 @@ void MonstroView::modelChanged()
 }
 
 
-void MonstroView::setWidgetBackground( QWidget * _widget, const QString & _pic )
-{
-	_widget->setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( _widget->backgroundRole(),
-		PLUGIN_NAME::getIconPixmap( _pic.toLatin1().constData() ) );
-	_widget->setPalette( pal );
-}
-
-
 QWidget * MonstroView::setupOperatorsView( QWidget * _parent )
 {
 	// operators view
 
 	auto view = new QWidget(_parent);
-	view-> setFixedSize( 250, 250 );
+	auto * viewLayout = new QVBoxLayout( view );
+	viewLayout->setContentsMargins( 0, 0, 0, 0 );
+	viewLayout->setSpacing( 10 );
 
-	auto makeTinyLed = [=](int x, int y, const QString& tooltip) -> PixmapButton* {
-		auto pb = new PixmapButton(view, nullptr);
+	auto makeTinyLed = [this, view]( const char * caption, const char * tooltip ) {
+		auto * wrap = new QWidget( view );
+		auto * lay = new QVBoxLayout( wrap );
+		lay->setContentsMargins( 0, 0, 0, 0 );
+		lay->setSpacing( 1 );
+		auto * pb = new PixmapButton(wrap, nullptr);
 		pb->setCheckable(true);
-		pb->move(x, y);
 		pb->setActiveGraphic(PLUGIN_NAME::getIconPixmap("tinyled_on"));
 		pb->setInactiveGraphic(PLUGIN_NAME::getIconPixmap("tinyled_off"));
-		pb->setToolTip(tooltip);
-		return pb;
+		pb->setToolTip(tr(tooltip));
+		lay->addWidget( pb, 0, Qt::AlignHCenter );
+		auto * cap = new QLabel( tr( caption ), wrap );
+		cap->setAlignment( Qt::AlignHCenter );
+		lay->addWidget( cap );
+		(void) this;
+		return std::pair<PixmapButton*, QWidget*>{ pb, wrap };
+	};
+	auto knobRow = []( std::initializer_list<Knob*> knobs ) {
+		auto * row = new QHBoxLayout;
+		row->setSpacing( 10 );
+		for( auto * knob : knobs )
+		{
+			row->addWidget( knob );
+		}
+		row->addStretch( 1 );
+		return row;
+	};
+	auto makeWaveCombo = [view]() {
+		auto * combo = new ComboBox( view );
+		combo->setMinimumWidth( 90 );
+		return combo;
+	};
+	auto modButton = [view]( const char * caption, const char * active, const char * inactive, const char * tip ) {
+		auto * wrap = new QWidget( view );
+		auto * lay = new QVBoxLayout( wrap );
+		lay->setContentsMargins( 0, 0, 0, 0 );
+		lay->setSpacing( 1 );
+		auto * btn = new PixmapButton(wrap, nullptr);
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( active ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( inactive ) );
+		btn->setToolTip(tr(tip));
+		lay->addWidget( btn, 0, Qt::AlignHCenter );
+		auto * cap = new QLabel( tr( caption ), wrap );
+		cap->setAlignment( Qt::AlignHCenter );
+		lay->addWidget( cap );
+		return std::pair<PixmapButton*, QWidget*>{ btn, wrap };
 	};
 
-	m_osc1VolKnob = makeKnob<VolumeKnob>(view, KNOBCOL1, O1ROW, tr("Volume"), "%", "osc1Knob");
-	m_osc1PanKnob = makeKnob(view, KNOBCOL2, O1ROW, tr("Panning"), "", "osc1Knob");
-	m_osc1CrsKnob = makeKnob(view, KNOBCOL3, O1ROW, tr("Coarse detune"), tr(" semitones"), "osc1Knob");
-	m_osc1FtlKnob = makeKnob(view, KNOBCOL4, O1ROW, tr("Fine tune left"), tr(" cents"), "osc1Knob");
-	m_osc1FtrKnob = makeKnob(view, KNOBCOL5, O1ROW, tr("Fine tune right"), tr(" cents"), "osc1Knob");
-	m_osc1SpoKnob = makeKnob(view, KNOBCOL6, O1ROW, tr("Stereo phase offset"), tr(" deg"), "osc1Knob");
-	m_osc1PwKnob  = makeKnob(view, KNOBCOL7, O1ROW, tr("Pulse width"), "%", "osc1Knob");
+	// Oscillator 1
+	m_osc1VolKnob = makeKnob<VolumeKnob>(view, tr("VOL"), tr("Volume"), "%", "osc1Knob");
+	m_osc1PanKnob = makeKnob(view, tr("PAN"), tr("Panning"), "", "osc1Knob");
+	m_osc1CrsKnob = makeKnob(view, tr("CRS"), tr("Coarse detune"), tr(" semitones"), "osc1Knob");
+	m_osc1FtlKnob = makeKnob(view, tr("FTL"), tr("Fine tune left"), tr(" cents"), "osc1Knob");
+	m_osc1FtrKnob = makeKnob(view, tr("FTR"), tr("Fine tune right"), tr(" cents"), "osc1Knob");
+	m_osc1SpoKnob = makeKnob(view, tr("SPO"), tr("Stereo phase offset"), tr(" deg"), "osc1Knob");
+	m_osc1PwKnob  = makeKnob(view, tr("PW"), tr("Pulse width"), "%", "osc1Knob");
+	auto [o1ssr, o1ssrW] = makeTinyLed( "SSR", "Send sync on pulse rise" ); m_osc1SSRButton = o1ssr;
+	auto [o1ssf, o1ssfW] = makeTinyLed( "SSF", "Send sync on pulse fall" ); m_osc1SSFButton = o1ssf;
 
-	m_osc1SSRButton = makeTinyLed(230, 34, tr("Send sync on pulse rise"));
-	m_osc1SSFButton = makeTinyLed(230, 44, tr("Send sync on pulse fall"));
+	auto * osc1Group = new QGroupBox( tr( "Oscillator 1" ), view );
+	auto * osc1Row = knobRow( { m_osc1VolKnob, m_osc1PanKnob, m_osc1CrsKnob, m_osc1FtlKnob, m_osc1FtrKnob, m_osc1SpoKnob, m_osc1PwKnob } );
+	osc1Row->addWidget( o1ssrW );
+	osc1Row->addWidget( o1ssfW );
+	osc1Group->setLayout( osc1Row );
+	viewLayout->addWidget( osc1Group );
 
-	m_osc2VolKnob = makeKnob<VolumeKnob>(view, KNOBCOL1, O2ROW, tr("Volume"), "%", "osc2Knob");
-	m_osc2PanKnob = makeKnob(view, KNOBCOL2, O2ROW, tr("Panning"), "", "osc2Knob");
-	m_osc2CrsKnob = makeKnob(view, KNOBCOL3, O2ROW, tr("Coarse detune"), tr(" semitones" ), "osc2Knob");
-	m_osc2FtlKnob = makeKnob(view, KNOBCOL4, O2ROW, tr("Fine tune left"), tr(" cents" ), "osc2Knob");
-	m_osc2FtrKnob = makeKnob(view, KNOBCOL5, O2ROW, tr("Fine tune right"), tr(" cents" ), "osc2Knob");
-	m_osc2SpoKnob = makeKnob(view, KNOBCOL6, O2ROW, tr("Stereo phase offset"), tr(" deg" ), "osc2Knob");
+	// Oscillator 2
+	m_osc2VolKnob = makeKnob<VolumeKnob>(view, tr("VOL"), tr("Volume"), "%", "osc2Knob");
+	m_osc2PanKnob = makeKnob(view, tr("PAN"), tr("Panning"), "", "osc2Knob");
+	m_osc2CrsKnob = makeKnob(view, tr("CRS"), tr("Coarse detune"), tr(" semitones" ), "osc2Knob");
+	m_osc2FtlKnob = makeKnob(view, tr("FTL"), tr("Fine tune left"), tr(" cents" ), "osc2Knob");
+	m_osc2FtrKnob = makeKnob(view, tr("FTR"), tr("Fine tune right"), tr(" cents" ), "osc2Knob");
+	m_osc2SpoKnob = makeKnob(view, tr("SPO"), tr("Stereo phase offset"), tr(" deg" ), "osc2Knob");
+	m_osc2WaveBox = makeWaveCombo();
+	auto [o2sh, o2shW] = makeTinyLed( "HARD", "Hard sync oscillator 2" ); m_osc2SyncHButton = o2sh;
+	auto [o2sr, o2srW] = makeTinyLed( "REV", "Reverse sync oscillator 2" ); m_osc2SyncRButton = o2sr;
 
-	m_osc2WaveBox = new ComboBox( view );
-	m_osc2WaveBox -> setGeometry( 204, O2ROW + 7, 42, ComboBox::DEFAULT_HEIGHT );
+	auto * osc2Group = new QGroupBox( tr( "Oscillator 2" ), view );
+	auto * osc2Row = knobRow( { m_osc2VolKnob, m_osc2PanKnob, m_osc2CrsKnob, m_osc2FtlKnob, m_osc2FtrKnob, m_osc2SpoKnob } );
+	osc2Row->addWidget( new QLabel( tr( "Wave:" ), osc2Group ) );
+	osc2Row->addWidget( m_osc2WaveBox );
+	osc2Row->addWidget( o2srW );
+	osc2Row->addWidget( o2shW );
+	osc2Group->setLayout( osc2Row );
+	viewLayout->addWidget( osc2Group );
 
-	m_osc2SyncHButton = makeTinyLed(212, O2ROW - 3, tr("Hard sync oscillator 2"));
-	m_osc2SyncRButton = makeTinyLed(191, O2ROW - 3, tr("Reverse sync oscillator 2"));
+	// Oscillator 3
+	m_osc3VolKnob = makeKnob<VolumeKnob>(view, tr("VOL"), tr("Volume"), "%", "osc3Knob");
+	m_osc3PanKnob = makeKnob(view, tr("PAN"), tr("Panning"), "", "osc3Knob");
+	m_osc3CrsKnob = makeKnob(view, tr("CRS"), tr("Coarse detune"), tr(" semitones"), "osc3Knob");
+	m_osc3SpoKnob = makeKnob(view, tr("SPO"), tr("Stereo phase offset"), tr(" deg"), "osc3Knob");
+	m_osc3SubKnob = makeKnob(view, tr("SUB"), tr("Sub-osc mix"), "", "osc3Knob");
+	m_osc3Wave1Box = makeWaveCombo();
+	m_osc3Wave2Box = makeWaveCombo();
+	auto [o3sh, o3shW] = makeTinyLed( "HARD", "Hard sync oscillator 3" ); m_osc3SyncHButton = o3sh;
+	auto [o3sr, o3srW] = makeTinyLed( "REV", "Reverse sync oscillator 3" ); m_osc3SyncRButton = o3sr;
 
-	m_osc3VolKnob = makeKnob<VolumeKnob>(view, KNOBCOL1, O3ROW, tr("Volume"), "%", "osc3Knob");
-	m_osc3PanKnob = makeKnob(view, KNOBCOL2, O3ROW, tr("Panning"), "", "osc3Knob");
-	m_osc3CrsKnob = makeKnob(view, KNOBCOL3, O3ROW, tr("Coarse detune"), tr(" semitones"), "osc3Knob");
-	m_osc3SpoKnob = makeKnob(view, KNOBCOL4, O3ROW, tr("Stereo phase offset"), tr(" deg"), "osc3Knob");
-	m_osc3SubKnob = makeKnob(view, KNOBCOL5, O3ROW, tr("Sub-osc mix"), "", "osc3Knob");
+	auto * osc3Group = new QGroupBox( tr( "Oscillator 3" ), view );
+	auto * osc3Row = knobRow( { m_osc3VolKnob, m_osc3PanKnob, m_osc3CrsKnob, m_osc3SpoKnob, m_osc3SubKnob } );
+	osc3Row->addWidget( new QLabel( tr( "Wave 1:" ), osc3Group ) );
+	osc3Row->addWidget( m_osc3Wave1Box );
+	osc3Row->addWidget( new QLabel( tr( "Wave 2:" ), osc3Group ) );
+	osc3Row->addWidget( m_osc3Wave2Box );
+	osc3Row->addWidget( o3srW );
+	osc3Row->addWidget( o3shW );
+	osc3Group->setLayout( osc3Row );
+	viewLayout->addWidget( osc3Group );
 
-	m_osc3Wave1Box = new ComboBox( view );
-	m_osc3Wave1Box -> setGeometry( 160, O3ROW + 7, 42, ComboBox::DEFAULT_HEIGHT );
+	// LFOs
+	m_lfo1WaveBox = makeWaveCombo();
+	m_lfo1AttKnob = makeKnob<TempoSyncKnob>(view, tr("ATT"), tr("Attack"), " ms", "lfoKnob");
+	m_lfo1RateKnob = makeKnob<TempoSyncKnob>(view, tr("RATE"), tr("Rate"), " ms", "lfoKnob");
+	m_lfo1PhsKnob = makeKnob(view, tr("PHASE"), tr("Phase"), tr(" deg"), "lfoKnob");
 
-	m_osc3Wave2Box = new ComboBox( view );
-	m_osc3Wave2Box -> setGeometry( 204, O3ROW + 7, 42, ComboBox::DEFAULT_HEIGHT );
+	m_lfo2WaveBox = makeWaveCombo();
+	m_lfo2AttKnob = makeKnob<TempoSyncKnob>(view, tr("ATT"), tr("Attack"), " ms", "lfoKnob");
+	m_lfo2RateKnob = makeKnob<TempoSyncKnob>(view, tr("RATE"), tr("Rate"), " ms", "lfoKnob");
+	m_lfo2PhsKnob = makeKnob(view, tr("PHASE"), tr("Phase"), tr(" deg"), "lfoKnob");
 
-	m_osc3SyncHButton = makeTinyLed(212, O3ROW - 3, tr("Hard sync oscillator 3"));
-	m_osc3SyncRButton = makeTinyLed(191, O3ROW - 3, tr("Reverse sync oscillator 3"));
+	auto * lfoGroup = new QGroupBox( tr( "LFOs" ), view );
+	auto * lfoLayout = new QVBoxLayout( lfoGroup );
+	lfoLayout->setSpacing( 6 );
+	auto * lfo1Row = knobRow( { m_lfo1AttKnob, m_lfo1RateKnob, m_lfo1PhsKnob } );
+	lfo1Row->insertWidget( 0, new QLabel( tr( "LFO 1" ), lfoGroup ) );
+	lfo1Row->addWidget( new QLabel( tr( "Wave:" ), lfoGroup ) );
+	lfo1Row->addWidget( m_lfo1WaveBox );
+	lfoLayout->addLayout( lfo1Row );
+	auto * lfo2Row = knobRow( { m_lfo2AttKnob, m_lfo2RateKnob, m_lfo2PhsKnob } );
+	lfo2Row->insertWidget( 0, new QLabel( tr( "LFO 2" ), lfoGroup ) );
+	lfo2Row->addWidget( new QLabel( tr( "Wave:" ), lfoGroup ) );
+	lfo2Row->addWidget( m_lfo2WaveBox );
+	lfoLayout->addLayout( lfo2Row );
+	viewLayout->addWidget( lfoGroup );
 
-	m_lfo1WaveBox = new ComboBox( view );
-	m_lfo1WaveBox -> setGeometry( 2, LFOROW + 7, 42, ComboBox::DEFAULT_HEIGHT );
+	// Envelopes
+	m_env1PreKnob = makeKnob<TempoSyncKnob>(view, tr("PRE"), tr("Pre-delay"), " ms", "envKnob");
+	m_env1AttKnob = makeKnob<TempoSyncKnob>(view, tr("ATT"), tr("Attack"), " ms", "envKnob");
+	m_env1HoldKnob = makeKnob<TempoSyncKnob>(view, tr("HOLD"), tr("Hold"), " ms", "envKnob");
+	m_env1DecKnob = makeKnob<TempoSyncKnob>(view, tr("DEC"), tr("Decay"), " ms", "envKnob");
+	m_env1SusKnob = makeKnob(view, tr("SUS"), tr("Sustain"), "", "envKnob");
+	m_env1RelKnob = makeKnob<TempoSyncKnob>(view, tr("REL"), tr("Release"), " ms", "envKnob");
+	m_env1SlopeKnob = makeKnob(view, tr("SLOPE"), tr("Slope"), "", "envKnob");
 
-	m_lfo1AttKnob = makeKnob<TempoSyncKnob>(view, LFOCOL1, LFOROW, tr("Attack"), " ms", "lfoKnob");
-	m_lfo1RateKnob = makeKnob<TempoSyncKnob>(view, LFOCOL2, LFOROW, tr("Rate"), " ms", "lfoKnob");
-	m_lfo1PhsKnob = makeKnob(view, LFOCOL3, LFOROW, tr("Phase"), tr(" deg"), "lfoKnob");
+	m_env2PreKnob = makeKnob<TempoSyncKnob>(view, tr("PRE"), tr("Pre-delay"), " ms", "envKnob");
+	m_env2AttKnob = makeKnob<TempoSyncKnob>(view, tr("ATT"), tr("Attack"), " ms", "envKnob");
+	m_env2HoldKnob = makeKnob<TempoSyncKnob>(view, tr("HOLD"), tr("Hold"), " ms", "envKnob");
+	m_env2DecKnob = makeKnob<TempoSyncKnob>(view, tr("DEC"), tr("Decay"), " ms", "envKnob");
+	m_env2SusKnob = makeKnob(view, tr("SUS"), tr("Sustain"), "", "envKnob");
+	m_env2RelKnob = makeKnob<TempoSyncKnob>(view, tr("REL"), tr("Release"), " ms", "envKnob");
+	m_env2SlopeKnob = makeKnob(view, tr("SLOPE"), tr("Slope"), "", "envKnob");
 
-	m_lfo2WaveBox = new ComboBox( view );
-	m_lfo2WaveBox -> setGeometry( 127, LFOROW + 7, 42, ComboBox::DEFAULT_HEIGHT );
-
-	m_lfo2AttKnob = makeKnob<TempoSyncKnob>(view, LFOCOL4, LFOROW, tr("Attack"), " ms", "lfoKnob");
-	m_lfo2RateKnob = makeKnob<TempoSyncKnob>(view, LFOCOL5, LFOROW, tr("Rate"), " ms", "lfoKnob");
-	m_lfo2PhsKnob = makeKnob(view, LFOCOL6, LFOROW, tr("Phase"), tr(" deg"), "lfoKnob");
-
-	m_env1PreKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL1, E1ROW, tr("Pre-delay"), " ms", "envKnob");
-	m_env1AttKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL2, E1ROW, tr("Attack"), " ms", "envKnob");
-	m_env1HoldKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL3, E1ROW, tr("Hold"), " ms", "envKnob");
-	m_env1DecKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL4, E1ROW, tr("Decay"), " ms", "envKnob");
-
-	m_env1SusKnob = makeKnob(view, KNOBCOL5, E1ROW, tr("Sustain"), "", "envKnob");
-	m_env1RelKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL6, E1ROW, tr("Release"), " ms", "envKnob");
-	m_env1SlopeKnob = makeKnob(view, KNOBCOL7, E1ROW, tr("Slope"), "", "envKnob");
-
-	m_env2PreKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL1, E2ROW, tr("Pre-delay"), " ms", "envKnob");
-	m_env2AttKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL2, E2ROW, tr("Attack"), " ms", "envKnob");
-	m_env2HoldKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL3, E2ROW, tr("Hold"), " ms", "envKnob");
-	m_env2DecKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL4, E2ROW, tr("Decay"), " ms", "envKnob");
-	m_env2SusKnob = makeKnob(view, KNOBCOL5, E2ROW, tr("Sustain"), "", "envKnob");
-	m_env2RelKnob = makeKnob<TempoSyncKnob>(view, KNOBCOL6, E2ROW, tr("Release"), " ms", "envKnob");
-	m_env2SlopeKnob = makeKnob(view, KNOBCOL7, E2ROW, tr("Slope"), "", "envKnob");
+	auto * envGroup = new QGroupBox( tr( "Envelopes" ), view );
+	auto * envLayout = new QVBoxLayout( envGroup );
+	envLayout->setSpacing( 6 );
+	auto * env1Row = knobRow( { m_env1PreKnob, m_env1AttKnob, m_env1HoldKnob, m_env1DecKnob, m_env1SusKnob, m_env1RelKnob, m_env1SlopeKnob } );
+	env1Row->insertWidget( 0, new QLabel( tr( "Env 1" ), envGroup ) );
+	envLayout->addLayout( env1Row );
+	auto * env2Row = knobRow( { m_env2PreKnob, m_env2AttKnob, m_env2HoldKnob, m_env2DecKnob, m_env2SusKnob, m_env2RelKnob, m_env2SlopeKnob } );
+	env2Row->insertWidget( 0, new QLabel( tr( "Env 2" ), envGroup ) );
+	envLayout->addLayout( env2Row );
+	viewLayout->addWidget( envGroup );
 
 	// mod selector
-	auto m_mixButton = new PixmapButton(view, nullptr);
-	m_mixButton -> move( 225, 185 );
-	m_mixButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "mix_active" ) );
-	m_mixButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "mix_inactive" ) );
-	m_mixButton->setToolTip(tr("Mix osc 2 with osc 3"));
-
-	auto m_amButton = new PixmapButton(view, nullptr);
-	m_amButton -> move( 225, 185 + 15 );
-	m_amButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "am_active" ) );
-	m_amButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "am_inactive" ) );
-	m_amButton->setToolTip(tr("Modulate amplitude of osc 3 by osc 2"));
-
-	auto m_fmButton = new PixmapButton(view, nullptr);
-	m_fmButton -> move( 225, 185 + 15*2 );
-	m_fmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "fm_active" ) );
-	m_fmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "fm_inactive" ) );
-	m_fmButton->setToolTip(tr("Modulate frequency of osc 3 by osc 2"));
-
-	auto m_pmButton = new PixmapButton(view, nullptr);
-	m_pmButton -> move( 225, 185 + 15*3 );
-	m_pmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "pm_active" ) );
-	m_pmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "pm_inactive" ) );
-	m_pmButton->setToolTip(tr("Modulate phase of osc 3 by osc 2"));
+	auto [mixBtn, mixW] = modButton( "Mix", "mix_active", "mix_inactive", "Mix osc 2 with osc 3" );
+	auto [amBtn, amW] = modButton( "AM", "am_active", "am_inactive", "Modulate amplitude of osc 3 by osc 2" );
+	auto [fmBtn, fmW] = modButton( "FM", "fm_active", "fm_inactive", "Modulate frequency of osc 3 by osc 2" );
+	auto [pmBtn, pmW] = modButton( "PM", "pm_active", "pm_inactive", "Modulate phase of osc 3 by osc 2" );
 
 	m_o23ModGroup = new AutomatableButtonGroup( view );
-	m_o23ModGroup-> addButton( m_mixButton );
-	m_o23ModGroup-> addButton( m_amButton );
-	m_o23ModGroup-> addButton( m_fmButton );
-	m_o23ModGroup-> addButton( m_pmButton );
+	m_o23ModGroup-> addButton( mixBtn );
+	m_o23ModGroup-> addButton( amBtn );
+	m_o23ModGroup-> addButton( fmBtn );
+	m_o23ModGroup-> addButton( pmBtn );
 
+	auto * modGroup = new QGroupBox( tr( "Osc 2 to 3 modulation" ), view );
+	auto * modRow = new QHBoxLayout( modGroup );
+	modRow->setSpacing( 10 );
+	modRow->addWidget( mixW );
+	modRow->addWidget( amW );
+	modRow->addWidget( fmW );
+	modRow->addWidget( pmW );
+	modRow->addStretch( 1 );
+	viewLayout->addWidget( modGroup );
 
+	viewLayout->addStretch( 1 );
 
 	return( view );
 }
+
 
 
 QWidget * MonstroView::setupMatrixView( QWidget * _parent )
@@ -1787,52 +1872,77 @@ QWidget * MonstroView::setupMatrixView( QWidget * _parent )
 	// matrix view
 
 	auto view = new QWidget(_parent);
-	view-> setFixedSize( 250, 250 );
+	auto * viewLayout = new QVBoxLayout( view );
+	viewLayout->setContentsMargins( 0, 0, 0, 0 );
+	viewLayout->setSpacing( 10 );
 
-	m_vol1env1Knob = makeKnob(view, MATCOL1, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_vol1env2Knob = makeKnob(view, MATCOL2, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_vol1lfo1Knob = makeKnob(view, MATCOL3, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_vol1lfo2Knob = makeKnob(view, MATCOL4, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_vol2env1Knob = makeKnob(view, MATCOL1, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_vol2env2Knob = makeKnob(view, MATCOL2, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_vol2lfo1Knob = makeKnob(view, MATCOL3, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_vol2lfo2Knob = makeKnob(view, MATCOL4, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_vol3env1Knob = makeKnob(view, MATCOL1, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_vol3env2Knob = makeKnob(view, MATCOL2, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_vol3lfo1Knob = makeKnob(view, MATCOL3, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_vol3lfo2Knob = makeKnob(view, MATCOL4, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_phs1env1Knob = makeKnob(view, MATCOL1, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_phs1env2Knob = makeKnob(view, MATCOL2, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_phs1lfo1Knob = makeKnob(view, MATCOL3, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_phs1lfo2Knob = makeKnob(view, MATCOL4, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_phs2env1Knob = makeKnob(view, MATCOL1, MATROW4, tr("Modulation amount"), "", "matrixKnob");
-	m_phs2env2Knob = makeKnob(view, MATCOL2, MATROW4, tr("Modulation amount"), "", "matrixKnob");
-	m_phs2lfo1Knob = makeKnob(view, MATCOL3, MATROW4, tr("Modulation amount"), "", "matrixKnob");
-	m_phs2lfo2Knob = makeKnob(view, MATCOL4, MATROW4, tr("Modulation amount"), "", "matrixKnob");
-	m_phs3env1Knob = makeKnob(view, MATCOL1, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_phs3env2Knob = makeKnob(view, MATCOL2, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_phs3lfo1Knob = makeKnob(view, MATCOL3, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_phs3lfo2Knob = makeKnob(view, MATCOL4, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_pit1env1Knob = makeKnob(view, MATCOL5, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_pit1env2Knob = makeKnob(view, MATCOL6, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_pit1lfo1Knob = makeKnob(view, MATCOL7, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_pit1lfo2Knob = makeKnob(view, MATCOL8, MATROW1, tr("Modulation amount"), "", "matrixKnob");
-	m_pit2env1Knob = makeKnob(view, MATCOL5, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_pit2env2Knob = makeKnob(view, MATCOL6, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_pit2lfo1Knob = makeKnob(view, MATCOL7, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_pit2lfo2Knob = makeKnob(view, MATCOL8, MATROW3, tr("Modulation amount"), "", "matrixKnob");
-	m_pit3env1Knob = makeKnob(view, MATCOL5, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_pit3env2Knob = makeKnob(view, MATCOL6, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_pit3lfo1Knob = makeKnob(view, MATCOL7, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_pit3lfo2Knob = makeKnob(view, MATCOL8, MATROW5, tr("Modulation amount"), "", "matrixKnob");
-	m_pw1env1Knob  = makeKnob(view, MATCOL5, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_pw1env2Knob  = makeKnob(view, MATCOL6, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_pw1lfo1Knob  = makeKnob(view, MATCOL7, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_pw1lfo2Knob  = makeKnob(view, MATCOL8, MATROW2, tr("Modulation amount"), "", "matrixKnob");
-	m_sub3env1Knob = makeKnob(view, MATCOL5, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_sub3env2Knob = makeKnob(view, MATCOL6, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_sub3lfo1Knob = makeKnob(view, MATCOL7, MATROW6, tr("Modulation amount"), "", "matrixKnob");
-	m_sub3lfo2Knob = makeKnob(view, MATCOL8, MATROW6, tr("Modulation amount"), "", "matrixKnob");
+	auto * matGroup = new QGroupBox( tr( "Modulation matrix" ), view );
+	auto * grid = new QGridLayout( matGroup );
+	grid->setHorizontalSpacing( 10 );
+	grid->setVerticalSpacing( 6 );
+
+	const char * colHeaders[4] = { "Env 1", "Env 2", "LFO 1", "LFO 2" };
+	for( int c = 0; c < 4; ++c )
+	{
+		grid->addWidget( new QLabel( tr( colHeaders[c] ), matGroup ), 0, c + 1, Qt::AlignHCenter );
+		grid->addWidget( new QLabel( tr( colHeaders[c] ), matGroup ), 0, c + 6, Qt::AlignHCenter );
+	}
+
+	auto matKnob = [this, view]() {
+		return makeKnob(view, QString(), tr("Modulation amount"), "", "matrixKnob");
+	};
+
+	// Row 1: Vol 1 / Pit 1
+	m_vol1env1Knob = matKnob(); m_vol1env2Knob = matKnob(); m_vol1lfo1Knob = matKnob(); m_vol1lfo2Knob = matKnob();
+	m_pit1env1Knob = matKnob(); m_pit1env2Knob = matKnob(); m_pit1lfo1Knob = matKnob(); m_pit1lfo2Knob = matKnob();
+	// Row 2: Phs 1 / PW 1
+	m_phs1env1Knob = matKnob(); m_phs1env2Knob = matKnob(); m_phs1lfo1Knob = matKnob(); m_phs1lfo2Knob = matKnob();
+	m_pw1env1Knob = matKnob(); m_pw1env2Knob = matKnob(); m_pw1lfo1Knob = matKnob(); m_pw1lfo2Knob = matKnob();
+	// Row 3: Vol 2 / Pit 2
+	m_vol2env1Knob = matKnob(); m_vol2env2Knob = matKnob(); m_vol2lfo1Knob = matKnob(); m_vol2lfo2Knob = matKnob();
+	m_pit2env1Knob = matKnob(); m_pit2env2Knob = matKnob(); m_pit2lfo1Knob = matKnob(); m_pit2lfo2Knob = matKnob();
+	// Row 4: Phs 2
+	m_phs2env1Knob = matKnob(); m_phs2env2Knob = matKnob(); m_phs2lfo1Knob = matKnob(); m_phs2lfo2Knob = matKnob();
+	// Row 5: Vol 3 / Pit 3
+	m_vol3env1Knob = matKnob(); m_vol3env2Knob = matKnob(); m_vol3lfo1Knob = matKnob(); m_vol3lfo2Knob = matKnob();
+	m_pit3env1Knob = matKnob(); m_pit3env2Knob = matKnob(); m_pit3lfo1Knob = matKnob(); m_pit3lfo2Knob = matKnob();
+	// Row 6: Phs 3 / Sub 3
+	m_phs3env1Knob = matKnob(); m_phs3env2Knob = matKnob(); m_phs3lfo1Knob = matKnob(); m_phs3lfo2Knob = matKnob();
+	m_sub3env1Knob = matKnob(); m_sub3env2Knob = matKnob(); m_sub3lfo1Knob = matKnob(); m_sub3lfo2Knob = matKnob();
+
+	const char * rowLabels[6] = { "Vol 1 / Pit 1", "Phs 1 / PW 1", "Vol 2 / Pit 2", "Phs 2", "Vol 3 / Pit 3", "Phs 3 / Sub 3" };
+	Knob * leftKnobs[6][4] = {
+		{ m_vol1env1Knob, m_vol1env2Knob, m_vol1lfo1Knob, m_vol1lfo2Knob },
+		{ m_phs1env1Knob, m_phs1env2Knob, m_phs1lfo1Knob, m_phs1lfo2Knob },
+		{ m_vol2env1Knob, m_vol2env2Knob, m_vol2lfo1Knob, m_vol2lfo2Knob },
+		{ m_phs2env1Knob, m_phs2env2Knob, m_phs2lfo1Knob, m_phs2lfo2Knob },
+		{ m_vol3env1Knob, m_vol3env2Knob, m_vol3lfo1Knob, m_vol3lfo2Knob },
+		{ m_phs3env1Knob, m_phs3env2Knob, m_phs3lfo1Knob, m_phs3lfo2Knob },
+	};
+	Knob * rightKnobs[6][4] = {
+		{ m_pit1env1Knob, m_pit1env2Knob, m_pit1lfo1Knob, m_pit1lfo2Knob },
+		{ m_pw1env1Knob, m_pw1env2Knob, m_pw1lfo1Knob, m_pw1lfo2Knob },
+		{ m_pit2env1Knob, m_pit2env2Knob, m_pit2lfo1Knob, m_pit2lfo2Knob },
+		{ nullptr, nullptr, nullptr, nullptr },
+		{ m_pit3env1Knob, m_pit3env2Knob, m_pit3lfo1Knob, m_pit3lfo2Knob },
+		{ m_sub3env1Knob, m_sub3env2Knob, m_sub3lfo1Knob, m_sub3lfo2Knob },
+	};
+
+	for( int r = 0; r < 6; ++r )
+	{
+		grid->addWidget( new QLabel( tr( rowLabels[r] ), matGroup ), r + 1, 0, Qt::AlignRight | Qt::AlignVCenter );
+		for( int c = 0; c < 4; ++c )
+		{
+			grid->addWidget( leftKnobs[r][c], r + 1, c + 1, Qt::AlignHCenter );
+			if( rightKnobs[r][c] != nullptr )
+			{
+				grid->addWidget( rightKnobs[r][c], r + 1, c + 6, Qt::AlignHCenter );
+			}
+		}
+	}
+
+	viewLayout->addWidget( matGroup );
+	viewLayout->addStretch( 1 );
 
 	return( view );
 }
