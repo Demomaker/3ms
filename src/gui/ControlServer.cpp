@@ -21,6 +21,14 @@
  */
 
 #include "ControlServer.h"
+#include "Mixer.h"
+#include "TempoSyncKnobModel.h"
+#include "ProjectJournal.h"
+#include "ModelVisitor.h"
+#include "Instrument.h"
+#include "EffectChain.h"
+#include "Effect.h"
+#include "ComboBoxModel.h"
 #include "AutomationTrack.h"
 #include "Note.h"
 #include "InstrumentTrack.h"
@@ -406,6 +414,30 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	{
 		return cmdAddAutomation( request );
 	}
+	if( cmd == QStringLiteral( "list_params" ) )
+	{
+		return cmdListParams( request );
+	}
+	if( cmd == QStringLiteral( "set_param" ) )
+	{
+		return cmdSetParam( request );
+	}
+	if( cmd == QStringLiteral( "add_effect" ) )
+	{
+		return cmdAddEffect( request );
+	}
+	if( cmd == QStringLiteral( "set_instrument" ) )
+	{
+		return cmdSetInstrument( request );
+	}
+	if( cmd == QStringLiteral( "load_sample" ) )
+	{
+		return cmdLoadSample( request );
+	}
+	if( cmd == QStringLiteral( "set_humanize" ) )
+	{
+		return cmdSetHumanize( request );
+	}
 	if( cmd == QStringLiteral( "quit" ) )
 	{
 		quitAfterReply = true;
@@ -415,7 +447,8 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
 		"open_project, add_track, add_note, save_project, list_notes, remove_note, move_note, "
-		"set_track_volume, set_track_mute, set_master_volume, add_automation, activate_window, open_piano_roll, open_automation, open_settings, "
+		"set_track_volume, set_track_mute, set_master_volume, add_automation, list_params, set_param, add_effect, "
+		"set_instrument, load_sample, set_humanize, activate_window, open_piano_roll, open_automation, open_settings, "
 		"click_button, activate_action, click_tree_item, click_at, resize, quit)" ).arg( cmd ) );
 }
 
@@ -1470,6 +1503,498 @@ QJsonObject ControlServer::cmdAddAutomation( const QJsonObject & params )
 	result["clipPos"] = clipPos;
 	result["len"] = static_cast<int>( clip->length() );
 	result["points"] = points.size();
+	return okResult( result );
+}
+
+
+
+
+static bool modelIsDescendantOf( const Model * model, const Model * root )
+{
+	for( const Model * p = model; p != nullptr; p = p->parentModel() )
+	{
+		if( p == root )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+
+
+
+struct ParamCollector : public ModelVisitor
+{
+	std::vector<std::pair<AutomatableModel*, QString>> list;
+	void visit( AutomatableModel & m ) override { list.emplace_back( &m, QStringLiteral( "float" ) ); }
+	void visit( BoolModel & m ) override { list.emplace_back( &m, QStringLiteral( "bool" ) ); }
+	void visit( IntModel & m ) override { list.emplace_back( &m, QStringLiteral( "int" ) ); }
+	void visit( FloatModel & m ) override { list.emplace_back( &m, QStringLiteral( "float" ) ); }
+	void visit( ComboBoxModel & m ) override { list.emplace_back( &m, QStringLiteral( "combo" ) ); }
+	void visit( TempoSyncKnobModel & m ) override { list.emplace_back( &m, QStringLiteral( "tempo" ) ); }
+};
+
+
+
+
+static std::vector<std::pair<AutomatableModel*, QString>> collectParams( const std::vector<Model*> & roots )
+{
+	ParamCollector collector;
+	for( auto * obj : Engine::projectJournal()->allObjects() )
+	{
+		auto * am = dynamic_cast<AutomatableModel *>( obj );
+		if( am == nullptr )
+		{
+			continue;
+		}
+		bool inScope = false;
+		for( const auto * root : roots )
+		{
+			if( modelIsDescendantOf( am, root ) )
+			{
+				inScope = true;
+				break;
+			}
+		}
+		if( inScope )
+		{
+			am->accept( collector );
+		}
+	}
+	return collector.list;
+}
+
+
+
+
+static QJsonValue paramValueJson( AutomatableModel * model, const QString & type )
+{
+	if( type == QStringLiteral( "bool" ) )
+	{
+		return QJsonValue( static_cast<BoolModel *>( model )->value() );
+	}
+	if( type == QStringLiteral( "int" ) || type == QStringLiteral( "combo" ) )
+	{
+		return QJsonValue( static_cast<IntModel *>( model )->value() );
+	}
+	return QJsonValue( static_cast<double>( static_cast<FloatModel *>( model )->value() ) );
+}
+
+
+
+
+static bool resolveScopeRoots( Track * track, const QString & scope,
+	const QJsonObject & params, std::vector<Model*> & roots,
+	std::vector<Effect*> & effects, QString & error )
+{
+	if( scope == QStringLiteral( "instrument" ) )
+	{
+		auto * itrack = dynamic_cast<InstrumentTrack *>( track );
+		if( itrack == nullptr || itrack->instrument() == nullptr )
+		{
+			error = QStringLiteral( "track '%1' has no instrument" ).arg( track->name() );
+			return false;
+		}
+		roots = { itrack->instrument() };
+		return true;
+	}
+
+	EffectChain * chain = nullptr;
+	AudioBusHandle * bus = nullptr;
+	if( auto * itrack = dynamic_cast<InstrumentTrack *>( track ) )
+	{
+		bus = itrack->audioBusHandle();
+	}
+	else if( auto * strack = dynamic_cast<SampleTrack *>( track ) )
+	{
+		bus = strack->audioBusHandle();
+	}
+	if( bus == nullptr )
+	{
+		error = QStringLiteral( "track '%1' has no audio bus" ).arg( track->name() );
+		return false;
+	}
+	if( scope == QStringLiteral( "trackFx" ) )
+	{
+		chain = bus->effects();
+	}
+	else if( scope == QStringLiteral( "channelFx" ) )
+	{
+		const int ch = bus->nextMixerChannel();
+		auto * mixer = Engine::mixer();
+		if( mixer == nullptr || ch < 0 || ch >= mixer->numChannels() )
+		{
+			error = QStringLiteral( "invalid mixer channel %1" ).arg( ch );
+			return false;
+		}
+		chain = &mixer->mixerChannel( ch )->m_fxChain;
+	}
+	else
+	{
+		error = QStringLiteral( "unknown scope '%1' (instrument, trackFx, channelFx)" ).arg( scope );
+		return false;
+	}
+	if( chain == nullptr )
+	{
+		error = QStringLiteral( "track '%1' has no FX chain for scope '%2'" )
+			.arg( track->name() ).arg( scope );
+		return false;
+	}
+	effects = chain->effects();
+	const int fxIndex = params.value( QStringLiteral( "effectIndex" ) ).toInt( -1 );
+	for( int i = 0; i < static_cast<int>( effects.size() ); ++i )
+	{
+		if( fxIndex < 0 || fxIndex == i )
+		{
+			roots.push_back( effects[i] );
+		}
+	}
+	return true;
+}
+
+
+
+
+QJsonObject ControlServer::cmdListParams( const QJsonObject & params )
+{
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+	const QString scope = params.value( QStringLiteral( "scope" ) ).toString( QStringLiteral( "instrument" ) );
+	std::vector<Model*> roots;
+	std::vector<Effect*> effects;
+	if( !resolveScopeRoots( track, scope, params, roots, effects, error ) )
+	{
+		return errorResult( error );
+	}
+
+	QJsonArray out;
+	for( const auto & [model, type] : collectParams( roots ) )
+	{
+		QJsonObject e;
+		e["path"] = model->fullDisplayName();
+		e["name"] = model->displayName();
+		e["type"] = type;
+		e["value"] = paramValueJson( model, type );
+		if( type == QStringLiteral( "int" ) || type == QStringLiteral( "combo" ) )
+		{
+			e["min"] = model->minValue<int>();
+			e["max"] = model->maxValue<int>();
+		}
+		else if( type != QStringLiteral( "bool" ) )
+		{
+			e["min"] = static_cast<double>( model->minValue<float>() );
+			e["max"] = static_cast<double>( model->maxValue<float>() );
+		}
+		if( scope != QStringLiteral( "instrument" ) )
+		{
+			// Tag effect ownership by ancestor lookup.
+			for( int i = 0; i < static_cast<int>( effects.size() ); ++i )
+			{
+				if( modelIsDescendantOf( model, effects[i] ) )
+				{
+					e["effectIndex"] = i;
+					e["effectName"] = effects[i]->descriptor()
+						? effects[i]->descriptor()->name : QString();
+					break;
+				}
+			}
+		}
+		out.append( e );
+	}
+	QJsonObject result;
+	result["track"] = track->name();
+	result["scope"] = scope;
+	result["params"] = out;
+	result["count"] = out.size();
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetParam( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "param" ) ) || !params.contains( QStringLiteral( "value" ) ) )
+	{
+		return errorResult( QStringLiteral( "set_param requires 'param' and 'value'" ) );
+	}
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+	const QString scope = params.value( QStringLiteral( "scope" ) ).toString( QStringLiteral( "instrument" ) );
+	std::vector<Model*> roots;
+	std::vector<Effect*> effects;
+	if( !resolveScopeRoots( track, scope, params, roots, effects, error ) )
+	{
+		return errorResult( error );
+	}
+
+	const QString wanted = params.value( QStringLiteral( "param" ) ).toString();
+	std::vector<std::pair<AutomatableModel*, QString>> matches;
+	for( const auto & entry : collectParams( roots ) )
+	{
+		auto * model = entry.first;
+		if( model->fullDisplayName().compare( wanted, Qt::CaseInsensitive ) == 0 ||
+			model->displayName().compare( wanted, Qt::CaseInsensitive ) == 0 )
+		{
+			matches.push_back( entry );
+		}
+	}
+	if( matches.empty() )
+	{
+		return errorResult( QStringLiteral(
+			"no parameter '%1' in scope '%2' (use list_params)" ).arg( wanted ).arg( scope ) );
+	}
+	if( matches.size() > 1 )
+	{
+		return errorResult( QStringLiteral(
+			"parameter '%1' is ambiguous (%2 matches) - use its full path from list_params" )
+			.arg( wanted ).arg( static_cast<int>( matches.size() ) ) );
+	}
+
+	auto * model = matches[0].first;
+	const QString & type = matches[0].second;
+	const QJsonValue value = params.value( QStringLiteral( "value" ) );
+	if( type == QStringLiteral( "bool" ) )
+	{
+		bool v = false;
+		if( value.isBool() ) { v = value.toBool(); }
+		else if( value.isDouble() ) { v = value.toDouble() != 0.0; }
+		else
+		{
+			const QString s = value.toString().toLower();
+			v = ( s == QStringLiteral( "true" ) || s == QStringLiteral( "1" ) || s == QStringLiteral( "on" ) );
+		}
+		static_cast<BoolModel *>( model )->setValue( v );
+	}
+	else if( type == QStringLiteral( "int" ) || type == QStringLiteral( "combo" ) )
+	{
+		static_cast<IntModel *>( model )->setValue( value.toInt() );
+	}
+	else
+	{
+		static_cast<FloatModel *>( model )->setValue( static_cast<float>( value.toDouble() ) );
+	}
+
+	QJsonObject result;
+	result["track"] = track->name();
+	result["scope"] = scope;
+	result["param"] = model->fullDisplayName();
+	result["value"] = paramValueJson( model, type );
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdAddEffect( const QJsonObject & params )
+{
+	const QString effectName = params.value( QStringLiteral( "effect" ) ).toString();
+	if( effectName.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "add_effect requires an 'effect' internal plugin name" ) );
+	}
+	const QString scope = params.value( QStringLiteral( "scope" ) ).toString( QStringLiteral( "trackFx" ) );
+	if( scope != QStringLiteral( "trackFx" ) && scope != QStringLiteral( "channelFx" ) )
+	{
+		return errorResult( QStringLiteral( "unknown scope '%1' (trackFx, channelFx)" ).arg( scope ) );
+	}
+
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+
+	EffectChain * chain = nullptr;
+	AudioBusHandle * bus = nullptr;
+	if( auto * itrack = dynamic_cast<InstrumentTrack *>( track ) )
+	{
+		bus = itrack->audioBusHandle();
+	}
+	else if( auto * strack = dynamic_cast<SampleTrack *>( track ) )
+	{
+		bus = strack->audioBusHandle();
+	}
+	if( bus == nullptr )
+	{
+		return errorResult( QStringLiteral( "track '%1' has no audio bus" ).arg( track->name() ) );
+	}
+	if( scope == QStringLiteral( "trackFx" ) )
+	{
+		chain = bus->effects();
+	}
+	else
+	{
+		const int ch = bus->nextMixerChannel();
+		auto * mixer = Engine::mixer();
+		if( mixer == nullptr || ch < 0 || ch >= mixer->numChannels() )
+		{
+			return errorResult( QStringLiteral( "invalid mixer channel %1" ).arg( ch ) );
+		}
+		chain = &mixer->mixerChannel( ch )->m_fxChain;
+	}
+	if( chain == nullptr )
+	{
+		return errorResult( QStringLiteral( "no FX chain for scope '%1'" ).arg( scope ) );
+	}
+
+	auto * effect = Effect::instantiate( effectName, chain, nullptr );
+	if( effect == nullptr || !effect->isOkay() )
+	{
+		delete effect;
+		return errorResult( QStringLiteral( "failed to load effect '%1'" ).arg( effectName ) );
+	}
+	chain->appendEffect( effect );
+
+	QJsonObject result;
+	result["track"] = track->name();
+	result["scope"] = scope;
+	result["effect"] = effect->descriptor() ? effect->descriptor()->name : effectName;
+	result["index"] = static_cast<int>( chain->effects().size() ) - 1;
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetInstrument( const QJsonObject & params )
+{
+	const QString instrumentName = params.value( QStringLiteral( "instrument" ) ).toString();
+	if( instrumentName.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "set_instrument requires an 'instrument' internal plugin name" ) );
+	}
+	QString error;
+	auto * itrack = resolveInstrumentTrack( params, error );
+	if( itrack == nullptr )
+	{
+		return errorResult( error );
+	}
+	if( itrack->loadInstrument( instrumentName ) == nullptr )
+	{
+		return errorResult( QStringLiteral( "failed to load instrument '%1'" ).arg( instrumentName ) );
+	}
+	QJsonObject result;
+	result["track"] = itrack->name();
+	result["instrument"] = instrumentName;
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdLoadSample( const QJsonObject & params )
+{
+	const QString path = params.value( QStringLiteral( "path" ) ).toString();
+	if( path.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "load_sample requires a 'path'" ) );
+	}
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+
+	if( auto * strack = dynamic_cast<SampleTrack *>( track ) )
+	{
+		SampleClip * clip = nullptr;
+		for( auto * c : strack->getClips() )
+		{
+			if( auto * sc = dynamic_cast<SampleClip *>( c ) )
+			{
+				if( static_cast<int>( sc->startPosition() ) == clipPos )
+				{
+					clip = sc;
+					break;
+				}
+			}
+		}
+		if( clip == nullptr )
+		{
+			clip = dynamic_cast<SampleClip *>( strack->createClip( TimePos( clipPos ) ) );
+		}
+		if( clip == nullptr )
+		{
+			return errorResult( QStringLiteral( "failed to create SampleClip" ) );
+		}
+		clip->setSampleFile( path );
+		QJsonObject result;
+		result["track"] = track->name();
+		result["path"] = path;
+		result["clipPos"] = clipPos;
+		return okResult( result );
+	}
+
+	if( auto * itrack = dynamic_cast<InstrumentTrack *>( track ) )
+	{
+		auto * inst = itrack->instrument();
+		const QString descName = ( inst != nullptr && inst->descriptor() != nullptr )
+			? inst->descriptor()->name : QString();
+		if( descName != QStringLiteral( "audiofileprocessor" ) )
+		{
+			return errorResult( QStringLiteral(
+				"track '%1' instrument is not AudioFileProcessor - use a sample track or an AFP instrument track" )
+				.arg( track->name() ) );
+		}
+		inst->loadFile( path );
+		QJsonObject result;
+		result["track"] = track->name();
+		result["path"] = path;
+		result["via"] = QStringLiteral( "audiofileprocessor" );
+		return okResult( result );
+	}
+
+	return errorResult( QStringLiteral( "track '%1' cannot load samples" ).arg( track->name() ) );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetHumanize( const QJsonObject & params )
+{
+	QString error;
+	auto * itrack = resolveInstrumentTrack( params, error );
+	if( itrack == nullptr )
+	{
+		return errorResult( error );
+	}
+	auto * hum = itrack->humanize();
+	if( params.contains( QStringLiteral( "enabled" ) ) )
+	{
+		hum->setEnabled( params.value( QStringLiteral( "enabled" ) ).toBool() );
+	}
+	if( params.contains( QStringLiteral( "timing" ) ) )
+	{
+		hum->setTimingAmount( static_cast<float>( params.value( QStringLiteral( "timing" ) ).toDouble() ) );
+	}
+	if( params.contains( QStringLiteral( "volume" ) ) )
+	{
+		hum->setVolumeAmount( static_cast<float>( params.value( QStringLiteral( "volume" ) ).toDouble() ) );
+	}
+	if( params.contains( QStringLiteral( "pitch" ) ) )
+	{
+		hum->setPitchAmount( static_cast<float>( params.value( QStringLiteral( "pitch" ) ).toDouble() ) );
+	}
+	QJsonObject result;
+	result["track"] = itrack->name();
+	result["enabled"] = hum->isEnabled();
+	result["timing"] = static_cast<double>( hum->timingAmount() );
+	result["volume"] = static_cast<double>( hum->volumeAmount() );
+	result["pitch"] = static_cast<double>( hum->pitchAmount() );
 	return okResult( result );
 }
 

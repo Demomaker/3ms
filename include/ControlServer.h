@@ -83,6 +83,12 @@ private:
 	QJsonObject cmdSetTrackMute( const QJsonObject & params );
 	QJsonObject cmdSetMasterVolume( const QJsonObject & params );
 	QJsonObject cmdAddAutomation( const QJsonObject & params );
+	QJsonObject cmdListParams( const QJsonObject & params );
+	QJsonObject cmdSetParam( const QJsonObject & params );
+	QJsonObject cmdAddEffect( const QJsonObject & params );
+	QJsonObject cmdSetInstrument( const QJsonObject & params );
+	QJsonObject cmdLoadSample( const QJsonObject & params );
+	QJsonObject cmdSetHumanize( const QJsonObject & params );
 	QJsonObject cmdConfigGet( const QJsonObject & params );
 	QJsonObject cmdConfigSet( const QJsonObject & params );
 	QJsonObject cmdActivateWindow( const QJsonObject & params );

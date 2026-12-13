@@ -93,6 +93,8 @@ public:
 
 	void clearJournal();
 	void stopAllJournalling();
+	QList<JournallingObject*> allObjects() const { return m_joIDs.values(); }
+
 	JournallingObject * journallingObject( const jo_id_t _id )
 	{
 		if( m_joIDs.contains( _id ) )

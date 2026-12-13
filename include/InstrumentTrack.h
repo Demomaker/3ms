@@ -143,6 +143,7 @@ public:
 				bool keyFromDnd = false);
 
 	const InstrumentFunctionHumanize * humanize() const { return &m_humanize; }
+	InstrumentFunctionHumanize * humanize() { return &m_humanize; }
 
 	AudioBusHandle* audioBusHandle()
 	{

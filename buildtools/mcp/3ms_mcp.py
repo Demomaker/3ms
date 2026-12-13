@@ -489,6 +489,91 @@ TOOLS = [
         },
     },
     {
+        "name": "list_params",
+        "description": "List automatable parameters of a track's instrument (default) or FX chain (scope trackFx/channelFx), with current values and ranges. Use path/name values with set_param.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "scope": {"type": "string", "enum": ["instrument", "trackFx", "channelFx"], "default": "instrument"},
+                "effectIndex": {"type": "integer", "description": "Only this effect's params (FX scopes)"},
+            },
+        },
+    },
+    {
+        "name": "set_param",
+        "description": "Set one parameter (matched by full path or display name from list_params) in the given scope.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["param", "value"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "scope": {"type": "string", "enum": ["instrument", "trackFx", "channelFx"], "default": "instrument"},
+                "effectIndex": {"type": "integer"},
+                "param": {"type": "string"},
+                "value": {},
+            },
+        },
+    },
+    {
+        "name": "add_effect",
+        "description": "Add a native effect (internal plugin name, e.g. dynamicsprocessor, eq, delay, flanger, compressor) to a track FX chain (trackFx) or its mixer channel FX chain (channelFx).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["effect"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "scope": {"type": "string", "enum": ["trackFx", "channelFx"], "default": "trackFx"},
+                "effect": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "set_instrument",
+        "description": "Replace an instrument track's instrument by internal plugin name.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["instrument"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "instrument": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "load_sample",
+        "description": "Load a sample file: onto a sample track as a clip at clipPos, or into an AudioFileProcessor instrument track.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "path": {"type": "string"},
+                "clipPos": {"type": "integer", "default": 0},
+            },
+        },
+    },
+    {
+        "name": "set_humanize",
+        "description": "Configure timing/volume/pitch humanization on an instrument track (any subset of fields).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "enabled": {"type": "boolean"},
+                "timing": {"type": "number", "description": "Max timing deviation ms"},
+                "volume": {"type": "number", "description": "Max volume deviation percent"},
+                "pitch": {"type": "number", "description": "Max pitch deviation cents"},
+            },
+        },
+    },
+    {
         "name": "open_project",
         "description": "Open a project file (.mmp/.mmpz) in the running instance.",
         "inputSchema": {
@@ -627,6 +712,42 @@ def call_tool(name, arguments):
     if name == "add_automation":
         cmd = {"cmd": "add_automation", "target": arguments.get("target", ""), "points": arguments.get("points", [])}
         for opt in ("track", "trackIndex", "clipPos", "len", "progression"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "list_params":
+        cmd = {"cmd": "list_params"}
+        for opt in ("track", "trackIndex", "scope", "effectIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_param":
+        cmd = {"cmd": "set_param", "param": arguments.get("param", ""), "value": arguments.get("value")}
+        for opt in ("track", "trackIndex", "scope", "effectIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "add_effect":
+        cmd = {"cmd": "add_effect", "effect": arguments.get("effect", ""), "scope": arguments.get("scope", "trackFx")}
+        for opt in ("track", "trackIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_instrument":
+        cmd = {"cmd": "set_instrument", "instrument": arguments.get("instrument", "")}
+        for opt in ("track", "trackIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "load_sample":
+        cmd = {"cmd": "load_sample", "path": arguments.get("path", "")}
+        for opt in ("track", "trackIndex", "clipPos"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_humanize":
+        cmd = {"cmd": "set_humanize"}
+        for opt in ("track", "trackIndex", "enabled", "timing", "volume", "pitch"):
             if opt in arguments:
                 cmd[opt] = arguments[opt]
         return [text_content(control_call(cmd))]

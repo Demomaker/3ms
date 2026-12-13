@@ -246,6 +246,15 @@ public:
 	//! by the mixer PDC instead of early notes being clamped.
 	f_cnt_t maxTimingDelay() const;
 
+	bool isEnabled() const { return m_humanizeEnabledModel.value(); }
+	void setEnabled( bool enabled ) { m_humanizeEnabledModel.setValue( enabled ); }
+	float timingAmount() const { return m_timingAmountModel.value(); }
+	void setTimingAmount( float amount ) { m_timingAmountModel.setValue( amount ); }
+	float volumeAmount() const { return m_volumeAmountModel.value(); }
+	void setVolumeAmount( float amount ) { m_volumeAmountModel.setValue( amount ); }
+	float pitchAmount() const { return m_pitchAmountModel.value(); }
+	void setPitchAmount( float amount ) { m_pitchAmountModel.setValue( amount ); }
+
 	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
 	void loadSettings( const QDomElement & _this ) override;
 
