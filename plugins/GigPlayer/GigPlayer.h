@@ -332,13 +332,17 @@ namespace gui
 {
 
 
-class GigInstrumentView : public InstrumentViewFixedSize
+class GigInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	GigInstrumentView( Instrument * _instrument,
 					QWidget * _parent );
 	~GigInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(560, 220); }
+	QSize minimumSizeHint() const override { return QSize(400, 160); }
 
 private:
 	void modelChanged() override;

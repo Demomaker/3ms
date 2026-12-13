@@ -234,7 +234,7 @@ namespace gui
 {
 
 
-class SfxrInstrumentView : public InstrumentViewFixedSize
+class SfxrInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
@@ -242,6 +242,10 @@ public:
 					QWidget * _parent );
 
 	~SfxrInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 520); }
+	QSize minimumSizeHint() const override { return QSize(600, 420); }
 
 protected slots:
 	void genPickup();

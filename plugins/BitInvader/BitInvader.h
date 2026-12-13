@@ -115,7 +115,7 @@ private:
 namespace gui
 {
 
-class BitInvaderView : public InstrumentViewFixedSize
+class BitInvaderView : public InstrumentView
 {
 	Q_OBJECT
 public:
@@ -123,6 +123,10 @@ public:
 					QWidget * _parent );
 
 	~BitInvaderView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(560, 380); }
+	QSize minimumSizeHint() const override { return QSize(420, 300); }
 
 protected slots:
 	//void sampleSizeChanged( float _new_sample_length );

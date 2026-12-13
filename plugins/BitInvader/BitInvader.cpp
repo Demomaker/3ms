@@ -24,6 +24,9 @@
 
 #include <cmath>
 #include <QDomElement>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "BitInvader.h"
 #include "AudioEngine.h"
@@ -304,110 +307,44 @@ namespace gui
 
 BitInvaderView::BitInvaderView( Instrument * _instrument,
 					QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+	InstrumentView( _instrument, _parent )
 {
 	setAutoFillBackground( true );
-	QPalette pal;
 
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap(
-								"artwork" ) );
-	setPalette( pal );
-	
-	m_sampleLengthKnob = new Knob( KnobType::Dark28, this );
-	m_sampleLengthKnob->move( 6, 201 );
-	m_sampleLengthKnob->setHintText( tr( "Sample length" ), "" );
+	auto makeButton = [this]( const char * name, const QPixmap & active, const QPixmap & inactive ) {
+		auto * btn = new PixmapButton( this, tr( name ) );
+		btn->setActiveGraphic( active );
+		btn->setInactiveGraphic( inactive );
+		btn->setToolTip( tr( name ) );
+		return btn;
+	};
 
 	m_graph = new Graph( this, Graph::Style::Nearest, 204, 134 );
-	m_graph->move(23,59);	// 55,120 - 2px border
+	m_graph->setMinimumSize( 204, 134 );
+	m_graph->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
 	m_graph->setAutoFillBackground( true );
 	m_graph->setGraphColor( QColor( 255, 255, 255 ) );
-
 	m_graph->setToolTip(tr("Draw your own waveform here "
 				"by dragging your mouse on this graph."
 	));
 
+	m_sampleLengthKnob = new Knob( KnobType::Dark28, tr( "LENGTH" ), this, Knob::LabelRendering::LegacyFixedFontSize );
+	m_sampleLengthKnob->setHintText( tr( "Sample length" ), "" );
 
-	pal = QPalette();
-	pal.setBrush( backgroundRole(), 
-			PLUGIN_NAME::getIconPixmap("wavegraph") );
-	m_graph->setPalette( pal );
-
-
-	m_sinWaveBtn = new PixmapButton( this, tr( "Sine wave" ) );
-	m_sinWaveBtn->move( 131, 205 );
-	m_sinWaveBtn->setActiveGraphic( embed::getIconPixmap(
-						"sin_wave_active" ) );
-	m_sinWaveBtn->setInactiveGraphic( embed::getIconPixmap(
-						"sin_wave_inactive" ) );
-	m_sinWaveBtn->setToolTip(
-			tr( "Sine wave" ) );
-
-	m_triangleWaveBtn = new PixmapButton( this, tr( "Triangle wave" ) );
-	m_triangleWaveBtn->move( 131 + 14, 205 );
-	m_triangleWaveBtn->setActiveGraphic(
-		embed::getIconPixmap( "triangle_wave_active" ) );
-	m_triangleWaveBtn->setInactiveGraphic(
-		embed::getIconPixmap( "triangle_wave_inactive" ) );
-	m_triangleWaveBtn->setToolTip(
-			tr( "Triangle wave" ) );
-
-	m_sawWaveBtn = new PixmapButton( this, tr( "Saw wave" ) );
-	m_sawWaveBtn->move( 131 + 14*2, 205  );
-	m_sawWaveBtn->setActiveGraphic( embed::getIconPixmap(
-						"saw_wave_active" ) );
-	m_sawWaveBtn->setInactiveGraphic( embed::getIconPixmap(
-						"saw_wave_inactive" ) );
-	m_sawWaveBtn->setToolTip(
-			tr( "Saw wave" ) );
-
-	m_sqrWaveBtn = new PixmapButton( this, tr( "Square wave" ) );
-	m_sqrWaveBtn->move( 131 + 14*3, 205 );
-	m_sqrWaveBtn->setActiveGraphic( embed::getIconPixmap(
-					"square_wave_active" ) );
-	m_sqrWaveBtn->setInactiveGraphic( embed::getIconPixmap(
-					"square_wave_inactive" ) );
-	m_sqrWaveBtn->setToolTip(
-			tr( "Square wave" ) );
-
-	m_whiteNoiseWaveBtn = new PixmapButton( this,
-					tr( "White noise" ) );
-	m_whiteNoiseWaveBtn->move( 131 + 14*4, 205 );
-	m_whiteNoiseWaveBtn->setActiveGraphic(
-		embed::getIconPixmap( "white_noise_wave_active" ) );
-	m_whiteNoiseWaveBtn->setInactiveGraphic(
-		embed::getIconPixmap( "white_noise_wave_inactive" ) );
-	m_whiteNoiseWaveBtn->setToolTip(
-			tr( "White noise" ) );
-
-	m_usrWaveBtn = new PixmapButton( this, tr( "User-defined wave" ) );
-	m_usrWaveBtn->move( 131 + 14*5, 205 );
-	m_usrWaveBtn->setActiveGraphic( embed::getIconPixmap(
-						"usr_wave_active" ) );
-	m_usrWaveBtn->setInactiveGraphic( embed::getIconPixmap(
-						"usr_wave_inactive" ) );
-	m_usrWaveBtn->setToolTip(
-			tr( "User-defined wave" ) );
-
-	m_smoothBtn = new PixmapButton( this, tr( "Smooth waveform" ) );
-	m_smoothBtn->move( 131 + 14*6, 205 );
-	m_smoothBtn->setActiveGraphic( PLUGIN_NAME::getIconPixmap(
-						"smooth_active" ) );
-	m_smoothBtn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap(
-						"smooth_inactive" ) );
-	m_smoothBtn->setToolTip(
-			tr( "Smooth waveform" ) );
-
+	m_sinWaveBtn = makeButton( "Sine wave", embed::getIconPixmap( "sin_wave_active" ), embed::getIconPixmap( "sin_wave_inactive" ) );
+	m_triangleWaveBtn = makeButton( "Triangle wave", embed::getIconPixmap( "triangle_wave_active" ), embed::getIconPixmap( "triangle_wave_inactive" ) );
+	m_sawWaveBtn = makeButton( "Saw wave", embed::getIconPixmap( "saw_wave_active" ), embed::getIconPixmap( "saw_wave_inactive" ) );
+	m_sqrWaveBtn = makeButton( "Square wave", embed::getIconPixmap( "square_wave_active" ), embed::getIconPixmap( "square_wave_inactive" ) );
+	m_whiteNoiseWaveBtn = makeButton( "White noise", embed::getIconPixmap( "white_noise_wave_active" ), embed::getIconPixmap( "white_noise_wave_inactive" ) );
+	m_usrWaveBtn = makeButton( "User-defined wave", embed::getIconPixmap( "usr_wave_active" ), embed::getIconPixmap( "usr_wave_inactive" ) );
+	m_smoothBtn = makeButton( "Smooth waveform", PLUGIN_NAME::getIconPixmap( "smooth_active" ), PLUGIN_NAME::getIconPixmap( "smooth_inactive" ) );
 
 	m_interpolationToggle = new LedCheckBox( "Interpolation", this,
 							tr( "Interpolation" ), LedCheckBox::LedColor::Yellow );
-	m_interpolationToggle->move( 131, 221 );
-
 
 	m_normalizeToggle = new LedCheckBox( "Normalize", this,
 							tr( "Normalize" ), LedCheckBox::LedColor::Green );
-	m_normalizeToggle->move( 131, 236 );
-	
-	
+
 	connect( m_sinWaveBtn, SIGNAL (clicked () ),
 			this, SLOT ( sinWaveClicked() ) );
 	connect( m_triangleWaveBtn, SIGNAL ( clicked () ),
@@ -420,9 +357,9 @@ BitInvaderView::BitInvaderView( Instrument * _instrument,
 			this, SLOT ( noiseWaveClicked() ) );
 	connect( m_usrWaveBtn, SIGNAL ( clicked () ),
 			this, SLOT ( usrWaveClicked() ) );
-	
+
 	connect( m_smoothBtn, SIGNAL ( clicked () ),
-			this, SLOT ( smoothClicked() ) );		
+			this, SLOT ( smoothClicked() ) );
 
 	connect( m_interpolationToggle, SIGNAL( toggled( bool ) ),
 			this, SLOT ( interpolationToggled( bool ) ) );
@@ -430,8 +367,29 @@ BitInvaderView::BitInvaderView( Instrument * _instrument,
 	connect( m_normalizeToggle, SIGNAL( toggled( bool ) ),
 			this, SLOT ( normalizeToggled( bool ) ) );
 
-}
+	auto * bottomRow = new QHBoxLayout;
+	bottomRow->setSpacing( 8 );
+	bottomRow->addWidget( m_sampleLengthKnob );
+	for( auto * btn : { m_sinWaveBtn, m_triangleWaveBtn, m_sawWaveBtn, m_sqrWaveBtn, m_whiteNoiseWaveBtn, m_usrWaveBtn, m_smoothBtn } )
+	{
+		bottomRow->addWidget( btn );
+	}
+	bottomRow->addStretch( 1 );
 
+	auto * toggleCol = new QVBoxLayout;
+	toggleCol->addWidget( m_interpolationToggle );
+	toggleCol->addWidget( m_normalizeToggle );
+	toggleCol->addStretch( 1 );
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 8 );
+	mainLayout->addWidget( m_graph );
+	auto * bottomWidgetRow = new QHBoxLayout;
+	bottomWidgetRow->addLayout( bottomRow );
+	bottomWidgetRow->addLayout( toggleCol );
+	mainLayout->addLayout( bottomWidgetRow );
+}
 
 
 

@@ -29,6 +29,9 @@
 #include <ctime>
 #include <cmath>
 #include <QDomElement>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 
 #include "AudioEngine.h"
 #include "Engine.h"
@@ -537,135 +540,150 @@ namespace gui
 class SfxrKnob : public Knob
 {
 public:
-	SfxrKnob( QWidget * _parent ) :
-			Knob( KnobType::Styled, _parent )
+	SfxrKnob( const QString & label, QWidget * _parent ) :
+			Knob( KnobType::Bright26, label, _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 20, 20 );
-		setCenterPointX( 10.0 );
-		setCenterPointY( 10.0 );
-		setTotalAngle( 270.0 );
-		setLineWidth( 1 );
 	}
 };
 
 
 
 
-#define createKnob( _knob, _x, _y, _name )\
-	_knob = new SfxrKnob( this ); \
-	_knob->setHintText( tr( _name ":" ), "" ); \
-	_knob->move( _x, _y ); \
-	_knob->setToolTip(tr(_name));
 
 
 
 
-#define createButton( _button, _x, _y, _name, _resName )\
-	_button = new PixmapButton( this, tr( _name ) );\
-	_button->move( _x, _y );\
-	_button->setActiveGraphic( embed::getIconPixmap( _resName "_active" ) );\
-	_button->setInactiveGraphic( embed::getIconPixmap( _resName "_inactive" ) );\
-	_button->setToolTip(tr(_name));
 
 
 
 
-#define createButtonLocalGraphic( _button, _x, _y, _name, _resName )\
-	_button = new PixmapButton( this, tr( _name ) );\
-	_button->move( _x, _y );\
-	_button->setActiveGraphic( PLUGIN_NAME::getIconPixmap( _resName "_active" ) );\
-	_button->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( _resName "_inactive" ) );\
-	_button->setToolTip(tr(_name));
 
 
 
 
 SfxrInstrumentView::SfxrInstrumentView( Instrument * _instrument,
 					QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+	InstrumentView( _instrument, _parent )
 {
 	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
 
-	createKnob(m_attKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*0, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*0, "Attack Time");
-	createKnob(m_holdKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*1, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*0, "Sustain Time");
-	createKnob(m_susKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*2, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*0, "Sustain Punch");
-	createKnob(m_decKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*3, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*0, "Decay Time");
+	auto makeKnob = [this]( const QString & label, const QString & name ) {
+		auto * knob = new SfxrKnob( label, this );
+		knob->setHintText( tr( "%1:" ).arg( name ), "" );
+		knob->setToolTip( name );
+		return knob;
+	};
+	auto makeButton = [this]( const char * name, const char * resName ) {
+		auto * btn = new PixmapButton( this, tr( name ) );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( ( QString(resName) + "_active" ).toLatin1().constData() ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( ( QString(resName) + "_inactive" ).toLatin1().constData() ) );
+		btn->setToolTip( tr( name ) );
+		return btn;
+	};
+	auto knobRow = []( std::initializer_list<Knob*> knobs ) {
+		auto * row = new QHBoxLayout;
+		row->setSpacing( 10 );
+		for( auto * knob : knobs )
+		{
+			row->addWidget( knob );
+		}
+		row->addStretch( 1 );
+		return row;
+	};
 
-	m_attKnob	->setObjectName( "envKnob" );
-	m_holdKnob	->setObjectName( "envKnob" );
-	m_susKnob	->setObjectName( "envKnob" );
-	m_decKnob	->setObjectName( "envKnob" );
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
 
-	createKnob(m_startFreqKnob,	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*0, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Start Frequency");
-	createKnob(m_minFreqKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*1, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Min Frequency");
-	createKnob(m_slideKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*2, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Slide");
-	createKnob(m_dSlideKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*3, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Delta Slide");
-	createKnob(m_vibDepthKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*4, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Vibrato Depth");
-	createKnob(m_vibSpeedKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*5, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*1, "Vibrato Speed");
+	auto * envGroup = new QGroupBox( tr( "Envelope" ), this );
+	m_attKnob = makeKnob( tr( "ATTACK" ), tr( "Attack Time" ) );
+	m_holdKnob = makeKnob( tr( "HOLD" ), tr( "Sustain Time" ) );
+	m_susKnob = makeKnob( tr( "PUNCH" ), tr( "Sustain Punch" ) );
+	m_decKnob = makeKnob( tr( "DECAY" ), tr( "Decay Time" ) );
+	m_attKnob->setObjectName( "envKnob" );
+	m_holdKnob->setObjectName( "envKnob" );
+	m_susKnob->setObjectName( "envKnob" );
+	m_decKnob->setObjectName( "envKnob" );
+	envGroup->setLayout( knobRow( { m_attKnob, m_holdKnob, m_susKnob, m_decKnob } ) );
+	mainLayout->addWidget( envGroup );
 
-	m_startFreqKnob	->setObjectName( "freqKnob" );
-	m_minFreqKnob	->setObjectName( "freqKnob" );
-	m_slideKnob		->setObjectName( "freqKnob" );
-	m_dSlideKnob	->setObjectName( "freqKnob" );
-	m_vibDepthKnob	->setObjectName( "freqKnob" );
-	m_vibSpeedKnob	->setObjectName( "freqKnob" );
+	auto * freqGroup = new QGroupBox( tr( "Frequency" ), this );
+	m_startFreqKnob = makeKnob( tr( "START" ), tr( "Start Frequency" ) );
+	m_minFreqKnob = makeKnob( tr( "MIN" ), tr( "Min Frequency" ) );
+	m_slideKnob = makeKnob( tr( "SLIDE" ), tr( "Slide" ) );
+	m_dSlideKnob = makeKnob( tr( "DSLIDE" ), tr( "Delta Slide" ) );
+	m_vibDepthKnob = makeKnob( tr( "VIB DEP" ), tr( "Vibrato Depth" ) );
+	m_vibSpeedKnob = makeKnob( tr( "VIB SPD" ), tr( "Vibrato Speed" ) );
+	m_startFreqKnob->setObjectName( "freqKnob" );
+	m_minFreqKnob->setObjectName( "freqKnob" );
+	m_slideKnob->setObjectName( "freqKnob" );
+	m_dSlideKnob->setObjectName( "freqKnob" );
+	m_vibDepthKnob->setObjectName( "freqKnob" );
+	m_vibSpeedKnob->setObjectName( "freqKnob" );
+	freqGroup->setLayout( knobRow( { m_startFreqKnob, m_minFreqKnob, m_slideKnob, m_dSlideKnob, m_vibDepthKnob, m_vibSpeedKnob } ) );
+	mainLayout->addWidget( freqGroup );
 
-	createKnob(m_changeAmtKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*0, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*2, "Change Amount");
-	createKnob(m_changeSpeedKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*1, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*2, "Change Speed");
+	auto * modGroup = new QGroupBox( tr( "Change, square, repeat & phaser" ), this );
+	m_changeAmtKnob = makeKnob( tr( "CHG AMT" ), tr( "Change Amount" ) );
+	m_changeSpeedKnob = makeKnob( tr( "CHG SPD" ), tr( "Change Speed" ) );
+	m_sqrDutyKnob = makeKnob( tr( "DUTY" ), tr( "Square Duty (Square wave only)" ) );
+	m_sqrSweepKnob = makeKnob( tr( "DUTY SWP" ), tr( "Duty Sweep (Square wave only)" ) );
+	m_repeatSpeedKnob = makeKnob( tr( "REP SPD" ), tr( "Repeat Speed" ) );
+	m_phaserOffsetKnob = makeKnob( tr( "PH OFF" ), tr( "Phaser Offset" ) );
+	m_phaserSweepKnob = makeKnob( tr( "PH SWP" ), tr( "Phaser Sweep" ) );
+	m_changeAmtKnob->setObjectName( "changeKnob" );
+	m_changeSpeedKnob->setObjectName( "changeKnob" );
+	m_sqrDutyKnob->setObjectName( "sqrKnob" );
+	m_sqrSweepKnob->setObjectName( "sqrKnob" );
+	m_repeatSpeedKnob->setObjectName( "repeatKnob" );
+	m_phaserOffsetKnob->setObjectName( "phaserKnob" );
+	m_phaserSweepKnob->setObjectName( "phaserKnob" );
+	auto * modLayout = new QVBoxLayout( modGroup );
+	modLayout->addLayout( knobRow( { m_changeAmtKnob, m_changeSpeedKnob, m_sqrDutyKnob, m_sqrSweepKnob } ) );
+	modLayout->addLayout( knobRow( { m_repeatSpeedKnob, m_phaserOffsetKnob, m_phaserSweepKnob } ) );
+	mainLayout->addWidget( modGroup );
 
-	m_changeAmtKnob		->setObjectName( "changeKnob" );
-	m_changeSpeedKnob	->setObjectName( "changeKnob" );
+	auto * filterGroup = new QGroupBox( tr( "Filter" ), this );
+	m_lpFilCutKnob = makeKnob( tr( "LP CUT" ), tr( "LP Filter Cutoff" ) );
+	m_lpFilCutSweepKnob = makeKnob( tr( "LP SWP" ), tr( "LP Filter Cutoff Sweep" ) );
+	m_lpFilResoKnob = makeKnob( tr( "LP RES" ), tr( "LP Filter Resonance" ) );
+	m_hpFilCutKnob = makeKnob( tr( "HP CUT" ), tr( "HP Filter Cutoff" ) );
+	m_hpFilCutSweepKnob = makeKnob( tr( "HP SWP" ), tr( "HP Filter Cutoff Sweep" ) );
+	m_lpFilCutKnob->setObjectName( "filterKnob" );
+	m_lpFilCutSweepKnob->setObjectName( "filterKnob" );
+	m_lpFilResoKnob->setObjectName( "filterKnob" );
+	m_hpFilCutKnob->setObjectName( "filterKnob" );
+	m_hpFilCutSweepKnob->setObjectName( "filterKnob" );
+	filterGroup->setLayout( knobRow( { m_lpFilCutKnob, m_lpFilCutSweepKnob, m_lpFilResoKnob, m_hpFilCutKnob, m_hpFilCutSweepKnob } ) );
+	mainLayout->addWidget( filterGroup );
 
-	createKnob(m_sqrDutyKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*3, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*2, "Square Duty (Square wave only)");
-    createKnob(m_sqrSweepKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*4, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*2, "Duty Sweep (Square wave only)");
-
-	m_sqrDutyKnob	->setObjectName( "sqrKnob" );
-	m_sqrSweepKnob	->setObjectName( "sqrKnob" );
-
-	createKnob(m_repeatSpeedKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*0, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*3, "Repeat Speed");
-
-	m_repeatSpeedKnob	->setObjectName( "repeatKnob" );
-
-	createKnob(m_phaserOffsetKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*3, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*3, "Phaser Offset");
-	createKnob(m_phaserSweepKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*4, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*3, "Phaser Sweep");
-
-	m_phaserOffsetKnob	->setObjectName( "phaserKnob" );
-	m_phaserSweepKnob	->setObjectName( "phaserKnob" );
-
-	createKnob(m_lpFilCutKnob,		KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*0, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*4, "LP Filter Cutoff");
-	createKnob(m_lpFilCutSweepKnob, KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*1, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*4, "LP Filter Cutoff Sweep");
-	createKnob(m_lpFilResoKnob, 	KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*2, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*4, "LP Filter Resonance");
-	createKnob(m_hpFilCutKnob,		KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*3, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*4, "HP Filter Cutoff");
-	createKnob(m_hpFilCutSweepKnob, KNOBS_BASE_X+KNOB_BLOCK_SIZE_X*4, KNOBS_BASE_Y+KNOB_BLOCK_SIZE_Y*4, "HP Filter Cutoff Sweep");
-
-	m_lpFilCutKnob		->setObjectName( "filterKnob" );
-	m_lpFilCutSweepKnob	->setObjectName( "filterKnob" );
-	m_lpFilResoKnob		->setObjectName( "filterKnob" );
-	m_hpFilCutKnob		->setObjectName( "filterKnob" );
-	m_hpFilCutSweepKnob	->setObjectName( "filterKnob" );
-
-	createButtonLocalGraphic(m_sqrWaveBtn,		KNOBS_BASE_X+WAVEFORM_BUTTON_WIDTH*0, WAVEFORM_BASE_Y, "Square Wave", "sfxr_square_wave");
-	createButtonLocalGraphic(m_sawWaveBtn,		KNOBS_BASE_X+WAVEFORM_BUTTON_WIDTH*1, WAVEFORM_BASE_Y, "Saw Wave", "sfxr_saw_wave");
-	createButtonLocalGraphic(m_sinWaveBtn,		KNOBS_BASE_X+WAVEFORM_BUTTON_WIDTH*2, WAVEFORM_BASE_Y, "Sine Wave", "sfxr_sin_wave");
-	createButtonLocalGraphic(m_noiseWaveBtn,	KNOBS_BASE_X+WAVEFORM_BUTTON_WIDTH*3, WAVEFORM_BASE_Y, "Noise", "sfxr_white_noise_wave");
+	m_sqrWaveBtn = makeButton( "Square Wave", "sfxr_square_wave" );
+	m_sawWaveBtn = makeButton( "Saw Wave", "sfxr_saw_wave" );
+	m_sinWaveBtn = makeButton( "Sine Wave", "sfxr_sin_wave" );
+	m_noiseWaveBtn = makeButton( "Noise", "sfxr_white_noise_wave" );
 
 	m_waveBtnGroup = new AutomatableButtonGroup( this );
-	m_waveBtnGroup->addButton(m_sqrWaveBtn);
-	m_waveBtnGroup->addButton(m_sawWaveBtn);
-	m_waveBtnGroup->addButton(m_sinWaveBtn);
-    m_waveBtnGroup->addButton(m_noiseWaveBtn);
+	m_waveBtnGroup->addButton( m_sqrWaveBtn );
+	m_waveBtnGroup->addButton( m_sawWaveBtn );
+	m_waveBtnGroup->addButton( m_sinWaveBtn );
+	m_waveBtnGroup->addButton( m_noiseWaveBtn );
 
+	auto * waveRow = new QHBoxLayout;
+	waveRow->setSpacing( 6 );
+	for( auto * btn : { m_sqrWaveBtn, m_sawWaveBtn, m_sinWaveBtn, m_noiseWaveBtn } )
+	{
+		waveRow->addWidget( btn );
+	}
+	waveRow->addStretch( 1 );
+	mainLayout->addLayout( waveRow );
 
-	createButtonLocalGraphic(m_pickupBtn,		GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*0, GENERATOR_BASE_Y, "Generate pick up/coin sfx", "pickup");
-	createButtonLocalGraphic(m_laserBtn,		GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*1, GENERATOR_BASE_Y, "Generate laser/shoot sfx", "laser");
-	createButtonLocalGraphic(m_explosionBtn,	GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*2, GENERATOR_BASE_Y, "Generate explosion sfx", "explosion");
-	createButtonLocalGraphic(m_powerupBtn,		GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*3, GENERATOR_BASE_Y, "Generate power up sfx", "powerup");
-	createButtonLocalGraphic(m_hitBtn,			GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*4, GENERATOR_BASE_Y, "Generate hit/hurt sfx", "hit");
-	createButtonLocalGraphic(m_jumpBtn,			GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*5, GENERATOR_BASE_Y, "Generate jump sfx", "jump");
-	createButtonLocalGraphic(m_blipBtn,			GENERATOR_BASE_X+GENERATOR_BUTTON_WIDTH*6, GENERATOR_BASE_Y, "Generate blip/select sfx", "blip");
+	m_pickupBtn = makeButton( "Generate pick up/coin sfx", "pickup" );
+	m_laserBtn = makeButton( "Generate laser/shoot sfx", "laser" );
+	m_explosionBtn = makeButton( "Generate explosion sfx", "explosion" );
+	m_powerupBtn = makeButton( "Generate power up sfx", "powerup" );
+	m_hitBtn = makeButton( "Generate hit/hurt sfx", "hit" );
+	m_jumpBtn = makeButton( "Generate jump sfx", "jump" );
+	m_blipBtn = makeButton( "Generate blip/select sfx", "blip" );
 	connect( m_pickupBtn, SIGNAL ( clicked() ), this, SLOT ( genPickup() ) );
 	connect( m_laserBtn, SIGNAL ( clicked() ), this, SLOT ( genLaser() ) );
 	connect( m_explosionBtn, SIGNAL ( clicked() ), this, SLOT ( genExplosion() ) );
@@ -674,25 +692,24 @@ SfxrInstrumentView::SfxrInstrumentView( Instrument * _instrument,
 	connect( m_jumpBtn, SIGNAL ( clicked() ), this, SLOT ( genJump() ) );
 	connect( m_blipBtn, SIGNAL ( clicked() ), this, SLOT ( genBlip() ) );
 
-
-	createButtonLocalGraphic(m_randomizeBtn,	RAND_BUTTON_X, RAND_BUTTON_Y, "Generate random sfx", "randomize");
-	createButtonLocalGraphic(m_mutateBtn,		MUTA_BUTTON_X, MUTA_BUTTON_Y, "Mutate sfx", "mutate");
+	m_randomizeBtn = makeButton( "Generate random sfx", "randomize" );
+	m_mutateBtn = makeButton( "Mutate sfx", "mutate" );
 	connect( m_randomizeBtn, SIGNAL ( clicked() ), this, SLOT ( randomize() ) );
 	connect( m_mutateBtn, SIGNAL ( clicked() ), this, SLOT ( mutate() ) );
 
+	auto * genRow = new QHBoxLayout;
+	genRow->setSpacing( 6 );
+	for( auto * btn : { m_pickupBtn, m_laserBtn, m_explosionBtn, m_powerupBtn, m_hitBtn, m_jumpBtn, m_blipBtn } )
+	{
+		genRow->addWidget( btn );
+	}
+	genRow->addSpacing( 16 );
+	genRow->addWidget( m_randomizeBtn );
+	genRow->addWidget( m_mutateBtn );
+	genRow->addStretch( 1 );
+	mainLayout->addLayout( genRow );
 
-	//preview sound on generator/random/mutate button clicked
-/*  // disabled for now	
-	connect( m_pickupBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_laserBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_explosionBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_powerupBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_hitBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_jumpBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_blipBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_randomizeBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-	connect( m_mutateBtn, SIGNAL ( clicked() ), this, SLOT ( previewSound() ) );
-*/
+	mainLayout->addStretch( 1 );
 }
 
 

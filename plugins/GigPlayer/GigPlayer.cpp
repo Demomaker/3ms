@@ -906,9 +906,8 @@ class gigKnob : public Knob
 {
 public:
 	gigKnob( QWidget * _parent ) :
-			Knob( KnobType::Bright26, _parent )
+			Knob( KnobType::Bright26, tr( "GAIN" ), _parent, Knob::LabelRendering::LegacyFixedFontSize )
 	{
-		setFixedSize( 31, 38 );
 	}
 } ;
 
@@ -916,22 +915,21 @@ public:
 
 
 GigInstrumentView::GigInstrumentView( Instrument * _instrument, QWidget * _parent ) :
-        InstrumentViewFixedSize( _instrument, _parent )
+        InstrumentView( _instrument, _parent )
 {
 	auto k = castModel<GigInstrument>();
 
 	connect( &k->m_bankNum, SIGNAL( dataChanged() ), this, SLOT( updatePatchName() ) );
 	connect( &k->m_patchNum, SIGNAL( dataChanged() ), this, SLOT( updatePatchName() ) );
 
+	setAutoFillBackground( true );
+
 	// File Button
 	m_fileDialogButton = new PixmapButton( this );
 	m_fileDialogButton->setCursor(Qt::PointingHandCursor);
 	m_fileDialogButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "fileselect_on" ) );
 	m_fileDialogButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "fileselect_off" ) );
-	m_fileDialogButton->move( 223, 68 );
-
 	connect( m_fileDialogButton, SIGNAL( clicked() ), this, SLOT( showFileDialog() ) );
-
 	m_fileDialogButton->setToolTip(tr("Open GIG file"));
 
 	// Patch Button
@@ -940,38 +938,49 @@ GigInstrumentView::GigInstrumentView( Instrument * _instrument, QWidget * _paren
 	m_patchDialogButton->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "patches_on" ) );
 	m_patchDialogButton->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "patches_off" ) );
 	m_patchDialogButton->setEnabled( false );
-	m_patchDialogButton->move( 223, 94 );
-
 	connect( m_patchDialogButton, SIGNAL( clicked() ), this, SLOT( showPatchDialog() ) );
-
 	m_patchDialogButton->setToolTip(tr("Choose patch"));
+
+	m_filenameLabel = new QLabel( this );
+	m_filenameLabel->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
+	m_patchLabel = new QLabel( this );
+	m_patchLabel->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
 
 	// LCDs
 	m_bankNumLcd = new LcdSpinBox( 3, "21pink", this );
-	m_bankNumLcd->move( 111, 150 );
-
 	m_patchNumLcd = new LcdSpinBox( 3, "21pink", this );
-	m_patchNumLcd->move( 161, 150 );
-
-	// Next row
-	m_filenameLabel = new QLabel( this );
-	m_filenameLabel->setGeometry( 61, 70, 156, 14 );
-	m_patchLabel = new QLabel( this );
-	m_patchLabel->setGeometry( 61, 94, 156, 14 );
 
 	// Gain
 	m_gainKnob = new gigKnob( this );
 	m_gainKnob->setHintText( tr( "Gain:" ) + " ", "" );
-	m_gainKnob->move( 32, 140 );
 
-	setAutoFillBackground( true );
-	QPalette pal;
-	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap( "artwork" ) );
-	setPalette( pal );
+	auto * fileRow = new QHBoxLayout;
+	fileRow->addWidget( m_filenameLabel );
+	fileRow->addWidget( m_fileDialogButton );
+
+	auto * patchRow = new QHBoxLayout;
+	patchRow->addWidget( m_patchLabel );
+	patchRow->addWidget( m_patchDialogButton );
+
+	auto * lcdRow = new QHBoxLayout;
+	lcdRow->setSpacing( 12 );
+	lcdRow->addWidget( new QLabel( tr( "Bank:" ), this ) );
+	lcdRow->addWidget( m_bankNumLcd );
+	lcdRow->addWidget( new QLabel( tr( "Patch:" ), this ) );
+	lcdRow->addWidget( m_patchNumLcd );
+	lcdRow->addWidget( m_gainKnob );
+	lcdRow->addStretch( 1 );
+
+	auto * layout = new QVBoxLayout( this );
+	layout->setContentsMargins( 12, 12, 12, 12 );
+	layout->setSpacing( 8 );
+	layout->addLayout( fileRow );
+	layout->addLayout( patchRow );
+	layout->addLayout( lcdRow );
+	layout->addStretch( 1 );
 
 	updateFilename();
 }
-
 
 
 
