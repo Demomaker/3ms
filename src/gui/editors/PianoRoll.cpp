@@ -1172,6 +1172,27 @@ void PianoRoll::drawDetuningInfo( QPainter & _p, const Note * _n, int _x,
 				case AutomationClip::ProgressionType::Linear:
 					_p.drawLine(old_x, pre_y, cur_x, cur_y);
 					break;
+				case AutomationClip::ProgressionType::Bezier:
+				{
+					// Sample the clip's Bezier interpolation so the
+					// preview matches the rendered curve
+					auto * clip = _n->detuning()->automationClip();
+					const int startTick = POS(pit);
+					const int endTick = POS(it);
+					const int steps = std::max( 1, ( endTick - startTick ) / 8 );
+					int prevX = old_x;
+					int prevY = pre_y;
+					for( int s = 1; s <= steps; ++s )
+					{
+						const int tick = startTick + ( endTick - startTick ) * s / steps;
+						const int x = _x + tick * m_ppb / TimePos::ticksPerBar();
+						const int y = middle_y - clip->valueAt( TimePos( tick ) ) * m_keyLineHeight;
+						_p.drawLine( prevX, prevY, x, y );
+						prevX = x;
+						prevY = y;
+					}
+					break;
+				}
 			}
 
 			// If we are in the last node and there's a discrete jump, we draw a
