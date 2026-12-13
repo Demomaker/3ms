@@ -390,6 +390,105 @@ TOOLS = [
         },
     },
     {
+        "name": "list_notes",
+        "description": "List MIDI notes of an instrument track (optionally only the clip starting at clipPos ticks).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "clipPos": {"type": "integer", "description": "Clip start in ticks; omit for all clips"},
+            },
+        },
+    },
+    {
+        "name": "remove_note",
+        "description": "Remove the note identified by key+pos (ticks within clip) from a clip.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "clipPos": {"type": "integer", "default": 0},
+                "pos": {"type": "integer", "default": 0},
+                "key": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "move_note",
+        "description": "Move/edit the note identified by key+pos: optional newKey, newPos, len, vol, pan overrides.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["key", "pos"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "clipPos": {"type": "integer", "default": 0},
+                "key": {"type": "integer"},
+                "pos": {"type": "integer"},
+                "newKey": {"type": "integer"},
+                "newPos": {"type": "integer"},
+                "len": {"type": "integer"},
+                "vol": {"type": "integer"},
+                "pan": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "set_track_volume",
+        "description": "Set an instrument/sample track's volume (model units, typically 0-200).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["volume"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "volume": {"type": "number"},
+            },
+        },
+    },
+    {
+        "name": "set_track_mute",
+        "description": "Mute or unmute a track by name or index.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["muted"],
+            "properties": {
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "muted": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "set_master_volume",
+        "description": "Set master volume (0-200, 100 = unity).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["volume"],
+            "properties": {"volume": {"type": "integer"}},
+        },
+    },
+    {
+        "name": "add_automation",
+        "description": "Create/extend an automation clip: target masterVolume, or trackVolume/trackPan of a named track. points are [posTicksWithinClip, value] pairs in model units.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["target", "points"],
+            "properties": {
+                "target": {"type": "string", "enum": ["masterVolume", "trackVolume", "trackPan"]},
+                "track": {"type": "string"},
+                "trackIndex": {"type": "integer"},
+                "clipPos": {"type": "integer", "default": 0},
+                "len": {"type": "integer", "description": "Clip length ticks (default: last point pos + 192)"},
+                "progression": {"type": "string", "enum": ["linear", "discrete", "bezier", "cubic"], "default": "linear"},
+                "points": {"type": "array", "items": {"type": "array"}},
+            },
+        },
+    },
+    {
         "name": "open_project",
         "description": "Open a project file (.mmp/.mmpz) in the running instance.",
         "inputSchema": {
@@ -493,6 +592,44 @@ def call_tool(name, arguments):
         return [text_content(control_call(cmd))]
     if name == "save_project":
         return [text_content(control_call({"cmd": "save_project", "path": arguments.get("path", "")}))]
+    if name == "list_notes":
+        cmd = {"cmd": "list_notes"}
+        for opt in ("track", "trackIndex", "clipPos"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "remove_note":
+        cmd = {"cmd": "remove_note", "key": arguments.get("key", 0)}
+        for opt in ("track", "trackIndex", "clipPos", "pos"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "move_note":
+        cmd = {"cmd": "move_note", "key": arguments.get("key", 0), "pos": arguments.get("pos", 0)}
+        for opt in ("track", "trackIndex", "clipPos", "newKey", "newPos", "len", "vol", "pan"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_track_volume":
+        cmd = {"cmd": "set_track_volume", "volume": arguments.get("volume", 100)}
+        for opt in ("track", "trackIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_track_mute":
+        cmd = {"cmd": "set_track_mute", "muted": arguments.get("muted", True)}
+        for opt in ("track", "trackIndex"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
+    if name == "set_master_volume":
+        return [text_content(control_call({"cmd": "set_master_volume", "volume": arguments.get("volume", 100)}))]
+    if name == "add_automation":
+        cmd = {"cmd": "add_automation", "target": arguments.get("target", ""), "points": arguments.get("points", [])}
+        for opt in ("track", "trackIndex", "clipPos", "len", "progression"):
+            if opt in arguments:
+                cmd[opt] = arguments[opt]
+        return [text_content(control_call(cmd))]
     if name == "open_project":
         return [text_content(control_call({"cmd": "open_project", "path": arguments.get("path", "")}))]
     raise RuntimeError(f"unknown tool: {name}")

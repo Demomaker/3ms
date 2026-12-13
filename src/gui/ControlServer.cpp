@@ -21,6 +21,7 @@
  */
 
 #include "ControlServer.h"
+#include "AutomationTrack.h"
 #include "Note.h"
 #include "InstrumentTrack.h"
 
@@ -377,6 +378,34 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	{
 		return cmdSaveProject( request );
 	}
+	if( cmd == QStringLiteral( "list_notes" ) )
+	{
+		return cmdListNotes( request );
+	}
+	if( cmd == QStringLiteral( "remove_note" ) )
+	{
+		return cmdRemoveNote( request );
+	}
+	if( cmd == QStringLiteral( "move_note" ) )
+	{
+		return cmdMoveNote( request );
+	}
+	if( cmd == QStringLiteral( "set_track_volume" ) )
+	{
+		return cmdSetTrackVolume( request );
+	}
+	if( cmd == QStringLiteral( "set_track_mute" ) )
+	{
+		return cmdSetTrackMute( request );
+	}
+	if( cmd == QStringLiteral( "set_master_volume" ) )
+	{
+		return cmdSetMasterVolume( request );
+	}
+	if( cmd == QStringLiteral( "add_automation" ) )
+	{
+		return cmdAddAutomation( request );
+	}
 	if( cmd == QStringLiteral( "quit" ) )
 	{
 		quitAfterReply = true;
@@ -385,7 +414,8 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	return errorResult( QStringLiteral(
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
-		"open_project, add_track, add_note, save_project, activate_window, open_piano_roll, open_automation, open_settings, "
+		"open_project, add_track, add_note, save_project, list_notes, remove_note, move_note, "
+		"set_track_volume, set_track_mute, set_master_volume, add_automation, activate_window, open_piano_roll, open_automation, open_settings, "
 		"click_button, activate_action, click_tree_item, click_at, resize, quit)" ).arg( cmd ) );
 }
 
@@ -964,6 +994,485 @@ bool ControlServer::activateWindowByTitle( const QString & titleSubstring,
 	}
 	return false;
 }
+
+
+
+static Track * resolveTrackByParams( const QJsonObject & params, QString & error )
+{
+	const auto & tracks = Engine::getSong()->tracks();
+	if( params.contains( QStringLiteral( "trackIndex" ) ) )
+	{
+		const int idx = params.value( QStringLiteral( "trackIndex" ) ).toInt();
+		if( idx < 0 || idx >= static_cast<int>( tracks.size() ) )
+		{
+			error = QStringLiteral( "trackIndex out of range: %1" ).arg( idx );
+			return nullptr;
+		}
+		return tracks[idx];
+	}
+	const QString name = params.value( QStringLiteral( "track" ) ).toString();
+	if( name.isEmpty() )
+	{
+		error = QStringLiteral( "requires 'track' (name) or 'trackIndex'" );
+		return nullptr;
+	}
+	for( auto * track : tracks )
+	{
+		if( track->name().compare( name, Qt::CaseInsensitive ) == 0 )
+		{
+			return track;
+		}
+	}
+	error = QStringLiteral( "no track named '%1'" ).arg( name );
+	return nullptr;
+}
+
+
+
+
+static InstrumentTrack * resolveInstrumentTrack( const QJsonObject & params, QString & error )
+{
+	Track * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return nullptr;
+	}
+	auto * itrack = dynamic_cast<InstrumentTrack *>( track );
+	if( itrack == nullptr )
+	{
+		error = QStringLiteral( "track '%1' is not an instrument track" ).arg( track->name() );
+	}
+	return itrack;
+}
+
+
+
+
+static MidiClip * findMidiClipAt( InstrumentTrack * itrack, int clipPos )
+{
+	for( auto * c : itrack->getClips() )
+	{
+		if( auto * mc = dynamic_cast<MidiClip *>( c ) )
+		{
+			if( static_cast<int>( mc->startPosition() ) == clipPos )
+			{
+				return mc;
+			}
+		}
+	}
+	return nullptr;
+}
+
+
+
+
+QJsonObject ControlServer::cmdListNotes( const QJsonObject & params )
+{
+	QString error;
+	auto * itrack = resolveInstrumentTrack( params, error );
+	if( itrack == nullptr )
+	{
+		return errorResult( error );
+	}
+	const bool hasClipPos = params.contains( QStringLiteral( "clipPos" ) );
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+
+	QJsonArray notes;
+	for( auto * c : itrack->getClips() )
+	{
+		auto * mc = dynamic_cast<MidiClip *>( c );
+		if( mc == nullptr )
+		{
+			continue;
+		}
+		const int start = static_cast<int>( mc->startPosition() );
+		if( hasClipPos && start != clipPos )
+		{
+			continue;
+		}
+		for( const auto * note : mc->notes() )
+		{
+			QJsonObject n;
+			n["clipPos"] = start;
+			n["key"] = note->key();
+			n["pos"] = static_cast<int>( note->pos() );
+			n["len"] = static_cast<int>( note->length() );
+			n["vol"] = static_cast<int>( note->getVolume() );
+			n["pan"] = static_cast<int>( note->getPanning() );
+			notes.append( n );
+		}
+	}
+	QJsonObject result;
+	result["track"] = itrack->name();
+	result["notes"] = notes;
+	result["count"] = notes.size();
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdRemoveNote( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "key" ) ) )
+	{
+		return errorResult( QStringLiteral( "remove_note requires a 'key'" ) );
+	}
+	const int key = params.value( QStringLiteral( "key" ) ).toInt();
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+	const int pos = params.value( QStringLiteral( "pos" ) ).toInt( 0 );
+
+	QString error;
+	auto * itrack = resolveInstrumentTrack( params, error );
+	if( itrack == nullptr )
+	{
+		return errorResult( error );
+	}
+	auto * clip = findMidiClipAt( itrack, clipPos );
+	if( clip == nullptr )
+	{
+		return errorResult( QStringLiteral( "no MidiClip at clipPos %1" ).arg( clipPos ) );
+	}
+	for( const auto * note : clip->notes() )
+	{
+		if( note->key() == key && static_cast<int>( note->pos() ) == pos )
+		{
+			clip->removeNote( const_cast<Note*>( note ) );
+			QJsonObject result;
+			result["track"] = itrack->name();
+			result["clipPos"] = clipPos;
+			result["key"] = key;
+			result["pos"] = pos;
+			result["notes"] = static_cast<int>( clip->notes().size() );
+			return okResult( result );
+		}
+	}
+	return errorResult( QStringLiteral( "no note key %1 at pos %2 in clip %3" )
+		.arg( key ).arg( pos ).arg( clipPos ) );
+}
+
+
+
+
+QJsonObject ControlServer::cmdMoveNote( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "key" ) ) || !params.contains( QStringLiteral( "pos" ) ) )
+	{
+		return errorResult( QStringLiteral( "move_note requires 'key' and 'pos' of the note to move" ) );
+	}
+	const int key = params.value( QStringLiteral( "key" ) ).toInt();
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+	const int pos = params.value( QStringLiteral( "pos" ) ).toInt( 0 );
+
+	QString error;
+	auto * itrack = resolveInstrumentTrack( params, error );
+	if( itrack == nullptr )
+	{
+		return errorResult( error );
+	}
+	auto * clip = findMidiClipAt( itrack, clipPos );
+	if( clip == nullptr )
+	{
+		return errorResult( QStringLiteral( "no MidiClip at clipPos %1" ).arg( clipPos ) );
+	}
+
+	const Note * found = nullptr;
+	for( const auto * note : clip->notes() )
+	{
+		if( note->key() == key && static_cast<int>( note->pos() ) == pos )
+		{
+			found = note;
+			break;
+		}
+	}
+	if( found == nullptr )
+	{
+		return errorResult( QStringLiteral( "no note key %1 at pos %2 in clip %3" )
+			.arg( key ).arg( pos ).arg( clipPos ) );
+	}
+
+	Note moved = *found;
+	clip->removeNote( const_cast<Note*>( found ) );
+	if( params.contains( QStringLiteral( "newKey" ) ) )
+	{
+		moved.setKey( params.value( QStringLiteral( "newKey" ) ).toInt() );
+	}
+	if( params.contains( QStringLiteral( "newPos" ) ) )
+	{
+		moved.setPos( TimePos( params.value( QStringLiteral( "newPos" ) ).toInt() ) );
+	}
+	if( params.contains( QStringLiteral( "len" ) ) )
+	{
+		moved.setLength( TimePos( params.value( QStringLiteral( "len" ) ).toInt() ) );
+	}
+	if( params.contains( QStringLiteral( "vol" ) ) )
+	{
+		moved.setVolume( static_cast<volume_t>(
+			std::clamp( params.value( QStringLiteral( "vol" ) ).toInt(), 0, 200 ) ) );
+	}
+	if( params.contains( QStringLiteral( "pan" ) ) )
+	{
+		moved.setPanning( static_cast<panning_t>(
+			std::clamp( params.value( QStringLiteral( "pan" ) ).toInt(), -100, 100 ) ) );
+	}
+
+	const int neededLen = static_cast<int>( moved.pos() ) + static_cast<int>( moved.length() );
+	if( static_cast<int>( clip->length() ) < neededLen )
+	{
+		clip->changeLength( TimePos( neededLen ) );
+	}
+	clip->addNote( moved, false );
+
+	QJsonObject result;
+	result["track"] = itrack->name();
+	result["clipPos"] = clipPos;
+	result["key"] = moved.key();
+	result["pos"] = static_cast<int>( moved.pos() );
+	result["len"] = static_cast<int>( moved.length() );
+	result["notes"] = static_cast<int>( clip->notes().size() );
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetTrackVolume( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "volume" ) ) )
+	{
+		return errorResult( QStringLiteral( "set_track_volume requires a 'volume'" ) );
+	}
+	const float volume = static_cast<float>( params.value( QStringLiteral( "volume" ) ).toDouble() );
+
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+
+	float applied = 0.f;
+	if( auto * itrack = dynamic_cast<InstrumentTrack *>( track ) )
+	{
+		itrack->setVolume( static_cast<int>( volume ) );
+		applied = static_cast<float>( itrack->getVolume() );
+	}
+	else if( auto * strack = dynamic_cast<SampleTrack *>( track ) )
+	{
+		strack->volumeModel()->setValue( volume );
+		applied = strack->volumeModel()->value();
+	}
+	else
+	{
+		return errorResult( QStringLiteral( "track '%1' has no volume" ).arg( track->name() ) );
+	}
+
+	QJsonObject result;
+	result["track"] = track->name();
+	result["volume"] = static_cast<double>( applied );
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetTrackMute( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "muted" ) ) )
+	{
+		return errorResult( QStringLiteral( "set_track_mute requires a 'muted' boolean" ) );
+	}
+	QString error;
+	auto * track = resolveTrackByParams( params, error );
+	if( track == nullptr )
+	{
+		return errorResult( error );
+	}
+	track->setMuted( params.value( QStringLiteral( "muted" ) ).toBool() );
+
+	QJsonObject result;
+	result["track"] = track->name();
+	result["muted"] = track->isMuted();
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdSetMasterVolume( const QJsonObject & params )
+{
+	if( !params.contains( QStringLiteral( "volume" ) ) )
+	{
+		return errorResult( QStringLiteral( "set_master_volume requires a 'volume'" ) );
+	}
+	auto * song = Engine::getSong();
+	song->setMasterVolume( params.value( QStringLiteral( "volume" ) ).toInt() );
+
+	QJsonObject result;
+	result["volume"] = song->masterVolume();
+	return okResult( result );
+}
+
+
+
+
+QJsonObject ControlServer::cmdAddAutomation( const QJsonObject & params )
+{
+	const QString target = params.value( QStringLiteral( "target" ) ).toString();
+	if( target.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "add_automation requires a 'target' (masterVolume, trackVolume, trackPan)" ) );
+	}
+	const QJsonArray points = params.value( QStringLiteral( "points" ) ).toArray();
+	if( points.isEmpty() )
+	{
+		return errorResult( QStringLiteral( "add_automation requires a non-empty 'points' array of [pos, value] pairs" ) );
+	}
+	const int clipPos = params.value( QStringLiteral( "clipPos" ) ).toInt( 0 );
+
+	AutomatableModel * model = nullptr;
+	QString targetDesc;
+	auto * song = Engine::getSong();
+	if( target == QStringLiteral( "masterVolume" ) )
+	{
+		model = song->masterVolumeModel();
+		targetDesc = QStringLiteral( "masterVolume" );
+	}
+	else if( target == QStringLiteral( "trackVolume" ) || target == QStringLiteral( "trackPan" ) )
+	{
+		QString error;
+		auto * track = resolveTrackByParams( params, error );
+		if( track == nullptr )
+		{
+			return errorResult( error );
+		}
+		if( auto * itrack = dynamic_cast<InstrumentTrack *>( track ) )
+		{
+			model = ( target == QStringLiteral( "trackVolume" ) )
+				? static_cast<AutomatableModel *>( itrack->volumeModel() )
+				: static_cast<AutomatableModel *>( itrack->panningModel() );
+		}
+		else if( auto * strack = dynamic_cast<SampleTrack *>( track ) )
+		{
+			model = ( target == QStringLiteral( "trackVolume" ) )
+				? static_cast<AutomatableModel *>( strack->volumeModel() )
+				: static_cast<AutomatableModel *>( strack->panningModel() );
+		}
+		else
+		{
+			return errorResult( QStringLiteral( "track '%1' has no volume/pan model" ).arg( track->name() ) );
+		}
+		targetDesc = target + QStringLiteral( " of " ) + track->name();
+	}
+	else
+	{
+		return errorResult( QStringLiteral( "unknown target '%1' (masterVolume, trackVolume, trackPan)" ).arg( target ) );
+	}
+
+	// Find (or create) the song's automation track.
+	Track * atrack = nullptr;
+	for( auto * track : song->tracks() )
+	{
+		if( track->type() == Track::Type::Automation )
+		{
+			atrack = track;
+			break;
+		}
+	}
+	if( atrack == nullptr )
+	{
+		atrack = Track::create( Track::Type::Automation, song );
+	}
+	if( atrack == nullptr )
+	{
+		return errorResult( QStringLiteral( "failed to create automation track" ) );
+	}
+
+	// Find an existing AutomationClip at clipPos targeting this
+	// model; otherwise create a new clip there (clips targeting
+	// other models at the same position are left alone).
+	AutomationClip * clip = nullptr;
+	for( auto * c : atrack->getClips() )
+	{
+		if( auto * ac = dynamic_cast<AutomationClip *>( c ) )
+		{
+			if( static_cast<int>( ac->startPosition() ) == clipPos &&
+				ac->firstObject() == model )
+			{
+				clip = ac;
+				break;
+			}
+		}
+	}
+	if( clip == nullptr )
+	{
+		clip = dynamic_cast<AutomationClip *>( atrack->createClip( TimePos( clipPos ) ) );
+	}
+	if( clip == nullptr )
+	{
+		return errorResult( QStringLiteral( "failed to create AutomationClip" ) );
+	}
+	clip->addObject( model );
+
+	const QString prog = params.value( QStringLiteral( "progression" ) ).toString( QStringLiteral( "linear" ) ).toLower();
+	if( prog == QStringLiteral( "linear" ) )
+	{
+		clip->setProgressionType( AutomationClip::ProgressionType::Linear );
+	}
+	else if( prog == QStringLiteral( "discrete" ) )
+	{
+		clip->setProgressionType( AutomationClip::ProgressionType::Discrete );
+	}
+	else if( prog == QStringLiteral( "bezier" ) )
+	{
+		clip->setProgressionType( AutomationClip::ProgressionType::Bezier );
+	}
+	else if( prog == QStringLiteral( "cubic" ) || prog == QStringLiteral( "cubichermite" ) )
+	{
+		clip->setProgressionType( AutomationClip::ProgressionType::CubicHermite );
+	}
+	else
+	{
+		return errorResult( QStringLiteral( "unknown progression '%1'" ).arg( prog ) );
+	}
+
+	int maxPos = 0;
+	for( const auto & pv : points )
+	{
+		int p = 0;
+		float v = 0.f;
+		if( pv.isArray() && pv.toArray().size() >= 2 )
+		{
+			p = pv.toArray().at( 0 ).toInt();
+			v = static_cast<float>( pv.toArray().at( 1 ).toDouble() );
+		}
+		else if( pv.isObject() )
+		{
+			const auto obj = pv.toObject();
+			p = obj.value( QStringLiteral( "pos" ) ).toInt();
+			v = static_cast<float>( obj.value( QStringLiteral( "value" ) ).toDouble() );
+		}
+		else
+		{
+			return errorResult( QStringLiteral( "points must be [pos, value] pairs" ) );
+		}
+		clip->putValue( TimePos( p ), model->inverseScaledValue( v ), false );
+		maxPos = std::max( maxPos, p );
+	}
+	const int len = params.value( QStringLiteral( "len" ) ).toInt( maxPos + 192 );
+	if( static_cast<int>( clip->length() ) < len )
+	{
+		clip->changeLength( TimePos( len ) );
+	}
+
+	QJsonObject result;
+	result["target"] = targetDesc;
+	result["clipPos"] = clipPos;
+	result["len"] = static_cast<int>( clip->length() );
+	result["points"] = points.size();
+	return okResult( result );
+}
+
 
 
 

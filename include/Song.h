@@ -69,6 +69,8 @@ class LMMS_EXPORT Song : public TrackContainer
 	mapPropertyFromModel( int,getTempo,setTempo,m_tempoModel );
 	mapPropertyFromModel( int,masterPitch,setMasterPitch,m_masterPitchModel );
 	mapPropertyFromModel( int,masterVolume,setMasterVolume, m_masterVolumeModel );
+
+	IntModel * masterVolumeModel() { return &m_masterVolumeModel; }
 public:
 	enum class PlayMode
 	{

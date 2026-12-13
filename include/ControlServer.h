@@ -76,6 +76,13 @@ private:
 	QJsonObject cmdAddTrack( const QJsonObject & params );
 	QJsonObject cmdAddNote( const QJsonObject & params );
 	QJsonObject cmdSaveProject( const QJsonObject & params );
+	QJsonObject cmdListNotes( const QJsonObject & params );
+	QJsonObject cmdRemoveNote( const QJsonObject & params );
+	QJsonObject cmdMoveNote( const QJsonObject & params );
+	QJsonObject cmdSetTrackVolume( const QJsonObject & params );
+	QJsonObject cmdSetTrackMute( const QJsonObject & params );
+	QJsonObject cmdSetMasterVolume( const QJsonObject & params );
+	QJsonObject cmdAddAutomation( const QJsonObject & params );
 	QJsonObject cmdConfigGet( const QJsonObject & params );
 	QJsonObject cmdConfigSet( const QJsonObject & params );
 	QJsonObject cmdActivateWindow( const QJsonObject & params );
