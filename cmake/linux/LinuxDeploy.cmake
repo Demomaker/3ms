@@ -18,7 +18,7 @@ set(APP "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/${APP}.AppDir")
 set(APPIMAGE_FILE "${CPACK_BINARY_DIR}/${CPACK_PACKAGE_FILE_NAME}.AppImage")
 set(APPIMAGE_BEFORE_RENAME "${CPACK_BINARY_DIR}/${APP}-${ARCH}.AppImage")
 
-set(DESKTOP_FILE "${APP}/usr/share/applications/io.github.demomaker.3ms.desktop")
+set(DESKTOP_FILE "${APP}/usr/share/applications/io.github.demomaker.threems.desktop")
 
 # Determine which packaging tool to use
 if(NOT CPACK_TOOL)

@@ -104,7 +104,7 @@ APPDIR=${APPDIR:-$PWD/AppDir}
 ARCH=$(uname -m)
 
 BIN="$PREFIX/bin/3ms"
-DESKTOP_FILE="$PREFIX/share/applications/io.github.demomaker.3ms.desktop"
+DESKTOP_FILE="$PREFIX/share/applications/io.github.demomaker.threems.desktop"
 ICON_FILE="$PREFIX/share/icons/hicolor/scalable/apps/3ms.svg"
 
 [ -x "$BIN" ] || { echo "error: $BIN not found or not executable" >&2; exit 1; }
