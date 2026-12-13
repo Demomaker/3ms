@@ -281,11 +281,48 @@ TOOLS = [
     },
     {
         "name": "click_button",
-        "description": "Click a visible button by its exact text in any top-level window (e.g. \"Cancel\", \"OK\").",
+        "description": "Click a button by exact text in any top-level window (e.g. \"Cancel\", \"OK\"). Optional includeHidden/index/geom (\"x,y,w,h\" parent-relative) disambiguate icon-only or hidden buttons.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+                "text": {"type": "string"},
+                "includeHidden": {"type": "boolean", "default": False},
+                "index": {"type": "integer", "default": 0},
+                "geom": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "activate_action",
+        "description": "Trigger a QAction by text (exact match, else unique substring match) in any visible top-level window, e.g. a menu or toolbar action like \"CarlaRack\".",
         "inputSchema": {
             "type": "object",
             "required": ["text"],
             "properties": {"text": {"type": "string"}},
+        },
+    },
+    {
+        "name": "click_tree_item",
+        "description": "Select and double-click a tree/list item by text (exact, else substring) in any visible top-level window, expanding parents as needed.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {"text": {"type": "string"}},
+        },
+    },
+    {
+        "name": "click_at",
+        "description": "Click at main-window coordinates (same space as screenshots). Optional count (double-click) and button (left/right/middle). Hover is sent first.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {
+                "x": {"type": "integer"},
+                "y": {"type": "integer"},
+                "count": {"type": "integer", "default": 1},
+                "button": {"type": "string", "default": "left"},
+            },
         },
     },
     {
@@ -384,7 +421,17 @@ def call_tool(name, arguments):
     if name == "open_settings":
         return [text_content(control_call({"cmd": "open_settings"}))]
     if name == "click_button":
-        return [text_content(control_call({"cmd": "click_button", "text": arguments.get("text", "")}))]
+        click_params = {"cmd": "click_button", "text": arguments.get("text", "")}
+        for opt in ("includeHidden", "index", "geom"):
+            if opt in arguments:
+                click_params[opt] = arguments[opt]
+        return [text_content(control_call(click_params))]
+    if name == "activate_action":
+        return [text_content(control_call({"cmd": "activate_action", "text": arguments.get("text", "")}))]
+    if name == "click_tree_item":
+        return [text_content(control_call({"cmd": "click_tree_item", "text": arguments.get("text", "")}))]
+    if name == "click_at":
+        return [text_content(control_call({"cmd": "click_at", "x": arguments.get("x", 0), "y": arguments.get("y", 0), "count": arguments.get("count", 1), "button": arguments.get("button", "left")}))]
     if name == "open_automation":
         return [text_content(control_call({"cmd": "open_automation", "track": arguments.get("track", ""), "clipIndex": arguments.get("clipIndex", 0)}))]
     if name == "resize":

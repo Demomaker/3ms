@@ -80,6 +80,9 @@ private:
 	QJsonObject cmdOpenAutomation( const QJsonObject & params );
 	QJsonObject cmdOpenSettings();
 	QJsonObject cmdClickButton( const QJsonObject & params );
+	QJsonObject cmdActivateAction( const QJsonObject & params );
+	QJsonObject cmdClickTreeItem( const QJsonObject & params );
+	QJsonObject cmdClickAt( const QJsonObject & params );
 	bool activateWindowByTitle( const QString & titleSubstring, QString & outTitle );
 	void applyConfigSideEffects( const QString & group, const QString & key,
 		const QString & value );

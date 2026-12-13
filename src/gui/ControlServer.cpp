@@ -27,6 +27,7 @@
 #include <cmath>
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -37,12 +38,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QListWidget>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QMouseEvent>
 #include <QMdiArea>
 #include <QMdiSubWindow>
 #include <QTabBar>
 #include <QTimer>
+#include <QTreeWidget>
 #include <QToolTip>
 
 #include "AudioEngine.h"
@@ -332,6 +336,18 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 	{
 		return cmdClickButton( request );
 	}
+	if( cmd == QStringLiteral( "activate_action" ) )
+	{
+		return cmdActivateAction( request );
+	}
+	if( cmd == QStringLiteral( "click_tree_item" ) )
+	{
+		return cmdClickTreeItem( request );
+	}
+	if( cmd == QStringLiteral( "click_at" ) )
+	{
+		return cmdClickAt( request );
+	}
 	if( cmd == QStringLiteral( "resize" ) )
 	{
 		auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
@@ -356,7 +372,7 @@ QJsonObject ControlServer::handleCommand( const QJsonObject & request,
 		"unknown cmd '%1' (ping, status, screenshot, ui_tree, project_info, "
 		"play, stop, record, render, render_status, config_get, config_set, "
 		"open_project, activate_window, open_piano_roll, open_automation, open_settings, "
-		"click_button, resize, quit)" ).arg( cmd ) );
+		"click_button, activate_action, click_tree_item, click_at, resize, quit)" ).arg( cmd ) );
 }
 
 
@@ -909,6 +925,22 @@ QJsonObject ControlServer::cmdOpenSettings()
 QJsonObject ControlServer::cmdClickButton( const QJsonObject & params )
 {
 	const QString text = params.value( QStringLiteral( "text" ) ).toString();
+	const bool includeHidden = params.value( QStringLiteral( "includeHidden" ) ).toBool();
+	const int index = qMax( 0, params.value( QStringLiteral( "index" ) ).toInt() );
+	// Optional exact geometry match "x,y,w,h" (parent-relative,
+	// as reported by ui_tree) - disambiguates icon-only buttons
+	QRect wantGeom;
+	bool useGeom = false;
+	if( params.contains( QStringLiteral( "geom" ) ) )
+	{
+		const QStringList parts = params.value( QStringLiteral( "geom" ) ).toString().split( QLatin1Char( ',' ) );
+		if( parts.size() == 4 )
+		{
+			wantGeom = QRect( parts[0].toInt(), parts[1].toInt(), parts[2].toInt(), parts[3].toInt() );
+			useGeom = true;
+		}
+	}
+	int seen = 0;
 	for( auto * top : QApplication::topLevelWidgets() )
 	{
 		if( !top->isVisible() )
@@ -917,18 +949,252 @@ QJsonObject ControlServer::cmdClickButton( const QJsonObject & params )
 		}
 		for( auto * button : top->findChildren<QAbstractButton *>() )
 		{
-			if( button->isVisible() && button->text() == text )
+			if( !includeHidden && !button->isVisible() )
 			{
-				button->click();
+				continue;
+			}
+			if( !useGeom && button->text() != text )
+			{
+				continue;
+			}
+			if( useGeom && button->geometry() != wantGeom )
+			{
+				continue;
+			}
+			if( seen++ < index )
+			{
+				continue;
+			}
+			button->click();
+			QJsonObject result;
+			result["clicked"] = button->text();
+			result["window"] = top->windowTitle();
+			result["index"] = index;
+			const QRect g = button->geometry();
+			result["geom"] = QJsonArray{ g.x(), g.y(), g.width(), g.height() };
+			return okResult( result );
+		}
+	}
+	return errorResult(
+		QStringLiteral( "no visible button with text '%1'" ).arg( text ) );
+}
+
+
+
+QJsonObject ControlServer::cmdActivateAction( const QJsonObject & params )
+{
+	const QString text = params.value( QStringLiteral( "text" ) ).toString();
+	auto normalized = []( const QString & t ) {
+		return QString( t ).remove( QLatin1Char( '&' ) );
+	};
+	// Exact match first, then a unique substring match
+	QAction * found = nullptr;
+	QString foundWindow;
+	int candidates = 0;
+	for( auto * top : QApplication::topLevelWidgets() )
+	{
+		if( !top->isVisible() )
+		{
+			continue;
+		}
+		for( auto * action : top->findChildren<QAction *>() )
+		{
+			if( !action->isEnabled() )
+			{
+				continue;
+			}
+			if( normalized( action->text() ) == text )
+			{
+				action->trigger();
 				QJsonObject result;
-				result["clicked"] = text;
+				result["activated"] = text;
 				result["window"] = top->windowTitle();
 				return okResult( result );
 			}
 		}
 	}
+	for( auto * top : QApplication::topLevelWidgets() )
+	{
+		if( !top->isVisible() )
+		{
+			continue;
+		}
+		for( auto * action : top->findChildren<QAction *>() )
+		{
+			if( action->isEnabled() && normalized( action->text() ).contains( text ) )
+			{
+				found = action;
+				foundWindow = top->windowTitle();
+				++candidates;
+			}
+		}
+	}
+	if( found && candidates == 1 )
+	{
+		found->trigger();
+		QJsonObject result;
+		result["activated"] = normalized( found->text() );
+		result["window"] = foundWindow;
+		return okResult( result );
+	}
 	return errorResult(
-		QStringLiteral( "no visible button with text '%1'" ).arg( text ) );
+		QStringLiteral( "no %1 action matching '%2'" )
+			.arg( candidates > 1 ? QStringLiteral( "unique" ) : QStringLiteral( "visible" ) )
+			.arg( text ) );
+}
+
+
+
+QJsonObject ControlServer::cmdClickTreeItem( const QJsonObject & params )
+{
+	const QString text = params.value( QStringLiteral( "text" ) ).toString();
+	for( auto * top : QApplication::topLevelWidgets() )
+	{
+		if( !top->isVisible() )
+		{
+			continue;
+		}
+		for( auto * tree : top->findChildren<QTreeWidget *>() )
+		{
+			bool expanded = false;
+			QTreeWidgetItem * match = nullptr;
+			QTreeWidgetItemIterator it( tree );
+			while( *it && !match )
+			{
+				QTreeWidgetItem * item = *it;
+				++it;
+				for( int c = 0; c < item->columnCount(); ++c )
+				{
+					if( item->text( c ) == text )
+					{
+						match = item;
+						break;
+					}
+				}
+			}
+			if( !match )
+			{
+				QTreeWidgetItemIterator it2( tree );
+				while( *it2 && !match )
+				{
+					QTreeWidgetItem * item = *it2;
+					++it2;
+					for( int c = 0; c < item->columnCount(); ++c )
+					{
+						if( item->text( c ).contains( text ) )
+						{
+							match = item;
+							break;
+						}
+					}
+				}
+			}
+			if( match )
+			{
+				// Reveal parents so parents-only visible items can match
+				QTreeWidgetItem * parent = match->parent();
+				while( parent )
+				{
+					parent->setExpanded( true );
+					expanded = true;
+					parent = parent->parent();
+				}
+				tree->setCurrentItem( match );
+				tree->scrollToItem( match );
+				emit tree->itemClicked( match, 0 );
+				emit tree->itemDoubleClicked( match, 0 );
+				QJsonObject result;
+				result["clicked"] = text;
+				result["item"] = match->text( 0 );
+				result["window"] = top->windowTitle();
+				result["parentsExpanded"] = expanded;
+				return okResult( result );
+			}
+		}
+		for( auto * list : top->findChildren<QListWidget *>() )
+		{
+			for( int r = 0; r < list->count(); ++r )
+			{
+				QListWidgetItem * item = list->item( r );
+				if( item && ( item->text() == text || item->text().contains( text ) ) )
+				{
+					list->setCurrentRow( r );
+					list->scrollToItem( item );
+					emit list->itemClicked( item );
+					emit list->itemDoubleClicked( item );
+					QJsonObject result;
+					result["clicked"] = text;
+					result["item"] = item->text();
+					result["window"] = top->windowTitle();
+					return okResult( result );
+				}
+			}
+		}
+	}
+	return errorResult(
+		QStringLiteral( "no visible tree/list item matching '%1'" ).arg( text ) );
+}
+
+
+
+QJsonObject ControlServer::cmdClickAt( const QJsonObject & params )
+{
+	auto * mw = getGUI() ? getGUI()->mainWindow() : nullptr;
+	if( !mw )
+	{
+		return errorResult( QStringLiteral( "main window unavailable" ) );
+	}
+	const int x = params.value( QStringLiteral( "x" ) ).toInt();
+	const int y = params.value( QStringLiteral( "y" ) ).toInt();
+	const int count = qMax( 1, params.value( QStringLiteral( "count" ) ).toInt( 1 ) );
+	const QString btnName = params.value( QStringLiteral( "button" ) ).toString( QStringLiteral( "left" ) );
+	const Qt::MouseButton button = btnName == QStringLiteral( "right" ) ? Qt::RightButton
+		: btnName == QStringLiteral( "middle" ) ? Qt::MiddleButton : Qt::LeftButton;
+
+	// Coordinates are in main-window space (same as screenshot)
+	const QPoint globalPos = mw->mapToGlobal( QPoint( x, y ) );
+	QWidget * target = QApplication::widgetAt( globalPos );
+	if( !target )
+	{
+		return errorResult( QStringLiteral( "no widget at (%1,%2)" ).arg( x ).arg( y ) );
+	}
+	const Qt::KeyboardModifiers mods = Qt::NoModifier;
+	QMouseEvent moveEv( QEvent::MouseMove, target->mapFromGlobal( globalPos ), globalPos, Qt::NoButton, Qt::NoButton, mods );
+	QCoreApplication::sendEvent( target, &moveEv );
+	// Hovering may reveal the actual button (e.g. Carla rack slot
+	// "+" buttons); re-resolve the widget under the cursor
+	if( QWidget * hovered = QApplication::widgetAt( globalPos ) )
+	{
+		target = hovered;
+	}
+	// Deliver to the deepest child containing the point even if
+	// hidden (hover-only buttons never become the widgetAt target
+	// when the synthetic move does not produce real enter events)
+	for( auto * child : target->findChildren<QWidget *>() )
+	{
+		const QRect globalRect( child->mapToGlobal( QPoint( 0, 0 ) ), child->size() );
+		if( globalRect.contains( globalPos )
+			&& child->rect().width() * child->rect().height()
+				<= target->rect().width() * target->rect().height() )
+		{
+			target = child;
+		}
+	}
+	const QPoint local = target->mapFromGlobal( globalPos );
+	for( int i = 0; i < count; ++i )
+	{
+		QMouseEvent pressEv( i + 1 == count && count > 1 ? QEvent::MouseButtonDblClick : QEvent::MouseButtonPress,
+			local, globalPos, button, button, mods );
+		QCoreApplication::sendEvent( target, &pressEv );
+		QMouseEvent releaseEv( QEvent::MouseButtonRelease, local, globalPos, button, Qt::NoButton, mods );
+		QCoreApplication::sendEvent( target, &releaseEv );
+	}
+	QJsonObject result;
+	result["x"] = x;
+	result["y"] = y;
+	result["widget"] = QString::fromLatin1( target->metaObject()->className() );
+	result["text"] = target->objectName();
+	return okResult( result );
 }
 
 } // namespace lmms::gui
