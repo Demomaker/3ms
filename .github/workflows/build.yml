@@ -159,8 +159,10 @@ jobs:
       - name: Install system packages
         run: |
           sudo apt-get update -y
+          # carla/carla-dev have no noble/arm64 build (amd64-only in
+          # Ubuntu); the arm64 jobs link the WeakCarla stub instead
           sudo apt-get install -y --no-install-recommends \
-            $(xargs < .github/workflows/deps-ubuntu-24.04-gcc.txt)
+            $(grep -v -x -e carla -e carla-dev .github/workflows/deps-ubuntu-24.04-gcc.txt | xargs)
           sudo apt-get install -y --install-recommends \
             $(xargs < .github/workflows/deps-ubuntu-24.04-fltk.txt)
       - name: Build lv2 from source
