@@ -211,7 +211,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/Demomaker/3ms.git
-        commit: fdd3a15dc190a5d687deef539e6de66804e8145f
+        commit: 6552be7f9ad6da088e71be9c97a3a3c726150f65
       - type: file
         path: 3ms-wrap.sh
       - type: file
