@@ -66,6 +66,7 @@ public:
 	void processNote( NotePlayHandle* n );
 
 
+
 	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
 	void loadSettings( const QDomElement & _this ) override;
 
@@ -238,6 +239,12 @@ public:
 	~InstrumentFunctionHumanize() override = default;
 
 	void processNote( NotePlayHandle* n );
+
+	//! Maximum timing humanization delay in samples (0 when disabled).
+	//! Notes are shifted later by this amount in processNote() and the
+	//! track reports it as latency, so other tracks are compensated
+	//! by the mixer PDC instead of early notes being clamped.
+	f_cnt_t maxTimingDelay() const;
 
 	void saveSettings( QDomDocument & _doc, QDomElement & _parent ) override;
 	void loadSettings( const QDomElement & _this ) override;

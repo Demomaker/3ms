@@ -142,6 +142,8 @@ public:
 				const Plugin::Descriptor::SubPluginFeatures::Key* key = nullptr,
 				bool keyFromDnd = false);
 
+	const InstrumentFunctionHumanize * humanize() const { return &m_humanize; }
+
 	AudioBusHandle* audioBusHandle()
 	{
 		return &m_audioBusHandle;

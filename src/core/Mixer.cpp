@@ -663,7 +663,7 @@ void Mixer::updateLatencies()
 				bus = it->audioBusHandle();
 				if( bus && it->instrument() )
 				{
-					lat = it->instrument()->latency();
+					lat = it->instrument()->latency() + it->humanize()->maxTimingDelay();
 				}
 			}
 			else if( auto * st = dynamic_cast<SampleTrack*>( track ) )

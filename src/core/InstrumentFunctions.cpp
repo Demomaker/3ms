@@ -578,6 +578,20 @@ InstrumentFunctionHumanize::InstrumentFunctionHumanize( Model * _parent ) :
 
 
 
+f_cnt_t InstrumentFunctionHumanize::maxTimingDelay() const
+{
+	if( !m_humanizeEnabledModel.value() || Engine::audioEngine() == nullptr )
+	{
+		return 0;
+	}
+	return static_cast<f_cnt_t>( std::lround(
+		m_timingAmountModel.value() / 1000.f
+		* Engine::audioEngine()->outputSampleRate() ) );
+}
+
+
+
+
 void InstrumentFunctionHumanize::processNote( NotePlayHandle * _n )
 {
 	if( !m_humanizeEnabledModel.value() || _n->hasParent()
@@ -593,16 +607,18 @@ void InstrumentFunctionHumanize::processNote( NotePlayHandle * _n )
 			/ 3.f * 2.f - 1.f;
 	};
 
-	// Timing: shift the start offset by up to ±amount, clamped
-	// at the current period start (true look-ahead would need
-	// a track-wide delay; see issue #1165 discussion).
+	// Timing: shift the start offset by up to ±amount. The whole
+	// track is delayed by the maximum amount (look-ahead) and
+	// reports it as latency, so the mixer PDC aligns other tracks
+	// instead of clamping early notes at the period start.
 	const float timingMs = m_timingAmountModel.value();
 	if( timingMs > 0.f )
 	{
+		const f_cnt_t maxDelta = maxTimingDelay();
 		const f_cnt_t delta = static_cast<f_cnt_t>( std::lround(
 			gauss() * timingMs / 1000.f
 			* Engine::audioEngine()->outputSampleRate() ) );
-		_n->setOffset( std::max<f_cnt_t>( 0, _n->offset() + delta ) );
+		_n->setOffset( _n->offset() + delta + maxDelta );
 	}
 
 	// Pitch: detune by up to ±amount cents (max deviation).
