@@ -297,13 +297,17 @@ namespace gui
 {
 
 
-class NesInstrumentView : public InstrumentViewFixedSize
+class NesInstrumentView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	NesInstrumentView( Instrument * instrument,
 					QWidget * parent );
 	~NesInstrumentView() override = default;
+
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(720, 520); }
+	QSize minimumSizeHint() const override { return QSize(560, 420); }
 
 private:
 	void modelChanged() override;

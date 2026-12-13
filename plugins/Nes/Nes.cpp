@@ -25,6 +25,11 @@
 
 #include "Nes.h"
 
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
+
 #include "AudioEngine.h"
 #include "Engine.h"
 #include "InstrumentTrack.h"
@@ -721,116 +726,196 @@ namespace gui
 
 
 NesInstrumentView::NesInstrumentView( Instrument * instrument,	QWidget * parent ) :
-	InstrumentViewFixedSize( instrument, parent )
+	InstrumentView( instrument, parent )
 {
 	setAutoFillBackground( true );
-	QPalette pal;
 
-	static auto s_artwork = PLUGIN_NAME::getIconPixmap("artwork");
-	pal.setBrush(backgroundRole(), s_artwork);
-	setPalette( pal );
+	auto makeKnob = [this]( const char * label, const char * hint ) {
+		auto * knob = new Knob( KnobType::Bright26, tr( label ), this, Knob::LabelRendering::LegacyFixedFontSize );
+		knob->setHintText( tr( hint ), "" );
+		return knob;
+	};
+	auto makeLed = [this]( const char * caption, const char * tip ) {
+		auto * wrap = new QWidget( this );
+		auto * lay = new QVBoxLayout( wrap );
+		lay->setContentsMargins( 0, 0, 0, 0 );
+		lay->setSpacing( 1 );
+		auto * led = new PixmapButton( wrap, nullptr );
+		led->setCheckable( true );
+		led->setActiveGraphic( PLUGIN_NAME::getIconPixmap( "nesled_on" ) );
+		led->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "nesled_off" ) );
+		led->setToolTip( tr( tip ) );
+		lay->addWidget( led, 0, Qt::AlignHCenter );
+		auto * cap = new QLabel( tr( caption ), wrap );
+		cap->setAlignment( Qt::AlignHCenter );
+		lay->addWidget( cap );
+		return std::pair<PixmapButton*, QWidget*>{ led, wrap };
+	};
+	auto makeDcLed = [this]( const char * activeName, const char * tip ) {
+		auto * btn = new PixmapButton( this, nullptr );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( activeName ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "nesdc_off" ) );
+		btn->setToolTip( tr( tip ) );
+		return btn;
+	};
 
-	const int KNOB_Y1 = 24;
-	const int KNOB_Y2 = 81;
-	const int KNOB_Y3 = 138;
-	const int KNOB_Y4 = 195;
-	
-	const int KNOB_X1 = 12;
-	const int KNOB_X2 = 46;
-	const int KNOB_X3 = 84;
-	const int KNOB_X4 = 117;
-	const int KNOB_X5 = 151;
-	const int KNOB_X6 = 172;
-	const int KNOB_X7 = 206;
-	
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+
+	auto channelGroup = [this, &mainLayout]( const QString & title ) {
+		auto * grp = new QGroupBox( title, this );
+		auto * lay = new QVBoxLayout( grp );
+		lay->setSpacing( 6 );
+		mainLayout->addWidget( grp );
+		return std::pair<QGroupBox*, QVBoxLayout*>{ grp, lay };
+	};
+
 	// channel 1
-	
-	makeknob( m_ch1VolumeKnob, KNOB_X1, KNOB_Y1, tr( "Volume" ), "", "" )
-	makeknob( m_ch1CrsKnob, KNOB_X2, KNOB_Y1, tr( "Coarse detune" ), "", "" )
-	makeknob( m_ch1EnvLenKnob, KNOB_X3, KNOB_Y1, tr( "Envelope length" ), "", "" )
-	
-	makenesled( m_ch1EnabledBtn, KNOB_X1, KNOB_Y1 - 12, tr( "Enable channel 1" ) )
-	makenesled( m_ch1EnvEnabledBtn, KNOB_X3, KNOB_Y1 - 12, tr( "Enable envelope 1" ) )
-	makenesled( m_ch1EnvLoopedBtn, 129, KNOB_Y1 - 12, tr( "Enable envelope 1 loop" ) )
+	{
+		auto [grp, lay] = channelGroup( tr( "Channel 1 (Pulse 1)" ) );
+		auto * togRow = new QHBoxLayout;
+		auto [e1, w1] = makeLed( "On", "Enable channel 1" ); m_ch1EnabledBtn = e1; togRow->addWidget( w1 );
+		auto [e2, w2] = makeLed( "Env", "Enable envelope 1" ); m_ch1EnvEnabledBtn = e2; togRow->addWidget( w2 );
+		auto [e3, w3] = makeLed( "Loop", "Enable envelope 1 loop" ); m_ch1EnvLoopedBtn = e3; togRow->addWidget( w3 );
+		auto [e4, w4] = makeLed( "Sweep", "Enable sweep 1" ); m_ch1SweepEnabledBtn = e4; togRow->addWidget( w4 );
+		togRow->addStretch( 1 );
+		lay->addLayout( togRow );
 
-	makenesled( m_ch1SweepEnabledBtn, KNOB_X6, KNOB_Y1 - 12, tr( "Enable sweep 1" ) )
-	makeknob( m_ch1SweepAmtKnob, KNOB_X6, KNOB_Y1, tr( "Sweep amount" ), "", "" )
-	makeknob( m_ch1SweepRateKnob, KNOB_X7, KNOB_Y1, tr( "Sweep rate" ), "", "" )
+		m_ch1VolumeKnob = makeKnob( "VOL", "Volume" );
+		m_ch1CrsKnob = makeKnob( "COARSE", "Coarse detune" );
+		m_ch1EnvLenKnob = makeKnob( "ENV LEN", "Envelope length" );
+		m_ch1SweepAmtKnob = makeKnob( "SWP AMT", "Sweep amount" );
+		m_ch1SweepRateKnob = makeKnob( "SWP RATE", "Sweep rate" );
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		for( auto * k : { m_ch1VolumeKnob, m_ch1CrsKnob, m_ch1EnvLenKnob, m_ch1SweepAmtKnob, m_ch1SweepRateKnob } )
+		{
+			knobRow->addWidget( k );
+		}
+		knobRow->addStretch( 1 );
+		lay->addLayout( knobRow );
 
-	int dcx = 117;
-	makedcled( ch1_dc1, dcx, 42, tr( "12.5% Duty cycle" ), "nesdc1_on" )
-	dcx += 13;
-	makedcled( ch1_dc2, dcx, 42, tr( "25% Duty cycle" ), "nesdc2_on" )
-	dcx += 13;
-	makedcled( ch1_dc3, dcx, 42, tr( "50% Duty cycle" ), "nesdc3_on" )
-	dcx += 13;
-	makedcled( ch1_dc4, dcx, 42, tr( "75% Duty cycle" ), "nesdc4_on" )
-		
-	m_ch1DutyCycleGrp = new AutomatableButtonGroup( this );
-	m_ch1DutyCycleGrp -> addButton( ch1_dc1 );
-	m_ch1DutyCycleGrp -> addButton( ch1_dc2 );
-	m_ch1DutyCycleGrp -> addButton( ch1_dc3 );
-	m_ch1DutyCycleGrp -> addButton( ch1_dc4 );
-	
+		auto * dc1 = makeDcLed( "nesdc1_on", "12.5% Duty cycle" );
+		auto * dc2 = makeDcLed( "nesdc2_on", "25% Duty cycle" );
+		auto * dc3 = makeDcLed( "nesdc3_on", "50% Duty cycle" );
+		auto * dc4 = makeDcLed( "nesdc4_on", "75% Duty cycle" );
+		m_ch1DutyCycleGrp = new AutomatableButtonGroup( this );
+		m_ch1DutyCycleGrp->addButton( dc1 );
+		m_ch1DutyCycleGrp->addButton( dc2 );
+		m_ch1DutyCycleGrp->addButton( dc3 );
+		m_ch1DutyCycleGrp->addButton( dc4 );
+		auto * dcRow = new QHBoxLayout;
+		dcRow->addWidget( new QLabel( tr( "Duty:" ), grp ) );
+		for( auto * b : { dc1, dc2, dc3, dc4 } )
+		{
+			dcRow->addWidget( b );
+		}
+		dcRow->addStretch( 1 );
+		lay->addLayout( dcRow );
+	}
 
-	
 	// channel 2
-	
-	makeknob( m_ch2VolumeKnob, KNOB_X1, KNOB_Y2, tr( "Volume" ), "", "" )
-	makeknob( m_ch2CrsKnob, KNOB_X2, KNOB_Y2, tr( "Coarse detune" ), "", "" )
-	makeknob( m_ch2EnvLenKnob, KNOB_X3, KNOB_Y2, tr( "Envelope length" ), "", "" )
-	
-	makenesled( m_ch2EnabledBtn, KNOB_X1, KNOB_Y2 - 12, tr( "Enable channel 2" ) )
-	makenesled( m_ch2EnvEnabledBtn, KNOB_X3, KNOB_Y2 - 12, tr( "Enable envelope 2" ) )
-	makenesled( m_ch2EnvLoopedBtn, 129, KNOB_Y2 - 12, tr( "Enable envelope 2 loop" ) )
+	{
+		auto [grp, lay] = channelGroup( tr( "Channel 2 (Pulse 2)" ) );
+		auto * togRow = new QHBoxLayout;
+		auto [e1, w1] = makeLed( "On", "Enable channel 2" ); m_ch2EnabledBtn = e1; togRow->addWidget( w1 );
+		auto [e2, w2] = makeLed( "Env", "Enable envelope 2" ); m_ch2EnvEnabledBtn = e2; togRow->addWidget( w2 );
+		auto [e3, w3] = makeLed( "Loop", "Enable envelope 2 loop" ); m_ch2EnvLoopedBtn = e3; togRow->addWidget( w3 );
+		auto [e4, w4] = makeLed( "Sweep", "Enable sweep 2" ); m_ch2SweepEnabledBtn = e4; togRow->addWidget( w4 );
+		togRow->addStretch( 1 );
+		lay->addLayout( togRow );
 
-	makenesled( m_ch2SweepEnabledBtn, KNOB_X6, KNOB_Y2 - 12, tr( "Enable sweep 2" ) )
-	makeknob( m_ch2SweepAmtKnob, KNOB_X6, KNOB_Y2, tr( "Sweep amount" ), "", "" )
-	makeknob( m_ch2SweepRateKnob, KNOB_X7, KNOB_Y2, tr( "Sweep rate" ), "", "" )
+		m_ch2VolumeKnob = makeKnob( "VOL", "Volume" );
+		m_ch2CrsKnob = makeKnob( "COARSE", "Coarse detune" );
+		m_ch2EnvLenKnob = makeKnob( "ENV LEN", "Envelope length" );
+		m_ch2SweepAmtKnob = makeKnob( "SWP AMT", "Sweep amount" );
+		m_ch2SweepRateKnob = makeKnob( "SWP RATE", "Sweep rate" );
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		for( auto * k : { m_ch2VolumeKnob, m_ch2CrsKnob, m_ch2EnvLenKnob, m_ch2SweepAmtKnob, m_ch2SweepRateKnob } )
+		{
+			knobRow->addWidget( k );
+		}
+		knobRow->addStretch( 1 );
+		lay->addLayout( knobRow );
 
-	dcx = 117;
-	makedcled( ch2_dc1, dcx, 99, tr( "12.5% Duty cycle" ), "nesdc1_on" )
-	dcx += 13;
-	makedcled( ch2_dc2, dcx, 99, tr( "25% Duty cycle" ), "nesdc2_on" )
-	dcx += 13;
-	makedcled( ch2_dc3, dcx, 99, tr( "50% Duty cycle" ), "nesdc3_on" )
-	dcx += 13;
-	makedcled( ch2_dc4, dcx, 99, tr( "75% Duty cycle" ), "nesdc4_on" )
-		
-	m_ch2DutyCycleGrp = new AutomatableButtonGroup( this );
-	m_ch2DutyCycleGrp -> addButton( ch2_dc1 );
-	m_ch2DutyCycleGrp -> addButton( ch2_dc2 );
-	m_ch2DutyCycleGrp -> addButton( ch2_dc3 );
-	m_ch2DutyCycleGrp -> addButton( ch2_dc4 );
+		auto * dc1 = makeDcLed( "nesdc1_on", "12.5% Duty cycle" );
+		auto * dc2 = makeDcLed( "nesdc2_on", "25% Duty cycle" );
+		auto * dc3 = makeDcLed( "nesdc3_on", "50% Duty cycle" );
+		auto * dc4 = makeDcLed( "nesdc4_on", "75% Duty cycle" );
+		m_ch2DutyCycleGrp = new AutomatableButtonGroup( this );
+		m_ch2DutyCycleGrp->addButton( dc1 );
+		m_ch2DutyCycleGrp->addButton( dc2 );
+		m_ch2DutyCycleGrp->addButton( dc3 );
+		m_ch2DutyCycleGrp->addButton( dc4 );
+		auto * dcRow = new QHBoxLayout;
+		dcRow->addWidget( new QLabel( tr( "Duty:" ), grp ) );
+		for( auto * b : { dc1, dc2, dc3, dc4 } )
+		{
+			dcRow->addWidget( b );
+		}
+		dcRow->addStretch( 1 );
+		lay->addLayout( dcRow );
+	}
 
+	// channel 3
+	{
+		auto [grp, lay] = channelGroup( tr( "Channel 3 (Triangle)" ) );
+		auto * togRow = new QHBoxLayout;
+		auto [e1, w1] = makeLed( "On", "Enable channel 3" ); m_ch3EnabledBtn = e1; togRow->addWidget( w1 );
+		togRow->addStretch( 1 );
+		lay->addLayout( togRow );
 
-	
-	//channel 3
-	makenesled( m_ch3EnabledBtn, KNOB_X1, KNOB_Y3 - 12, tr( "Enable channel 3" ) )
-	makeknob( m_ch3VolumeKnob, KNOB_X1, KNOB_Y3, tr( "Volume" ), "", "" )
-	makeknob( m_ch3CrsKnob, KNOB_X2, KNOB_Y3, tr( "Coarse detune" ), "", "" )
-	
+		m_ch3VolumeKnob = makeKnob( "VOL", "Volume" );
+		m_ch3CrsKnob = makeKnob( "COARSE", "Coarse detune" );
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		knobRow->addWidget( m_ch3VolumeKnob );
+		knobRow->addWidget( m_ch3CrsKnob );
+		knobRow->addStretch( 1 );
+		lay->addLayout( knobRow );
+	}
 
-	//channel 4
-	makeknob( m_ch4VolumeKnob, KNOB_X1, KNOB_Y4, tr( "Volume" ), "", "" )
-	makeknob( m_ch4NoiseFreqKnob, KNOB_X2, KNOB_Y4, tr( "Noise Frequency" ), "", "" )
-	makeknob( m_ch4EnvLenKnob, KNOB_X3, KNOB_Y4, tr( "Envelope length" ), "", "" )
-	makeknob( m_ch4SweepKnob, KNOB_X4, KNOB_Y4, tr( "Frequency sweep" ), "", "" )
-	
-	makenesled( m_ch4EnabledBtn, KNOB_X1, KNOB_Y4 - 12, tr( "Enable channel 4" ) )
-	makenesled( m_ch4EnvEnabledBtn, KNOB_X3, KNOB_Y4 - 12, tr( "Enable envelope 4" ) )
-	makenesled( m_ch4EnvLoopedBtn, 129, KNOB_Y4 - 12, tr( "Enable envelope 4 loop" ) )
+	// channel 4
+	{
+		auto [grp, lay] = channelGroup( tr( "Channel 4 (Noise)" ) );
+		auto * togRow = new QHBoxLayout;
+		auto [e1, w1] = makeLed( "On", "Enable channel 4" ); m_ch4EnabledBtn = e1; togRow->addWidget( w1 );
+		auto [e2, w2] = makeLed( "Env", "Enable envelope 4" ); m_ch4EnvEnabledBtn = e2; togRow->addWidget( w2 );
+		auto [e3, w3] = makeLed( "Loop", "Enable envelope 4 loop" ); m_ch4EnvLoopedBtn = e3; togRow->addWidget( w3 );
+		auto [e4, w4] = makeLed( "Quant", "Quantize noise frequency when using note frequency" ); m_ch4NoiseQuantizeBtn = e4; togRow->addWidget( w4 );
+		auto [e5, w5] = makeLed( "Note freq", "Use note frequency for noise" ); m_ch4NoiseFreqModeBtn = e5; togRow->addWidget( w5 );
+		auto [e6, w6] = makeLed( "Mode", "Noise mode" ); m_ch4NoiseModeBtn = e6; togRow->addWidget( w6 );
+		togRow->addStretch( 1 );
+		lay->addLayout( togRow );
 
-	makenesled( m_ch4NoiseQuantizeBtn, 162, KNOB_Y4 - 12, tr( "Quantize noise frequency when using note frequency" ) )
-	
-	makenesled( m_ch4NoiseFreqModeBtn,  148, 203, tr( "Use note frequency for noise" ) )
-	makenesled( m_ch4NoiseModeBtn, 148, 224, tr( "Noise mode" ) )
+		m_ch4VolumeKnob = makeKnob( "VOL", "Volume" );
+		m_ch4NoiseFreqKnob = makeKnob( "FREQ", "Noise Frequency" );
+		m_ch4EnvLenKnob = makeKnob( "ENV LEN", "Envelope length" );
+		m_ch4SweepKnob = makeKnob( "SWEEP", "Frequency sweep" );
+		auto * knobRow = new QHBoxLayout;
+		knobRow->setSpacing( 10 );
+		for( auto * k : { m_ch4VolumeKnob, m_ch4NoiseFreqKnob, m_ch4EnvLenKnob, m_ch4SweepKnob } )
+		{
+			knobRow->addWidget( k );
+		}
+		knobRow->addStretch( 1 );
+		lay->addLayout( knobRow );
+	}
 
-	
-	//master
-	makeknob( m_masterVolKnob, KNOB_X4, KNOB_Y3, tr( "Master volume" ), "", "" )
-	makeknob( m_vibratoKnob, KNOB_X5, KNOB_Y3, tr( "Vibrato" ), "", "" )
+	// master
+	auto * masterRow = new QHBoxLayout;
+	masterRow->setSpacing( 10 );
+	masterRow->addWidget( new QLabel( tr( "Master:" ), this ) );
+	m_masterVolKnob = makeKnob( "VOLUME", "Master volume" );
+	m_vibratoKnob = makeKnob( "VIBRATO", "Vibrato" );
+	masterRow->addWidget( m_masterVolKnob );
+	masterRow->addWidget( m_vibratoKnob );
+	masterRow->addStretch( 1 );
+	mainLayout->addLayout( masterRow );
 
+	mainLayout->addStretch( 1 );
 }
 
 

@@ -284,12 +284,15 @@ namespace gui
 {
 
 
-class WatsynView : public InstrumentViewFixedSize
+class WatsynView : public InstrumentView
 {
 	Q_OBJECT
 public:
 	WatsynView( Instrument * _instrument,
 					QWidget * _parent );
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(760, 560); }
+	QSize minimumSizeHint() const override { return QSize(560, 420); }
 	~WatsynView() override = default;
 
 protected slots:

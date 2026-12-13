@@ -23,6 +23,11 @@
  */
 
 #include <QDomElement>
+#include <QGroupBox>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "Watsyn.h"
 #include "base64.h"
@@ -674,254 +679,156 @@ namespace gui
 
 WatsynView::WatsynView( Instrument * _instrument,
 					QWidget * _parent ) :
-	InstrumentViewFixedSize( _instrument, _parent )
+	InstrumentView( _instrument, _parent )
 {
 	setAutoFillBackground( true );
-	QPalette pal;
 
-	pal.setBrush( backgroundRole(),	PLUGIN_NAME::getIconPixmap(	"artwork" ) );
-	setPalette( pal );
+	auto makeButton = [this]( const char * active, const char * inactive, const char * tip ) {
+		auto * btn = new PixmapButton( this, nullptr );
+		btn->setActiveGraphic( PLUGIN_NAME::getIconPixmap( active ) );
+		btn->setInactiveGraphic( PLUGIN_NAME::getIconPixmap( inactive ) );
+		btn->setToolTip( tr( tip ) );
+		return btn;
+	};
+	auto makeKnob = [this]( const char * label, const char * hint, const char * unit, const char * objName ) -> Knob* {
+		auto * knob = new Knob( KnobType::Bright26, tr( label ), this, Knob::LabelRendering::LegacyFixedFontSize );
+		knob->setHintText( tr( hint ), tr( unit ) );
+		knob->setObjectName( objName );
+		return knob;
+	};
+	auto makeVolKnob = [this]( const char * objName ) -> VolumeKnob* {
+		auto * knob = new VolumeKnob( KnobType::Bright26, tr( "VOL" ), this, Knob::LabelRendering::LegacyFixedFontSize );
+		knob->setHintText( tr( "Volume" ), "%" );
+		knob->setObjectName( objName );
+		return knob;
+	};
+	auto makeEnvKnob = [this]( const char * label, const char * hint ) -> TempoSyncKnob* {
+		auto * knob = new TempoSyncKnob( KnobType::Bright26, tr( label ), this, Knob::LabelRendering::LegacyFixedFontSize );
+		knob->setHintText( tr( hint ), " ms" );
+		knob->setObjectName( "mixenvKnob" );
+		return knob;
+	};
 
-// knobs... lots of em
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
 
-	a1_volKnob = makeKnob<VolumeKnob>(130, A1ROW, tr("Volume"), "%", "aKnob");
-	a2_volKnob = makeKnob<VolumeKnob>(130, A2ROW, tr("Volume"), "%", "aKnob");
-	b1_volKnob = makeKnob<VolumeKnob>(130, B1ROW, tr("Volume"), "%", "bKnob");
-	b2_volKnob = makeKnob<VolumeKnob>(130, B2ROW, tr("Volume"), "%", "bKnob");
+	auto oscRow = [this, &mainLayout, &makeKnob, &makeVolKnob]( const QString & title,
+		VolumeKnob *& volKnob, Knob *& panKnob, Knob *& multKnob, Knob *& ltuneKnob, Knob *& rtuneKnob, const char * objName ) {
+		auto * grp = new QGroupBox( title, this );
+		auto * row = new QHBoxLayout( grp );
+		row->setSpacing( 10 );
+		volKnob = makeVolKnob( objName );
+		panKnob = makeKnob( "PAN", "Panning", "", objName );
+		multKnob = makeKnob( "MULT", "Freq. multiplier", "/8", objName );
+		ltuneKnob = makeKnob( "L TUNE", "Left detune", " cents", objName );
+		rtuneKnob = makeKnob( "R TUNE", "Right detune", " cents", objName );
+		for( auto * k : { static_cast<Knob*>(volKnob), panKnob, multKnob, ltuneKnob, rtuneKnob } )
+		{
+			row->addWidget( k );
+		}
+		row->addStretch( 1 );
+		mainLayout->addWidget( grp );
+	};
+	VolumeKnob * a1v = nullptr; Knob * a1p = nullptr; Knob * a1m = nullptr; Knob * a1l = nullptr; Knob * a1r = nullptr;
+	VolumeKnob * a2v = nullptr; Knob * a2p = nullptr; Knob * a2m = nullptr; Knob * a2l = nullptr; Knob * a2r = nullptr;
+	VolumeKnob * b1v = nullptr; Knob * b1p = nullptr; Knob * b1m = nullptr; Knob * b1l = nullptr; Knob * b1r = nullptr;
+	VolumeKnob * b2v = nullptr; Knob * b2p = nullptr; Knob * b2m = nullptr; Knob * b2l = nullptr; Knob * b2r = nullptr;
+	oscRow( tr( "Oscillator A1" ), a1v, a1p, a1m, a1l, a1r, "aKnob" );
+	oscRow( tr( "Oscillator A2" ), a2v, a2p, a2m, a2l, a2r, "aKnob" );
+	oscRow( tr( "Oscillator B1" ), b1v, b1p, b1m, b1l, b1r, "bKnob" );
+	oscRow( tr( "Oscillator B2" ), b2v, b2p, b2m, b2l, b2r, "bKnob" );
+	a1_volKnob = a1v; a1_panKnob = a1p; a1_multKnob = a1m; a1_ltuneKnob = a1l; a1_rtuneKnob = a1r;
+	a2_volKnob = a2v; a2_panKnob = a2p; a2_multKnob = a2m; a2_ltuneKnob = a2l; a2_rtuneKnob = a2r;
+	b1_volKnob = b1v; b1_panKnob = b1p; b1_multKnob = b1m; b1_ltuneKnob = b1l; b1_rtuneKnob = b1r;
+	b2_volKnob = b2v; b2_panKnob = b2p; b2_multKnob = b2m; b2_ltuneKnob = b2l; b2_rtuneKnob = b2r;
 
-	a1_panKnob = makeKnob(154, A1ROW, tr("Panning"), "", "aKnob");
-	a2_panKnob = makeKnob(154, A2ROW, tr("Panning"), "", "aKnob");
-	b1_panKnob = makeKnob(154, B1ROW, tr("Panning"), "", "bKnob");
-	b2_panKnob = makeKnob(154, B2ROW, tr("Panning"), "", "bKnob");
+	m_abmixKnob = makeKnob( "AB MIX", "A-B Mix", "", "mixKnob" );
+	m_envAmtKnob = makeKnob( "ENV AMT", "Mix envelope amount", "", "mixenvKnob" );
+	m_envAttKnob = makeEnvKnob( "ATTACK", "Mix envelope attack" );
+	m_envHoldKnob = makeEnvKnob( "HOLD", "Mix envelope hold" );
+	m_envDecKnob = makeEnvKnob( "DECAY", "Mix envelope decay" );
+	m_xtalkKnob = makeKnob( "XTALK", "Crosstalk", "", "xtalkKnob" );
 
-	a1_multKnob = makeKnob(178, A1ROW, tr("Freq. multiplier"), "/8", "aKnob");
-	a2_multKnob = makeKnob(178, A2ROW, tr("Freq. multiplier"), "/8", "aKnob");
-	b1_multKnob = makeKnob(178, B1ROW, tr("Freq. multiplier"), "/8", "bKnob");
-	b2_multKnob = makeKnob(178, B2ROW, tr("Freq. multiplier"), "/8", "bKnob");
+	auto * mixGroup = new QGroupBox( tr( "Mix" ), this );
+	auto * mixRow = new QHBoxLayout( mixGroup );
+	mixRow->setSpacing( 10 );
+	for( auto * k : { m_abmixKnob, m_envAmtKnob, static_cast<Knob*>(m_envAttKnob), static_cast<Knob*>(m_envHoldKnob), static_cast<Knob*>(m_envDecKnob), m_xtalkKnob } )
+	{
+		mixRow->addWidget( k );
+	}
+	mixRow->addStretch( 1 );
+	mainLayout->addWidget( mixGroup );
 
-	a1_ltuneKnob = makeKnob(202, A1ROW, tr("Left detune"), tr(" cents"), "aKnob");
-	a2_ltuneKnob = makeKnob(202, A2ROW, tr("Left detune"), tr(" cents"), "aKnob");
-	b1_ltuneKnob = makeKnob(202, B1ROW, tr("Left detune"), tr(" cents"), "bKnob");
-	b2_ltuneKnob = makeKnob(202, B2ROW, tr("Left detune"), tr(" cents"), "bKnob");
-
-	a1_rtuneKnob = makeKnob(226, A1ROW, tr("Right detune"), tr(" cents"), "aKnob");
-	a2_rtuneKnob = makeKnob(226, A2ROW, tr("Right detune"), tr(" cents"), "aKnob");
-	b1_rtuneKnob = makeKnob(226, B1ROW, tr("Right detune"), tr(" cents"), "bKnob");
-	b2_rtuneKnob = makeKnob(226, B2ROW, tr("Right detune"), tr(" cents"), "bKnob");
-
-	m_abmixKnob = makeKnob(4, 3, tr("A-B Mix"), "", "mixKnob");
-
-	m_envAmtKnob = makeKnob(88, 3, tr("Mix envelope amount"), "", "mixenvKnob");
-
-	m_envAttKnob = makeKnob<TempoSyncKnob>(88, A1ROW, tr("Mix envelope attack"), " ms", "mixenvKnob");
-	m_envHoldKnob = makeKnob<TempoSyncKnob>(88, A2ROW, tr("Mix envelope hold"), " ms", "mixenvKnob");
-	m_envDecKnob = makeKnob<TempoSyncKnob>(88, B1ROW, tr("Mix envelope decay"), " ms", "mixenvKnob");
-
-	m_xtalkKnob = makeKnob(88, B2ROW, tr("Crosstalk"), "", "xtalkKnob");
-
-	m_abmixKnob -> setFixedSize( 31, 31 );
-
-
-// button groups next.
-// graph select buttons
-	auto a1_selectButton = new PixmapButton(this, nullptr);
-	a1_selectButton -> move( 4, 121 );
-	a1_selectButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "a1_active" ) );
-	a1_selectButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "a1_inactive" ) );
-	a1_selectButton->setToolTip(tr("Select oscillator A1"));
-
-	auto a2_selectButton = new PixmapButton(this, nullptr);
-	a2_selectButton -> move( 44, 121 );
-	a2_selectButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "a2_active" ) );
-	a2_selectButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "a2_inactive" ) );
-	a2_selectButton->setToolTip(tr("Select oscillator A2"));
-
-	auto b1_selectButton = new PixmapButton(this, nullptr);
-	b1_selectButton -> move( 84, 121 );
-	b1_selectButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "b1_active" ) );
-	b1_selectButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "b1_inactive" ) );
-	b1_selectButton->setToolTip(tr("Select oscillator B1"));
-
-	auto b2_selectButton = new PixmapButton(this, nullptr);
-	b2_selectButton -> move( 124, 121 );
-	b2_selectButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "b2_active" ) );
-	b2_selectButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "b2_inactive" ) );
-	b2_selectButton->setToolTip(tr("Select oscillator B2"));
+	// graph select buttons
+	auto * a1_selectButton = makeButton( "a1_active", "a1_inactive", "Select oscillator A1" );
+	auto * a2_selectButton = makeButton( "a2_active", "a2_inactive", "Select oscillator A2" );
+	auto * b1_selectButton = makeButton( "b1_active", "b1_inactive", "Select oscillator B1" );
+	auto * b2_selectButton = makeButton( "b2_active", "b2_inactive", "Select oscillator B2" );
 
 	m_selectedGraphGroup = new AutomatableButtonGroup( this );
-	m_selectedGraphGroup -> addButton( a1_selectButton );
-	m_selectedGraphGroup -> addButton( a2_selectButton );
-	m_selectedGraphGroup -> addButton( b1_selectButton );
-	m_selectedGraphGroup -> addButton( b2_selectButton );
+	m_selectedGraphGroup->addButton( a1_selectButton );
+	m_selectedGraphGroup->addButton( a2_selectButton );
+	m_selectedGraphGroup->addButton( b1_selectButton );
+	m_selectedGraphGroup->addButton( b2_selectButton );
 	auto w = castModel<WatsynInstrument>();
-	m_selectedGraphGroup -> setModel( &w -> m_selectedGraph);
+	m_selectedGraphGroup->setModel( &w->m_selectedGraph );
 
-// A-modulation button group
-	auto amod_mixButton = new PixmapButton(this, nullptr);
-	amod_mixButton -> move( 4, 50 );
-	amod_mixButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "amix_active" ) );
-	amod_mixButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "amix_inactive" ) );
-	amod_mixButton->setToolTip(tr("Mix output of A2 to A1"));
-
-	auto amod_amButton = new PixmapButton(this, nullptr);
-	amod_amButton -> move( 4, 66 );
-	amod_amButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "aam_active" ) );
-	amod_amButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "aam_inactive" ) );
-	amod_amButton->setToolTip(tr("Modulate amplitude of A1 by output of A2"));
-
-	auto amod_rmButton = new PixmapButton(this, nullptr);
-	amod_rmButton -> move( 4, 82 );
-	amod_rmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "arm_active" ) );
-	amod_rmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "arm_inactive" ) );
-	amod_rmButton->setToolTip(tr("Ring modulate A1 and A2"));
-
-	auto amod_pmButton = new PixmapButton(this, nullptr);
-	amod_pmButton -> move( 4, 98 );
-	amod_pmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "apm_active" ) );
-	amod_pmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "apm_inactive" ) );
-	amod_pmButton->setToolTip(tr("Modulate phase of A1 by output of A2"));
+	// A-modulation button group
+	auto * amod_mixButton = makeButton( "amix_active", "amix_inactive", "Mix output of A2 to A1" );
+	auto * amod_amButton = makeButton( "aam_active", "aam_inactive", "Modulate amplitude of A1 by output of A2" );
+	auto * amod_rmButton = makeButton( "arm_active", "arm_inactive", "Ring modulate A1 and A2" );
+	auto * amod_pmButton = makeButton( "apm_active", "apm_inactive", "Modulate phase of A1 by output of A2" );
 
 	m_aModGroup = new AutomatableButtonGroup( this );
-	m_aModGroup -> addButton( amod_mixButton );
-	m_aModGroup -> addButton( amod_amButton );
-	m_aModGroup -> addButton( amod_rmButton );
-	m_aModGroup -> addButton( amod_pmButton );
+	m_aModGroup->addButton( amod_mixButton );
+	m_aModGroup->addButton( amod_amButton );
+	m_aModGroup->addButton( amod_rmButton );
+	m_aModGroup->addButton( amod_pmButton );
 
-// B-modulation button group
-	auto bmod_mixButton = new PixmapButton(this, nullptr);
-	bmod_mixButton -> move( 44, 50 );
-	bmod_mixButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "bmix_active" ) );
-	bmod_mixButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "bmix_inactive" ) );
-	bmod_mixButton->setToolTip(tr("Mix output of B2 to B1"));
-
-	auto bmod_amButton = new PixmapButton(this, nullptr);
-	bmod_amButton -> move( 44, 66 );
-	bmod_amButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "bam_active" ) );
-	bmod_amButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "bam_inactive" ) );
-	bmod_amButton->setToolTip(tr("Modulate amplitude of B1 by output of B2"));
-
-	auto bmod_rmButton = new PixmapButton(this, nullptr);
-	bmod_rmButton -> move( 44, 82 );
-	bmod_rmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "brm_active" ) );
-	bmod_rmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "brm_inactive" ) );
-	bmod_rmButton->setToolTip(tr("Ring modulate B1 and B2"));
-
-	auto bmod_pmButton = new PixmapButton(this, nullptr);
-	bmod_pmButton -> move( 44, 98 );
-	bmod_pmButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "bpm_active" ) );
-	bmod_pmButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "bpm_inactive" ) );
-	bmod_pmButton->setToolTip(tr("Modulate phase of B1 by output of B2"));
+	// B-modulation button group
+	auto * bmod_mixButton = makeButton( "bmix_active", "bmix_inactive", "Mix output of B2 to B1" );
+	auto * bmod_amButton = makeButton( "bam_active", "bam_inactive", "Modulate amplitude of B1 by output of B2" );
+	auto * bmod_rmButton = makeButton( "brm_active", "brm_inactive", "Ring modulate B1 and B2" );
+	auto * bmod_pmButton = makeButton( "bpm_active", "bpm_inactive", "Modulate phase of B1 by output of B2" );
 
 	m_bModGroup = new AutomatableButtonGroup( this );
-	m_bModGroup -> addButton( bmod_mixButton );
-	m_bModGroup -> addButton( bmod_amButton );
-	m_bModGroup -> addButton( bmod_rmButton );
-	m_bModGroup -> addButton( bmod_pmButton );
+	m_bModGroup->addButton( bmod_mixButton );
+	m_bModGroup->addButton( bmod_amButton );
+	m_bModGroup->addButton( bmod_rmButton );
+	m_bModGroup->addButton( bmod_pmButton );
 
-
-// graph widgets
-	pal = QPalette();
+	// graph widgets (stacked; updateLayout() shows the selected one)
+	QPalette pal;
 	pal.setBrush( backgroundRole(), PLUGIN_NAME::getIconPixmap("wavegraph") );
-// a1 graph
-	a1_graph = new Graph( this, Graph::Style::Linear, 224, 105 );
-	a1_graph->move( 4, 141 );
-	a1_graph->setAutoFillBackground( true );
-	a1_graph->setGraphColor( QColor( 0x43, 0xb2, 0xff ) );
-	a1_graph->setToolTip(tr("Draw your own waveform here by dragging your mouse on this graph."));
-	a1_graph->setPalette( pal );
 
-// a2 graph
-	a2_graph = new Graph( this, Graph::Style::Linear, 224, 105 );
-	a2_graph->move( 4, 141 );
-	a2_graph->setAutoFillBackground( true );
-	a2_graph->setGraphColor( QColor( 0x43, 0xb2, 0xff ) );
-	a2_graph->setToolTip(tr("Draw your own waveform here by dragging your mouse on this graph."));
-	a2_graph->setPalette( pal );
+	auto makeGraph = [this, &pal]( const QColor & color ) {
+		auto * g = new Graph( this, Graph::Style::Linear, 224, 105 );
+		g->setMinimumSize( 224, 105 );
+		g->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding );
+		g->setAutoFillBackground( true );
+		g->setGraphColor( color );
+		g->setToolTip(tr("Draw your own waveform here by dragging your mouse on this graph."));
+		g->setPalette( pal );
+		return g;
+	};
+	a1_graph = makeGraph( QColor( 0x43, 0xb2, 0xff ) );
+	a2_graph = makeGraph( QColor( 0x43, 0xb2, 0xff ) );
+	b1_graph = makeGraph( QColor( 0xfc, 0x54, 0x31 ) );
+	b2_graph = makeGraph( QColor( 0xfc, 0x54, 0x31 ) );
 
-// b1 graph
-	b1_graph = new Graph( this, Graph::Style::Linear, 224, 105 );
-	b1_graph->move( 4, 141 );
-	b1_graph->setAutoFillBackground( true );
-	b1_graph->setGraphColor( QColor( 0xfc, 0x54, 0x31 ) );
-	b1_graph->setToolTip(tr("Draw your own waveform here by dragging your mouse on this graph."));
-	b1_graph->setPalette( pal );
+	// waveform modification buttons
+	m_loadButton = makeButton( "load_active", "load_inactive", "Load a waveform from a sample file" );
+	m_phaseLeftButton = makeButton( "phl_active", "phl_inactive", "Shift phase by -15 degrees" );
+	m_phaseRightButton = makeButton( "phr_active", "phr_inactive", "Shift phase by +15 degrees" );
+	m_normalizeButton = makeButton( "norm_active", "norm_inactive", "Normalize" );
+	m_invertButton = makeButton( "inv_active", "inv_inactive", "Invert" );
+	m_smoothButton = makeButton( "smooth_active", "smooth_inactive", "Smooth" );
 
-// b2 graph
-	b2_graph = new Graph( this, Graph::Style::Linear, 224, 105 );
-	b2_graph->move( 4, 141 );
-	b2_graph->setAutoFillBackground( true );
-	b2_graph->setGraphColor( QColor( 0xfc, 0x54, 0x31 ) );
-	b2_graph->setToolTip(tr("Draw your own waveform here by dragging your mouse on this graph."));
-	b2_graph->setPalette( pal );
-
-
-// misc pushbuttons
-// waveform modifications
-
-	m_loadButton = new PixmapButton( this, tr( "Load waveform" ) );
-	m_loadButton -> move ( 173, 121 );
-	m_loadButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "load_active" ) );
-	m_loadButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "load_inactive" ) );
-	m_loadButton->setToolTip(tr("Load a waveform from a sample file"));
-
-	m_phaseLeftButton = new PixmapButton( this, tr( "Phase left" ) );
-	m_phaseLeftButton -> move ( 193, 121 );
-	m_phaseLeftButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "phl_active" ) );
-	m_phaseLeftButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "phl_inactive" ) );
-	m_phaseLeftButton->setToolTip(tr("Shift phase by -15 degrees"));
-
-	m_phaseRightButton = new PixmapButton( this, tr( "Phase right" ) );
-	m_phaseRightButton -> move ( 210, 121 );
-	m_phaseRightButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "phr_active" ) );
-	m_phaseRightButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "phr_inactive" ) );
-	m_phaseRightButton->setToolTip(tr("Shift phase by +15 degrees"));
-
-	m_normalizeButton = new PixmapButton( this, tr( "Normalize" ) );
-	m_normalizeButton -> move ( 230, 121 );
-	m_normalizeButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "norm_active" ) );
-	m_normalizeButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "norm_inactive" ) );
-	m_normalizeButton->setToolTip(tr("Normalize"));
-
-
-	m_invertButton = new PixmapButton( this, tr( "Invert" ) );
-	m_invertButton -> move ( 230, 138 );
-	m_invertButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "inv_active" ) );
-	m_invertButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "inv_inactive" ) );
-	m_invertButton->setToolTip(tr("Invert"));
-
-	m_smoothButton = new PixmapButton( this, tr( "Smooth" ) );
-	m_smoothButton -> move ( 230, 155 );
-	m_smoothButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "smooth_active" ) );
-	m_smoothButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "smooth_inactive" ) );
-	m_smoothButton->setToolTip(tr("Smooth"));
-
-// waveforms
-
-	m_sinWaveButton = new PixmapButton( this, tr( "Sine wave" ) );
-	m_sinWaveButton -> move ( 230, 176 );
-	m_sinWaveButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "sin_active" ) );
-	m_sinWaveButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "sin_inactive" ) );
-	m_sinWaveButton->setToolTip(tr("Sine wave"));
-
-	m_triWaveButton = new PixmapButton( this, tr( "Triangle wave" ) );
-	m_triWaveButton -> move ( 230, 194 );
-	m_triWaveButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "tri_active" ) );
-	m_triWaveButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "tri_inactive" ) );
-	m_triWaveButton->setToolTip(tr("Triangle wave"));
-
-	m_sawWaveButton = new PixmapButton( this, tr( "Triangle wave" ) );
-	m_sawWaveButton -> move ( 230, 212 );
-	m_sawWaveButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "saw_active" ) );
-	m_sawWaveButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "saw_inactive" ) );
-	m_sawWaveButton->setToolTip(tr("Saw wave"));
-
-	m_sqrWaveButton = new PixmapButton( this, tr( "Square wave" ) );
-	m_sqrWaveButton -> move ( 230, 230 );
-	m_sqrWaveButton -> setActiveGraphic( PLUGIN_NAME::getIconPixmap( "sqr_active" ) );
-	m_sqrWaveButton -> setInactiveGraphic( PLUGIN_NAME::getIconPixmap( "sqr_inactive" ) );
-	m_sqrWaveButton->setToolTip(tr("Square wave"));
-
-
+	m_sinWaveButton = makeButton( "sin_active", "sin_inactive", "Sine wave" );
+	m_triWaveButton = makeButton( "tri_active", "tri_inactive", "Triangle wave" );
+	m_sawWaveButton = makeButton( "saw_active", "saw_inactive", "Saw wave" );
+	m_sqrWaveButton = makeButton( "sqr_active", "sqr_inactive", "Square wave" );
 
 	connect( m_sinWaveButton, SIGNAL( clicked() ), this, SLOT( sinWaveClicked() ) );
 	connect( m_triWaveButton, SIGNAL( clicked() ), this, SLOT( triWaveClicked() ) );
@@ -939,9 +846,54 @@ WatsynView::WatsynView( Instrument * _instrument,
 	connect( b1_selectButton, SIGNAL( clicked() ), this, SLOT( updateLayout() ) );
 	connect( b2_selectButton, SIGNAL( clicked() ), this, SLOT( updateLayout() ) );
 
+	auto * graphGrid = new QGridLayout;
+	for( auto * g : { a1_graph, a2_graph, b1_graph, b2_graph } )
+	{
+		graphGrid->addWidget( g, 0, 0 );
+	}
+
+	auto * selectRow = new QHBoxLayout;
+	selectRow->setSpacing( 6 );
+	for( auto * btn : { a1_selectButton, a2_selectButton, b1_selectButton, b2_selectButton } )
+	{
+		selectRow->addWidget( btn );
+	}
+	selectRow->addSpacing( 14 );
+	for( auto * btn : { m_loadButton, m_phaseLeftButton, m_phaseRightButton, m_normalizeButton, m_invertButton, m_smoothButton } )
+	{
+		selectRow->addWidget( btn );
+	}
+	selectRow->addSpacing( 14 );
+	for( auto * btn : { m_sinWaveButton, m_triWaveButton, m_sawWaveButton, m_sqrWaveButton } )
+	{
+		selectRow->addWidget( btn );
+	}
+	selectRow->addStretch( 1 );
+
+	auto * modRowA = new QHBoxLayout;
+	modRowA->addWidget( new QLabel( tr( "A mod:" ), this ) );
+	for( auto * btn : { amod_mixButton, amod_amButton, amod_rmButton, amod_pmButton } )
+	{
+		modRowA->addWidget( btn );
+	}
+	modRowA->addStretch( 1 );
+
+	auto * modRowB = new QHBoxLayout;
+	modRowB->addWidget( new QLabel( tr( "B mod:" ), this ) );
+	for( auto * btn : { bmod_mixButton, bmod_amButton, bmod_rmButton, bmod_pmButton } )
+	{
+		modRowB->addWidget( btn );
+	}
+	modRowB->addStretch( 1 );
+
+	mainLayout->addLayout( selectRow );
+	mainLayout->addLayout( graphGrid );
+	mainLayout->addLayout( modRowA );
+	mainLayout->addLayout( modRowB );
+	mainLayout->addStretch( 1 );
+
 	updateLayout();
 }
-
 
 void WatsynView::updateLayout()
 {

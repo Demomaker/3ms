@@ -28,7 +28,10 @@
 
 #include <QDir>
 #include <QDomElement>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
+#include <QVBoxLayout>
 
 #include <stk/BandedWG.h>
 #include <stk/ModalBar.h>
@@ -432,36 +435,45 @@ namespace gui
 
 
 MalletsInstrumentView::MalletsInstrumentView( MalletsInstrument * _instrument,
-							QWidget * _parent ) :
-        InstrumentViewFixedSize( _instrument, _parent )
+						QWidget * _parent ) :
+        InstrumentView( _instrument, _parent )
 {
-	m_modalBarWidget = setupModalBarControls( this );
-	setWidgetBackground( m_modalBarWidget, "artwork" );
-	m_modalBarWidget->move( 0,0 );
-	
-	m_tubeBellWidget = setupTubeBellControls( this );
-	setWidgetBackground( m_tubeBellWidget, "artwork" );
-	m_tubeBellWidget->move( 0,0 );
-	
-	m_bandedWGWidget = setupBandedWGControls( this );
-	setWidgetBackground( m_bandedWGWidget, "artwork" );
-	m_bandedWGWidget->move( 0,0 );
+	setAutoFillBackground( true );
 
-	changePreset(); // Show widget
+	m_modalBarWidget = setupModalBarControls( this );
+	m_tubeBellWidget = setupTubeBellControls( this );
+	m_bandedWGWidget = setupBandedWGControls( this );
 
 	m_presetsCombo = new ComboBox( this, tr( "Instrument" ) );
-	m_presetsCombo->setGeometry( 140, 50, 99, ComboBox::DEFAULT_HEIGHT );
-	
+
 	connect( &_instrument->m_presetsModel, SIGNAL( dataChanged() ),
 		 this, SLOT( changePreset() ) );
-	
+
 	m_spreadKnob = new Knob(KnobType::Vintage32, tr("Spread"), SMALL_FONT_SIZE, this);
-	m_spreadKnob->move( 190, 140 );
 	m_spreadKnob->setHintText( tr( "Spread:" ), "" );
 
 	m_randomKnob = new Knob(KnobType::Vintage32, tr("Random"), SMALL_FONT_SIZE, this);
-	m_randomKnob->move(190, 190);
 	m_randomKnob->setHintText(tr("Random:"), "");
+
+	auto * bottomRow = new QHBoxLayout;
+	bottomRow->setSpacing( 12 );
+	bottomRow->addWidget( new QLabel( tr( "Instrument:" ), this ) );
+	bottomRow->addWidget( m_presetsCombo );
+	bottomRow->addWidget( m_spreadKnob );
+	bottomRow->addWidget( m_randomKnob );
+	bottomRow->addStretch( 1 );
+
+	auto * mainLayout = new QVBoxLayout( this );
+	mainLayout->setContentsMargins( 10, 10, 10, 10 );
+	mainLayout->setSpacing( 10 );
+	auto * stackGrid = new QGridLayout;
+	stackGrid->addWidget( m_modalBarWidget, 0, 0 );
+	stackGrid->addWidget( m_tubeBellWidget, 0, 0 );
+	stackGrid->addWidget( m_bandedWGWidget, 0, 0 );
+	mainLayout->addLayout( stackGrid, 1 );
+	mainLayout->addLayout( bottomRow );
+
+	changePreset(); // Show widget
 
 	// try to inform user about missing Stk-installation
 	if( _instrument->m_filesMissing && getGUI() != nullptr )
@@ -492,27 +504,32 @@ void MalletsInstrumentView::setWidgetBackground( QWidget * _widget, const QStrin
 QWidget * MalletsInstrumentView::setupModalBarControls( QWidget * _parent )
 {
 	auto widget = new QWidget(_parent);
-	widget->setFixedSize( 250, 250 );
-		
+	auto * lay = new QGridLayout( widget );
+	lay->setContentsMargins( 10, 10, 10, 10 );
+	lay->setHorizontalSpacing( 16 );
+	lay->setVerticalSpacing( 10 );
+
 	m_hardnessKnob = new Knob(KnobType::Vintage32, tr("Hardness"), SMALL_FONT_SIZE, widget);
-	m_hardnessKnob->move( 30, 90 );
 	m_hardnessKnob->setHintText( tr( "Hardness:" ), "" );
+	lay->addWidget( m_hardnessKnob, 0, 0 );
 
 	m_positionKnob = new Knob(KnobType::Vintage32, tr("Position"), SMALL_FONT_SIZE, widget);
-	m_positionKnob->move( 110, 90 );
 	m_positionKnob->setHintText( tr( "Position:" ), "" );
-
-	m_vibratoGainKnob = new Knob(KnobType::Vintage32, tr("Vibrato gain"), SMALL_FONT_SIZE, widget);
-	m_vibratoGainKnob->move( 30, 140 );
-	m_vibratoGainKnob->setHintText( tr( "Vibrato gain:" ), "" );
-
-	m_vibratoFreqKnob = new Knob(KnobType::Vintage32, tr("Vibrato frequency"), SMALL_FONT_SIZE, widget);
-	m_vibratoFreqKnob->move( 110, 140 );
-	m_vibratoFreqKnob->setHintText( tr( "Vibrato frequency:" ), "" );
+	lay->addWidget( m_positionKnob, 0, 1 );
 
 	m_stickKnob = new Knob(KnobType::Vintage32, tr("Stick mix"), SMALL_FONT_SIZE, widget);
-	m_stickKnob->move( 190, 90 );
 	m_stickKnob->setHintText( tr( "Stick mix:" ), "" );
+	lay->addWidget( m_stickKnob, 0, 2 );
+
+	m_vibratoGainKnob = new Knob(KnobType::Vintage32, tr("Vibrato gain"), SMALL_FONT_SIZE, widget);
+	m_vibratoGainKnob->setHintText( tr( "Vibrato gain:" ), "" );
+	lay->addWidget( m_vibratoGainKnob, 1, 0 );
+
+	m_vibratoFreqKnob = new Knob(KnobType::Vintage32, tr("Vibrato frequency"), SMALL_FONT_SIZE, widget);
+	m_vibratoFreqKnob->setHintText( tr( "Vibrato frequency:" ), "" );
+	lay->addWidget( m_vibratoFreqKnob, 1, 1 );
+
+	lay->setRowStretch( 2, 1 );
 
 	return( widget );
 }
@@ -523,27 +540,32 @@ QWidget * MalletsInstrumentView::setupModalBarControls( QWidget * _parent )
 QWidget * MalletsInstrumentView::setupTubeBellControls( QWidget * _parent )
 {
 	auto widget = new QWidget(_parent);
-	widget->setFixedSize( 250, 250 );
-	
+	auto * lay = new QGridLayout( widget );
+	lay->setContentsMargins( 10, 10, 10, 10 );
+	lay->setHorizontalSpacing( 16 );
+	lay->setVerticalSpacing( 10 );
+
 	m_modulatorKnob = new Knob(KnobType::Vintage32, tr("Modulator"), SMALL_FONT_SIZE, widget);
-	m_modulatorKnob->move( 30, 90 );
 	m_modulatorKnob->setHintText( tr( "Modulator:" ), "" );
+	lay->addWidget( m_modulatorKnob, 0, 0 );
 
 	m_crossfadeKnob = new Knob(KnobType::Vintage32, tr("Crossfade"), SMALL_FONT_SIZE, widget);
-	m_crossfadeKnob->move( 110, 90 );
 	m_crossfadeKnob->setHintText( tr( "Crossfade:" ), "" );
-	
-	m_lfoSpeedKnob = new Knob(KnobType::Vintage32, tr("LFO speed"), SMALL_FONT_SIZE, widget);
-	m_lfoSpeedKnob->move( 30, 140 );
-	m_lfoSpeedKnob->setHintText( tr( "LFO speed:" ), "" );
-	
-	m_lfoDepthKnob = new Knob(KnobType::Vintage32, tr("LFO depth"), SMALL_FONT_SIZE, widget);
-	m_lfoDepthKnob->move( 110, 140 );
-	m_lfoDepthKnob->setHintText( tr( "LFO depth:" ), "" );
-	
+	lay->addWidget( m_crossfadeKnob, 0, 1 );
+
 	m_adsrKnob = new Knob(KnobType::Vintage32, tr("ADSR"), SMALL_FONT_SIZE, widget);
-	m_adsrKnob->move( 190, 90 );
 	m_adsrKnob->setHintText( tr( "ADSR:" ), "" );
+	lay->addWidget( m_adsrKnob, 0, 2 );
+
+	m_lfoSpeedKnob = new Knob(KnobType::Vintage32, tr("LFO speed"), SMALL_FONT_SIZE, widget);
+	m_lfoSpeedKnob->setHintText( tr( "LFO speed:" ), "" );
+	lay->addWidget( m_lfoSpeedKnob, 1, 0 );
+
+	m_lfoDepthKnob = new Knob(KnobType::Vintage32, tr("LFO depth"), SMALL_FONT_SIZE, widget);
+	m_lfoDepthKnob->setHintText( tr( "LFO depth:" ), "" );
+	lay->addWidget( m_lfoDepthKnob, 1, 1 );
+
+	lay->setRowStretch( 2, 1 );
 
 	return( widget );
 }
@@ -555,22 +577,26 @@ QWidget * MalletsInstrumentView::setupBandedWGControls( QWidget * _parent )
 {
 	// BandedWG
 	auto widget = new QWidget(_parent);
-	widget->setFixedSize( 250, 250 );
+	auto * lay = new QGridLayout( widget );
+	lay->setContentsMargins( 10, 10, 10, 10 );
+	lay->setHorizontalSpacing( 16 );
+	lay->setVerticalSpacing( 10 );
 	
 /*	m_strikeLED = new LedCheckBox( tr( "Bowed" ), widget );
 	m_strikeLED->move( 138, 25 );*/
 
 	m_pressureKnob = new Knob(KnobType::Vintage32, tr("Pressure"), SMALL_FONT_SIZE, widget);
-	m_pressureKnob->move( 30, 90 );
 	m_pressureKnob->setHintText( tr( "Pressure:" ), "" );
+	lay->addWidget( m_pressureKnob, 0, 0 );
 
 /*	m_motionKnob = new Knob(KnobType::Vintage32, tr("Motion"), SMALL_FONT_SIZE, widget);
 	m_motionKnob->move( 110, 90 );
 	m_motionKnob->setHintText( tr( "Motion:" ), "" );*/
 
 	m_velocityKnob = new Knob(KnobType::Vintage32, tr("Speed"), SMALL_FONT_SIZE, widget);
-	m_velocityKnob->move( 30, 140 );
 	m_velocityKnob->setHintText( tr( "Speed:" ), "" );
+	lay->addWidget( m_velocityKnob, 1, 0 );
+	lay->setRowStretch( 2, 1 );
 	
 /*	m_vibratoKnob = new Knob(KnobType::Vintage32, tr("Vibrato"), SMALL_FONT_SIZE, widget);
 	m_vibratoKnob->move( 110, 140 );

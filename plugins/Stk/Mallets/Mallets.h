@@ -240,12 +240,15 @@ namespace gui
 {
 
 
-class MalletsInstrumentView: public InstrumentViewFixedSize
+class MalletsInstrumentView: public InstrumentView
 {
 	Q_OBJECT
 public:
 	MalletsInstrumentView( MalletsInstrument * _instrument,
 				QWidget * _parent );
+	bool isResizable() const override { return true; }
+	QSize sizeHint() const override { return QSize(640, 420); }
+	QSize minimumSizeHint() const override { return QSize(480, 340); }
 	~MalletsInstrumentView() override = default;
 
 public slots:
