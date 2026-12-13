@@ -159,6 +159,11 @@ private:
 	//! @brief Return the height of a given key
 	int getKeyHeight(int key_num) const;
 
+	//! @brief Current white/black key widths (scaled to fill
+	//! wide windows; 1.0 at or below the natural keyboard width)
+	double whiteKeyWidth() const;
+	double blackKeyWidth() const;
+
 	//! @brief Return model and title of the marker closest to the given key
 	IntModel *getNearestMarker(int key, QString* title = nullptr);
 
@@ -172,6 +177,7 @@ private:
 	Piano* m_piano = nullptr;
 
 	QScrollBar * m_pianoScroll;
+	double m_keyScale = 1.0; //!< >1 when the view is wider than the full keyboard
 	int m_startKey; //!< first key when drawing
 	int m_lastKey = -1; //!< previously pressed key
 	IntModel* m_movedNoteModel = nullptr; //!< note marker which is being moved

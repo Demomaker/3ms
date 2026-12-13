@@ -83,12 +83,11 @@ PianoView::PianoView(QWidget *parent)
 {
 	setFocusPolicy(Qt::StrongFocus);
 
-	// Black keys are drawn halfway between successive white keys, so they do not
-	// contribute to the total width. Half of a black key is added in case the last
-	// octave is incomplete and ends with a black key. Drawing always starts at
-	// a white key, so no similar modification is needed at the beginning.
-	setMaximumWidth(Piano::NumWhiteKeys * PW_WHITE_KEY_WIDTH +
-		(Piano::isBlackKey(NumKeys-1) ? PW_BLACK_KEY_WIDTH / 2 : 0));
+	// No maximum width: the keyboard stretches to fill the
+	// instrument window (painting stops at the last key and the
+	// scrollbar range collapses when everything fits). Capping
+	// at the full-keyboard width left wide windows (e.g. Carla
+	// Rack) with a clipped-looking keyboard strip.
 
 	// create scrollbar at the bottom
 	m_pianoScroll = new QScrollBar( Qt::Horizontal, this );
@@ -279,14 +278,17 @@ int PianoView::getKeyFromMouse(const QPoint& p) const
 	// The left-most key visible in the piano display is always white
 	const int startingWhiteKey = m_pianoScroll->value();
 
+	const double ww = whiteKeyWidth();
+	const double bw = blackKeyWidth();
+
 	// Adjust the mouse x position as if x == 0 was the left side of the lowest key
-	const int adjX = p.x() + (startingWhiteKey * PW_WHITE_KEY_WIDTH);
+	const double adjX = p.x() + (startingWhiteKey * ww);
 
 	// Can early return for notes too low
 	if (adjX <= 0) { return 0; }
 
 	// Now we can calculate the key number (in only white keys) and the octave
-	const int whiteKey = adjX / PW_WHITE_KEY_WIDTH;
+	const int whiteKey = static_cast<int>(adjX / ww);
 	const int octave = whiteKey / Piano::WhiteKeysPerOctave;
 
 	// Calculate for full octaves
@@ -311,14 +313,14 @@ int PianoView::getKeyFromMouse(const QPoint& p) const
 		};
 
 		const auto neighboringBlackKeys = neighboringKeyMap[whiteKey % Piano::WhiteKeysPerOctave];
-		const int offset = adjX - (whiteKey * PW_WHITE_KEY_WIDTH); // mouse X offset from white key
+		const double offset = adjX - (whiteKey * ww); // mouse X offset from white key
 
-		if (offset < PW_BLACK_KEY_WIDTH / 2)
+		if (offset < bw / 2)
 		{
 			// At the location of a (possibly non-existent) black key on the left side
 			key -= neighboringBlackKeys.first;
 		}
-		else if (offset > PW_WHITE_KEY_WIDTH - (PW_BLACK_KEY_WIDTH / 2))
+		else if (offset > ww - (bw / 2))
 		{
 			// At the location of a (possibly non-existent) black key on the right side
 			key += neighboringBlackKeys.second;
@@ -600,8 +602,36 @@ void PianoView::focusInEvent( QFocusEvent * )
 void PianoView::resizeEvent(QResizeEvent* event)
 {
 	QWidget::resizeEvent(event);
-	m_pianoScroll->setRange(0, Piano::NumWhiteKeys -
-		static_cast<int>(floor(static_cast<float>(width()) / PW_WHITE_KEY_WIDTH)));
+	// Wider than the full keyboard at natural key width: stretch
+	// the keys to fill the window and show every key (no scroll)
+	const double naturalWidth = static_cast<double>(Piano::NumWhiteKeys) * PW_WHITE_KEY_WIDTH;
+	m_keyScale = width() > naturalWidth ? static_cast<double>(width()) / naturalWidth : 1.0;
+	if (m_keyScale > 1.0)
+	{
+		m_pianoScroll->setRange(0, 0);
+		m_pianoScroll->setValue(0);
+		m_startKey = 0;
+	}
+	else
+	{
+		m_pianoScroll->setRange(0, std::max(0, static_cast<int>(Piano::NumWhiteKeys) -
+			static_cast<int>(floor(static_cast<float>(width()) / PW_WHITE_KEY_WIDTH))));
+	}
+	update();
+}
+
+
+
+double PianoView::whiteKeyWidth() const
+{
+	return PW_WHITE_KEY_WIDTH * m_keyScale;
+}
+
+
+
+double PianoView::blackKeyWidth() const
+{
+	return PW_BLACK_KEY_WIDTH * m_keyScale;
 }
 
 
@@ -609,13 +639,14 @@ void PianoView::resizeEvent(QResizeEvent* event)
 // TODO: Replace the final subtract with initialising x to width / 2.
 int PianoView::getKeyX( int _key_num ) const
 {
+	const double ww = whiteKeyWidth();
 	int k = m_startKey;
 	if( _key_num < m_startKey )
 	{
-		return ( _key_num - k ) * PW_WHITE_KEY_WIDTH / 2;
+		return static_cast<int>( std::lround( ( _key_num - k ) * ww / 2 ) );
 	}
 
-	int x = 0;
+	double x = 0;
 	int white_cnt = 0;
 
 	while( k <= _key_num )
@@ -625,24 +656,24 @@ int PianoView::getKeyX( int _key_num ) const
 			++white_cnt;
 			if( white_cnt > 1 )
 			{
-				x += PW_WHITE_KEY_WIDTH;
+				x += ww;
 			}
 			else
 			{
-				x += PW_WHITE_KEY_WIDTH/2;
+				x += ww/2;
 			}
 		}
 		else
 		{
 			white_cnt = 0;
-			x += PW_WHITE_KEY_WIDTH/2;
+			x += ww/2;
 		}
 		++k;
 	}
 
-	x -= PW_WHITE_KEY_WIDTH / 2;
+	x -= ww / 2;
 
-	return x;
+	return static_cast<int>( std::lround( x ) );
 
 }
 
@@ -650,7 +681,7 @@ int PianoView::getKeyX( int _key_num ) const
 
 int PianoView::getKeyWidth(int key_num) const
 {
-	return Piano::isWhiteKey(key_num) ? PW_WHITE_KEY_WIDTH : PW_BLACK_KEY_WIDTH;
+	return static_cast<int>( std::lround( Piano::isWhiteKey(key_num) ? whiteKeyWidth() : blackKeyWidth() ) );
 }
 
 int PianoView::getKeyHeight(int key_num) const
@@ -728,12 +759,19 @@ void PianoView::paintEvent( QPaintEvent * )
 
 	int cur_key = m_startKey;
 
+	const double ww = whiteKeyWidth();
+	const double bw = blackKeyWidth();
+
 	// draw all white keys...
-	for (int x = 0; x < width();)
+	for (double x = 0; x < width() && cur_key < NumKeys;)
 	{
-		while (Piano::isBlackKey(cur_key))
+		while (cur_key < NumKeys && Piano::isBlackKey(cur_key))
 		{
 			++cur_key;
+		}
+		if (cur_key >= NumKeys)
+		{
+			break;
 		}
 
 		// draw normal, pressed or disabled key, depending on state and position of current key
@@ -741,24 +779,24 @@ void PianoView::paintEvent( QPaintEvent * )
 		{
 			if (m_piano && m_piano->isKeyPressed(cur_key))
 			{
-				p.drawPixmap(x, PIANO_BASE, m_whiteKeyPressedPm);
+				p.drawPixmap(QRectF(x, PIANO_BASE, ww, PW_WHITE_KEY_HEIGHT), m_whiteKeyPressedPm, QRectF(m_whiteKeyPressedPm.rect()));
 			}
 			else
 			{
-				p.drawPixmap(x, PIANO_BASE, m_whiteKeyPm);
+				p.drawPixmap(QRectF(x, PIANO_BASE, ww, PW_WHITE_KEY_HEIGHT), m_whiteKeyPm, QRectF(m_whiteKeyPm.rect()));
 			}
 		}
 		else
 		{
-			p.drawPixmap(x, PIANO_BASE, m_whiteKeyDisabledPm);
+			p.drawPixmap(QRectF(x, PIANO_BASE, ww, PW_WHITE_KEY_HEIGHT), m_whiteKeyDisabledPm, QRectF(m_whiteKeyDisabledPm.rect()));
 		}
 
-		x += PW_WHITE_KEY_WIDTH;
+		x += ww;
 
 		if ((Key)(cur_key % KeysPerOctave) == Key::C)
 		{
 			// label key of note C with "C" and number of current octave
-			p.drawText(x - PW_WHITE_KEY_WIDTH, LABEL_TEXT_SIZE + 2,
+			p.drawText(static_cast<int>(x - ww), LABEL_TEXT_SIZE + 2,
 					   QString("C") + QString::number(FirstOctave + cur_key / KeysPerOctave));
 		}
 		++cur_key;
@@ -775,21 +813,21 @@ void PianoView::paintEvent( QPaintEvent * )
 		{
 			if (m_piano && m_piano->isKeyPressed(startKey))
 			{
-				p.drawPixmap(0 - PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyPressedPm);
+				p.drawPixmap(QRectF(-ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyPressedPm, QRectF(m_blackKeyPressedPm.rect()));
 			}
 			else
 			{
-				p.drawPixmap(0 - PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyPm);
+				p.drawPixmap(QRectF(-ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyPm, QRectF(m_blackKeyPm.rect()));
 			}
 		}
 		else
 		{
-			p.drawPixmap(0 - PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyDisabledPm);
+			p.drawPixmap(QRectF(-ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyDisabledPm, QRectF(m_blackKeyDisabledPm.rect()));
 		}
 	}
 
 	// now draw all black keys...
-	for (int x = 0; x < width();)
+	for (double x = 0; x < width();)
 	{
 		if (Piano::isBlackKey(cur_key))
 		{
@@ -798,18 +836,18 @@ void PianoView::paintEvent( QPaintEvent * )
 			{
 				if (m_piano && m_piano->isKeyPressed(cur_key))
 				{
-					p.drawPixmap(x + PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyPressedPm);
+					p.drawPixmap(QRectF(x + ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyPressedPm, QRectF(m_blackKeyPressedPm.rect()));
 				}
 				else
 				{
-					p.drawPixmap(x + PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyPm);
+					p.drawPixmap(QRectF(x + ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyPm, QRectF(m_blackKeyPm.rect()));
 				}
 			}
 			else
 			{
-				p.drawPixmap(x + PW_WHITE_KEY_WIDTH / 2, PIANO_BASE, m_blackKeyDisabledPm);
+				p.drawPixmap(QRectF(x + ww / 2, PIANO_BASE, bw, PW_BLACK_KEY_HEIGHT), m_blackKeyDisabledPm, QRectF(m_blackKeyDisabledPm.rect()));
 			}
-			x += PW_WHITE_KEY_WIDTH;
+			x += ww;
 			white_cnt = 0;
 		}
 		else
@@ -819,7 +857,7 @@ void PianoView::paintEvent( QPaintEvent * )
 			++white_cnt;
 			if (white_cnt > 1)
 			{
-				x += PW_WHITE_KEY_WIDTH;
+				x += ww;
 			}
 		}
 		// stop drawing when all keys are drawn, even if an extra black key could fit
